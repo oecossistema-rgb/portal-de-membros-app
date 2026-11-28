@@ -1,3 +1,4 @@
+import { pedirAbrir, pegarPedido } from "./Sino";
 import { AdminWhatsApp } from "./WhatsApp";
 import { useEffect, useMemo, useState } from "react";
 import { AdminConteudo } from "./Conteudo";
@@ -110,7 +111,7 @@ export default function Admin({ onSolicitacoes, onVerComo }: { onSolicitacoes?: 
       {aba === "presencas" && <AdminPresencas />}
       {aba === "conteudo" && <AdminConteudo />}
       {aba === "contratos" && <AdminContratos />}
-      {aba === "whatsapp" && <AdminWhatsApp />}
+      {aba === "whatsapp" && <AdminWhatsApp onVerPerfil={(id) => { pedirAbrir(`membros/${id}`); setAba("membros"); }} />}
       {aba === "acessos" && <AdminAcessos />}
     </>
   );
@@ -151,6 +152,9 @@ function AdminMembros() {
     const { data: res } = await supabase.from("membros_resumo").select("membro_id,status");
     setResumos(Object.fromEntries(((res as { membro_id: string; status: string }[]) || []).map((r) => [r.membro_id, r.status])));
     setLista((data as Membro[]) || []);
+    // Veio do "Ver perfil" das Conversas do WhatsApp: abre a ficha desse membro.
+    const pedido = pegarPedido("membros");
+    if (pedido) { const alvo = ((data as Membro[]) || []).find((m) => m.id === pedido); if (alvo) setVendoOnboarding(alvo); }
     setOnboarding(Object.fromEntries(((onb as { membro_id: string; onboarding_concluido_em: string | null }[]) || []).map((o) => [o.membro_id, o.onboarding_concluido_em])));
     setCarregando(false);
   }

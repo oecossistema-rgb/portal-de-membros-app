@@ -5,11 +5,11 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 
 type Publico = { tipo: "todos" | "segmento" | "nao_acessou" | "evento" | "contrato_vencendo" | "lista"; valor?: string; ids?: string[] };
-type MembroMin = { id: string; nome: string; empresa: string | null; foto_url?: string | null; segmento?: string | null };
+type MembroMin = { id: string; nome: string; empresa: string | null; foto_url?: string | null; segmento?: string | null; telefone_whatsapp?: string | null };
 type Disparo = { id: string; titulo: string; texto: string; status: string; criado_em: string; agendado_para: string | null; iniciado_em: string | null; concluido_em: string | null; midia_tipo: string | null; publico: Publico };
 type Envio = { id: string; disparo_id: string; membro_id: string; status: string; motivo: string | null; enviado_em: string | null };
 type Modelo = { id: string; nome: string; texto: string; midia_url: string | null; midia_tipo: string | null };
-type Msg = { id: string; membro_id: string; direcao: "entrada" | "saida"; texto: string | null; midia_url: string | null; midia_tipo: string | null; status: string | null; origem: string; momento: string; lida: boolean };
+type Msg = { id: string; membro_id: string; direcao: "entrada" | "saida"; texto: string | null; midia_url: string | null; midia_tipo: string | null; status: string | null; origem: string; momento: string; lida: boolean; enviado_por: string | null };
 
 async function chamar(corpo: Record<string, unknown>): Promise<{ ok?: boolean; erro?: string; [k: string]: unknown }> {
   const { data, error } = await supabase.functions.invoke("whatsapp", { body: corpo });
@@ -21,6 +21,11 @@ async function chamar(corpo: Record<string, unknown>): Promise<{ ok?: boolean; e
 }
 const primeiro = (n: string) => { const p = (n || "").trim().split(/\s+/)[0] || ""; return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : ""; };
 const personalizar = (t: string, m?: MembroMin) => !m ? t : t.replaceAll("{primeiro_nome}", primeiro(m.nome)).replaceAll("{nome}", m.nome).replaceAll("{empresa}", m.empresa || "");
+// +55 (71) 99999-8888
+const fone = (t?: string | null) => {
+  const d = (t || "").replace(/\D/g, ""); const n = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
+  return n.length >= 10 ? `+55 (${n.slice(0, 2)}) ${n.slice(2, n.length - 4)}-${n.slice(-4)}` : t || "";
+};
 const hora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 // Prévia com a formatação do WhatsApp (*negrito*, _itálico_, ~riscado~).
 function Formatado({ t }: { t: string }) {
@@ -68,7 +73,7 @@ const CSS = `
 @media (max-width:900px){ .wa-grid{ grid-template-columns:1fr } .wa-chat{ grid-template-columns:1fr; height:auto } .wa-pessoas{ max-height:260px; border-right:0; border-bottom:1px solid var(--p-line) } .wa-msgs{ min-height:360px } }
 `;
 
-export function AdminWhatsApp() {
+export function AdminWhatsApp({ onVerPerfil }: { onVerPerfil?: (id: string) => void } = {}) {
   const [sub, setSub] = useState<"disparos" | "conversas">("disparos");
   return (
     <div className="wa">
@@ -77,7 +82,7 @@ export function AdminWhatsApp() {
         <button className={`wa-chip${sub === "disparos" ? " on" : ""}`} onClick={() => setSub("disparos")}>Disparos</button>
         <button className={`wa-chip${sub === "conversas" ? " on" : ""}`} onClick={() => setSub("conversas")}>Conversas</button>
       </div>
-      {sub === "disparos" ? <Disparos /> : <Conversas />}
+      {sub === "disparos" ? <Disparos /> : <Conversas onVerPerfil={onVerPerfil} />}
     </div>
   );
 }
@@ -354,8 +359,9 @@ function Disparos() {
 }
 
 // ---------------- Conversas ----------------
-function Conversas() {
+function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const [membros, setMembros] = useState<MembroMin[]>([]);
+  const [equipe, setEquipe] = useState<Record<string, string>>({}); // id -> nome de quem respondeu
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -366,10 +372,17 @@ function Conversas() {
 
   async function carregar() {
     const { data } = await supabase.from("wa_mensagens").select("*").order("momento", { ascending: true }).limit(3000);
-    setMsgs((data as Msg[]) || []);
+    const lista = (data as Msg[]) || [];
+    setMsgs(lista);
+    // Nome de quem da equipe mandou cada mensagem (Mennandro, Cíntia, Rodrigo…)
+    const ids = [...new Set(lista.map((m) => m.enviado_por).filter(Boolean))] as string[];
+    if (ids.length) {
+      const { data: q } = await supabase.from("membros").select("id,nome").in("id", ids);
+      setEquipe(Object.fromEntries(((q as { id: string; nome: string }[]) || []).map((x) => [x.id, primeiro(x.nome)])));
+    }
   }
   useEffect(() => {
-    supabase.from("membros").select("id,nome,empresa,foto_url").eq("ativo", true).eq("equipe", false).order("nome").then(({ data }) => setMembros((data as MembroMin[]) || []));
+    supabase.from("membros").select("id,nome,empresa,foto_url,telefone_whatsapp").eq("ativo", true).eq("equipe", false).order("nome").then(({ data }) => setMembros((data as MembroMin[]) || []));
     carregar();
     const canal = supabase.channel("wa-mensagens").on("postgres_changes", { event: "*", schema: "public", table: "wa_mensagens" }, () => carregar()).subscribe();
     const t = window.setInterval(carregar, 20000);
@@ -390,6 +403,7 @@ function Conversas() {
     .sort((a, b) => (resumo.get(b.id)?.ultima.momento || "").localeCompare(resumo.get(a.id)?.ultima.momento || ""));
   const atual = membros.find((m) => m.id === sel) || null;
   const conversa = msgs.filter((m) => m.membro_id === sel);
+  const autor = (m: Msg) => { const n = (m.enviado_por && equipe[m.enviado_por]) || ""; return m.origem === "disparo" ? (n ? `Disparo de ${n}` : "Disparo") : n || "Equipe"; };
 
   useEffect(() => {
     fim.current?.scrollIntoView({ block: "end" });
@@ -418,7 +432,7 @@ function Conversas() {
             return (
               <button key={m.id} className={`wa-pessoa${sel === m.id ? " on" : ""}`} onClick={() => setSel(m.id)}>
                 <Av m={m} />
-                <div><strong>{m.nome}</strong><span>{r ? `${r.ultima.direcao === "saida" ? "Você: " : ""}${r.ultima.texto || (r.ultima.midia_tipo ? `[${r.ultima.midia_tipo}]` : "")}` : m.empresa || ""}</span></div>
+                <div><strong>{m.nome}</strong><span>{r ? `${r.ultima.direcao === "saida" ? `${autor(r.ultima)}: ` : ""}${r.ultima.texto || (r.ultima.midia_tipo ? `[${r.ultima.midia_tipo}]` : "")}` : m.telefone_whatsapp ? m.empresa || "" : <em style={{ color: "var(--p-danger)", fontStyle: "normal" }}>sem WhatsApp no cadastro</em>}</span></div>
                 {r?.naoLidas ? <span className="wa-nlida">{r.naoLidas}</span> : null}
               </button>
             );
@@ -427,7 +441,8 @@ function Conversas() {
         <div className="wa-conversa">
           {!atual ? <div style={{ margin: "auto", color: "var(--p-muted)", padding: 40, textAlign: "center" }}>Escolha um membro para ver a conversa</div> : (
             <>
-              <div className="wa-topo"><Av m={atual} /><div><strong>{atual.nome}</strong><div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{atual.empresa || ""}</div></div></div>
+              <div className="wa-topo"><Av m={atual} /><div style={{ flex: 1, minWidth: 0 }}><strong>{atual.nome}</strong><div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{[atual.empresa, atual.telefone_whatsapp ? fone(atual.telefone_whatsapp) : null].filter(Boolean).join(" · ")}{!atual.telefone_whatsapp && <span style={{ color: "var(--p-danger)" }}>{atual.empresa ? " · " : ""}sem WhatsApp no cadastro</span>}</div></div>
+                {onVerPerfil && <button style={{ ...ui.botaoSecundario, padding: "7px 14px", fontSize: 13, whiteSpace: "nowrap" }} onClick={() => onVerPerfil(atual.id)}>Ver perfil</button>}</div>
               <div className="wa-msgs">
                 {conversa.length === 0 && <div style={{ color: "rgba(233,237,239,.5)", textAlign: "center", marginTop: 40 }}>Nenhuma mensagem com {primeiro(atual.nome)} ainda.</div>}
                 {conversa.map((m) => (
@@ -435,16 +450,17 @@ function Conversas() {
                     {m.midia_url && m.midia_tipo === "imagem" && <img src={m.midia_url} alt="" />}
                     {m.midia_url && m.midia_tipo !== "imagem" && <a href={m.midia_url} target="_blank" rel="noopener noreferrer" style={{ color: "#8fd3ff" }}>📎 {m.midia_tipo}</a>}
                     {m.texto && <Formatado t={m.texto} />}
-                    <small>{m.origem === "disparo" ? "Disparo · " : ""}{hora(m.momento)}{m.direcao === "saida" ? (m.status === "lido" ? " ✓✓ lida" : m.status === "entregue" ? " ✓✓" : " ✓") : ""}</small>
+                    <small>{m.direcao === "saida" ? `${autor(m)} · ` : ""}{hora(m.momento)}{m.direcao === "saida" ? (m.status === "lido" ? " ✓✓ lida" : m.status === "entregue" ? " ✓✓" : " ✓") : ""}</small>
                   </div>
                 ))}
                 <div ref={fim} />
               </div>
               {erro && <div style={{ ...ui.erro, margin: "8px 10px 0" }}>{erro}</div>}
+              {!atual.telefone_whatsapp && <div style={{ ...ui.aviso, margin: "8px 10px 0", textAlign: "left" }}>{primeiro(atual.nome)} não tem WhatsApp no cadastro. Coloque o número em Membros para conseguir responder.</div>}
               <div className="wa-envio">
                 <textarea style={{ ...ui.input, minHeight: 44, maxHeight: 140, resize: "vertical" }} placeholder={`Mensagem para ${primeiro(atual.nome)}`} value={texto}
                   onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }} />
-                <button style={ui.botao} disabled={enviando || !texto.trim()} onClick={enviar}>{enviando ? "…" : "Enviar"}</button>
+                <button style={ui.botao} disabled={enviando || !texto.trim() || !atual.telefone_whatsapp} onClick={enviar}>{enviando ? "…" : "Enviar"}</button>
               </div>
             </>
           )}

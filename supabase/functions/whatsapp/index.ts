@@ -5,7 +5,7 @@
 //   { acao: "teste", texto, midia_url?, midia_tipo?, midia_nome? } -> manda só para o WhatsApp de quem clicou
 //   { acao: "disparar", titulo, texto, publico, midia_url?, midia_tipo?, midia_nome?, agendado_para? } -> cria o disparo
 //   { acao: "parar" | "retomar" | "cancelar", id }  -> controla um disparo
-//   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas
+//   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
 //   { oferta_nova: id } -> avisa no grupo da equipe ("GESTÃO DE CONTRATO") que um membro publicou uma oferta.
 // Integração do Kommo (cabeçalho x-portal-encaminhado): { tipo: "inbound" | "status", payload } -> cópia do que a Z-API mandou.
@@ -304,7 +304,10 @@ Deno.serve(async (req) => {
       if (!texto && !midia) return resp(400, { erro: "escreva a mensagem" });
       const { data: m } = await db.from("membros").select("id, telefone_whatsapp").eq("id", c.membro_id).eq("ativo", true).maybeSingle();
       if (!m?.telefone_whatsapp) return resp(409, { erro: "membro sem WhatsApp no cadastro" });
-      const r = await enviar(m.telefone_whatsapp, texto, midia || undefined);
+      // Assinatura (aprovada em 28/11): o membro sabe quem da equipe está respondendo. No banco fica o texto sem a assinatura.
+      const quem = primeiro(String(admin.nome || ""));
+      const assinado = quem ? (texto ? `*${quem}:* ${texto}` : `*${quem}*`) : texto;
+      const r = await enviar(m.telefone_whatsapp, assinado, midia || undefined);
       if (!r.ok) return resp(502, { erro: r.erro });
       await db.from("wa_mensagens").insert({ membro_id: m.id, direcao: "saida", texto, midia_url: midia?.url || null, midia_tipo: midia?.tipo || null,
         zapi_id: r.id || null, status: "enviado", origem: "chat", enviado_por: admin.id, lida: true });

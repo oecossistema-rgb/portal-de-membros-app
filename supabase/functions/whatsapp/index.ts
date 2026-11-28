@@ -8,6 +8,8 @@
 //   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
 //   { oferta_nova: id } -> avisa no grupo da equipe ("GESTÃO DE CONTRATO") que um membro publicou uma oferta.
+//   { aviso_claude: texto } -> avisa no WhatsApp do Rodrigo que o Claude precisa de uma ação/aprovação no chat (28/11).
+//     Quem recebe fica em portal_config.aviso_claude_membro (id do membro). Só pelo banco (código interno).
 // Integração do Kommo (cabeçalho x-portal-encaminhado): { tipo: "inbound" | "status", payload } -> cópia do que a Z-API mandou.
 //   Só guarda mensagens de quem é membro do portal; o resto é descartado na hora.
 // Segredos: ZAPI_INSTANCE_ID, ZAPI_TOKEN, ZAPI_CLIENT_TOKEN; a chave da cópia fica no cofre do banco (portal_encaminhar).
@@ -92,6 +94,16 @@ async function ofertaNova(id: string): Promise<Reg> {
     `_${resumo(o.descricao)}_\n\n` +
     `Clique no link abaixo para acessar a oportunidade:\nportal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
   return await avisarGrupo(texto);
+}
+
+// Aviso do Claude para o Rodrigo: "preciso de você no chat" (aprovar, clicar, responder).
+async function avisoClaude(texto: string): Promise<Reg> {
+  const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "aviso_claude_membro").maybeSingle();
+  if (!cfg?.valor) return { ok: false, erro: "destinatário não configurado" };
+  const { data: m } = await db.from("membros").select("telefone_whatsapp").eq("id", cfg.valor).maybeSingle();
+  if (!m?.telefone_whatsapp) return { ok: false, erro: "destinatário sem WhatsApp" };
+  const msg = `*Claude · Portal Ecossistema*\n\n${texto.trim().slice(0, 1500)}\n\n_Responda no chat do Claude._`;
+  return await enviar(m.telefone_whatsapp, msg);
 }
 
 async function souAdmin(req: Request): Promise<Reg | null> {
@@ -244,6 +256,7 @@ Deno.serve(async (req) => {
       if (ok !== true) return resp(401, { erro: "código interno inválido" });
       if (c.fila) return resp(200, await fila());
       if (c.oferta_nova) return resp(200, await ofertaNova(String(c.oferta_nova)));
+      if (c.aviso_claude) return resp(200, await avisoClaude(String(c.aviso_claude)));
       return resp(400, { erro: "pedido inválido" });
     }
     // ---- administradores ----

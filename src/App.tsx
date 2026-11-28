@@ -983,26 +983,27 @@ function PortalConteudo({ membro, onSair }) {
   }
   return (
     <PortalShell
-      itens={[
-        [
-          ...(membro.equipe && !verComo ? [] : [{ id: "visao", titulo: "Visão Geral", icone: "casa" as const }, { id: "painel", titulo: "Oportunidades", icone: "aperto" as const }]),
+      itens={([
+        // Menu agrupado (Fase 2 · Etapa 2). As abas novas entram nos grupos conforme ficam prontas.
+        ...(membro.equipe && !verComo ? [] : [{ titulo: "Início", icone: "casa" as const, itens: [{ id: "visao", titulo: "Visão Geral", icone: "casa" as const }] }]),
+        { titulo: "Conexões", icone: "rede" as const, itens: [
+          ...(membro.equipe && !verComo ? [] : [{ id: "painel", titulo: "Oportunidades", icone: "aperto" as const }]),
           { id: "membros", titulo: "Meus Membros", icone: "pessoas" as const },
-          { id: "conexoes", titulo: "Conexões", icone: "rede" as const, pronto: false },
-          { id: "agenda", titulo: "Eventos", icone: "cal" as const },
-          { id: "conteudo", titulo: "Conteúdo", icone: "play" as const },
-          ...(verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : []),
-          { id: "dados", titulo: "Inteligência de Dados", icone: "dados" as const, pronto: false },
-          { id: "ferramentas", titulo: "Ferramentas", icone: "ferramenta" as const, pronto: false },
-        ],
-        [
-          { id: "perfil", titulo: "Meu Perfil", icone: "eu" as const },
+        ] },
+        { titulo: "Negócios", icone: "maleta" as const, itens: verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : [] },
+        { titulo: "Agenda", icone: "cal" as const, itens: [{ id: "agenda", titulo: "Eventos", icone: "cal" as const }] },
+        { titulo: "Conteúdo", icone: "play" as const, itens: [{ id: "conteudo", titulo: "Conteúdo", icone: "play" as const }] },
+        { titulo: "Eu", icone: "eu" as const, itens: verComo ? [] : [{ id: "perfil", titulo: "Meu Perfil", icone: "eu" as const }] },
+        { titulo: "Ecossistema", icone: "estrela" as const, itens: [
           { id: "entregas", titulo: "Nossas Entregas", icone: "estrela" as const },
           { id: "cultura", titulo: "Cultura", icone: "escudo" as const },
           { id: "regras", titulo: "Regras do Grupo", icone: "info" as const },
-          ...(membro.isAdmin && !verComo ? [{ id: "admin", titulo: "Administração", icone: "engrenagem" as const, badge: solicitacoesAbertas },
-            { id: "vercomo", titulo: "Ver como membro", icone: "olho" as const }] : []),
-        ],
-      ].map((g) => verComo ? g.filter((i) => i.id !== "perfil") : g)}
+        ] },
+        ...(membro.isAdmin && !verComo ? [{ titulo: "Equipe", icone: "engrenagem" as const, itens: [
+          { id: "admin", titulo: "Administração", icone: "engrenagem" as const, badge: solicitacoesAbertas },
+          { id: "vercomo", titulo: "Ver como membro", icone: "olho" as const },
+        ] }] : []),
+      ])}
       ativo={secao}
       onIr={(id) => { if (id === "vercomo") { setEscolhendo(true); return; } if (secoesValidas.includes(id as Secao)) mudarSecao(id as Secao); }}
       nome={verComo ? verComo.nome : membro.nome}

@@ -27,6 +27,12 @@ export const CSS_V = `
 .pv-item.on{ background:var(--p-accent-bg); color:var(--p-text); font-weight:600 }
 .pv-item.on svg{ color:var(--p-accent-text) }
 .pv-item.off{ opacity:.4; cursor:default }
+.pv-grupo{ display:flex; flex-direction:column; gap:2px }
+.pv-grupo-tit.dentro{ color:var(--p-text); font-weight:600 } .pv-grupo-tit.dentro > svg{ color:var(--p-accent-text) }
+.pv-seta{ display:inline-flex; transition:transform .2s; color:var(--p-muted) } .pv-grupo.aberto .pv-seta{ transform:rotate(180deg) }
+.pv-subs{ display:none; flex-direction:column; gap:2px; margin:0 0 4px 21px; padding-left:10px; border-left:1px solid var(--p-line2) }
+.pv-grupo.aberto .pv-subs{ display:flex }
+.pv-sub{ padding:7px 10px; font-size:13.5px }
 .pv-main{ min-width:0; display:flex; flex-direction:column }
 .pv-top{ height:60px; display:flex; align-items:center; gap:18px; padding:0 32px; border-bottom:1px solid var(--p-line); background:var(--p-top); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); position:sticky; top:0; z-index:20 }
 .pv-busca{ flex:0 1 460px; margin:0 auto; display:flex; align-items:center; gap:10px; height:36px; border-radius:10px; background:var(--p-hover); border:1px solid transparent; padding:0 12px; color:var(--p-muted); transition:border-color .15s, background .15s }
@@ -74,7 +80,7 @@ export const CSS_V = `
 .pv-tema:hover{ background:var(--p-hover) }
 @media (max-width:1180px){ .pv-meio{ grid-template-columns:1fr } .pv-ops{ grid-template-columns:repeat(2,1fr) } }
 @media (max-width:900px){
-  .pv{ grid-template-columns:1fr } .pv-side{ position:static; height:auto; flex-direction:row; overflow-x:auto; padding:10px }
+  .pv{ grid-template-columns:1fr; grid-template-rows:auto 1fr } .pv-side{ position:static; height:auto; flex-direction:row; overflow-x:auto; padding:10px }
   .pv-side > div:not(.pv-logo):not(.pv-promo){ display:contents !important } .pv-side .pv-logo, .pv-side .pv-promo, .pv-kbd{ display:none !important } .pv-side{ flex-wrap:nowrap; gap:4px } .pv-grafico{ grid-template-columns:1fr !important }
   .pv-side .pv-logo, .pv-side .pv-promo{ display:none } .pv-item{ width:auto; white-space:nowrap }
   /* Menu do celular: no topo, em destaque (botões visíveis, aba atual em verde cheio). */
@@ -87,6 +93,8 @@ export const CSS_V = `
   .pv-side .pv-item.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
   .pv-side .pv-item.on svg{ color:var(--p-on-accent) }
   .pv-side .pv-item.off{ display:none }
+  .pv-side .pv-grupo, .pv-side .pv-subs{ display:contents !important } .pv-side .pv-grupo-tit{ display:none !important }
+  .pv-side .pv-sub{ padding:10px 16px; font-size:14.5px }
   .pv-kpis{ grid-template-columns:repeat(2,1fr) } .pv-ops{ grid-template-columns:1fr } .pv-top{ padding:0 14px } .pv-conteudo{ padding:18px 14px 28px }
   .pv-quem-txt{ display:none !important }
   .pv-busca{ min-width:0; flex:1 1 auto } .pv-busca input{ min-width:0; width:100% } .pv-kbd{ display:none !important } .pv-top{ gap:10px } .pv-seg{ max-width:100%; overflow-x:auto } .pv-meio > *, .pv > * { min-width:0 }
@@ -150,12 +158,19 @@ export function Avatar({ src, nome, tam = 54, raio = 12 }: { src?: string | null
 }
 
 export type ItemMenu = { id: string; titulo: string; icone: IconeV; badge?: number; pronto?: boolean };
+// Menu agrupado (Fase 2 · Etapa 2, 28/11/2026): grupos com submenu. Grupo de um item só vira item direto.
+export type GrupoMenu = { titulo: string; icone: IconeV; itens: ItemMenu[] };
 
 export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, children }: {
-  itens: ItemMenu[][]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null;
+  itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null;
   onSair: () => void; busca?: string; onBusca?: (t: string) => void; children: ReactNode;
 }) {
   const [menuUser, setMenuUser] = useState(false);
+  // Grupos abertos: o grupo da página atual abre sozinho; os outros abrem e fecham no clique.
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
+  const grupoAtivo = itens.find((g) => g.itens.some((i) => i.id === ativo))?.titulo;
+  useEffect(() => { if (grupoAtivo) setAbertos((a) => a.has(grupoAtivo) ? a : new Set(a).add(grupoAtivo)); }, [grupoAtivo]);
+  const alternar = (t: string) => setAbertos((a) => { const n = new Set(a); if (n.has(t)) n.delete(t); else n.add(t); return n; });
   const [tema, setTema] = useState<Tema>(() => temaAtual());
   // No celular o menu corre para o lado: mantém a aba atual sempre à vista.
   useEffect(() => {
@@ -171,18 +186,31 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
           <div className="pv-marca"><div className="pv-marca1">Ecossistema</div><div className="pv-marca2">Master Business</div></div>
           <div style={{ fontSize: 9, color: V.suave, marginTop: 5 }}>Conectando Negócios • Multiplicando Resultados</div>
         </div>
-        {itens.map((grupo, gi) => (
-          <div key={gi} style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: gi ? 14 : 0 }}>
-            {grupo.map((it) => (
-              <button key={it.id} className={`pv-item${ativo === it.id ? " on" : ""}${it.pronto === false ? " off" : ""}`}
-                onClick={() => it.pronto !== false && onIr(it.id)} title={it.pronto === false ? "Em breve" : undefined}>
-                <Ic n={it.icone} />
-                <span style={{ flex: 1 }}>{it.titulo}</span>
-                {!!it.badge && <span style={{ background: V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{it.badge}</span>}
+        {itens.map((g, gi) => {
+          const visiveis = g.itens.filter((i) => i.pronto !== false);
+          if (!visiveis.length) return null;
+          const botao = (it: ItemMenu, sub: boolean) => (
+            <button key={it.id} className={`pv-item${sub ? " pv-sub" : ""}${ativo === it.id ? " on" : ""}`} onClick={() => onIr(it.id)}>
+              <Ic n={it.icone} t={sub ? 16 : 18} />
+              <span style={{ flex: 1 }}>{it.titulo}</span>
+              {!!it.badge && <span style={{ background: V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{it.badge}</span>}
+            </button>
+          );
+          if (visiveis.length === 1) return <div key={gi} className="pv-grupo">{botao(visiveis[0], false)}</div>;
+          const aberto = abertos.has(g.titulo);
+          const badge = visiveis.reduce((s, i) => s + (i.badge || 0), 0);
+          return (
+            <div key={gi} className={`pv-grupo${aberto ? " aberto" : ""}`}>
+              <button className={`pv-item pv-grupo-tit${grupoAtivo === g.titulo ? " dentro" : ""}`} aria-expanded={aberto} onClick={() => alternar(g.titulo)}>
+                <Ic n={g.icone} />
+                <span style={{ flex: 1 }}>{g.titulo}</span>
+                {!aberto && badge > 0 && <span style={{ background: V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{badge}</span>}
+                <span className="pv-seta"><Ic n="seta-baixo" t={15} /></span>
               </button>
-            ))}
-          </div>
-        ))}
+              <div className="pv-subs">{visiveis.map((it) => botao(it, true))}</div>
+            </div>
+          );
+        })}
         <div className="pv-promo pv-card pv-glow" style={{ marginTop: "auto", padding: "16px 12px", textAlign: "center" }}>
           <svg width="56" height="34" viewBox="0 0 56 34" aria-hidden="true"><path d="M2 30 L18 18 L28 24 L50 4" fill="none" stroke={V.verde} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /><path d="M40 4 H50 V14" fill="none" stroke={V.verde} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <div style={{ fontWeight: 700, fontSize: 14, margin: "6px 0 4px", lineHeight: 1.2 }}>Juntos somos<br />mais fortes!</div>

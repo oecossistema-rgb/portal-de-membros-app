@@ -7,7 +7,8 @@ import { ui } from "./ui";
 
 type Pessoa = { id?: string; nome: string; empresa: string | null; foto_url: string | null; whatsapp?: string | null };
 type Pedido = { id: string; texto: string; tema: string; status: "aberto" | "resolvido"; criado_em: string; exemplo: boolean; meu: boolean; mostrar_nome: boolean;
-  autor: Pessoa | null; ajudas: number; eu_ajudo: boolean; ajudantes: Pessoa[] | null; ajudou: string | null; agradecimento: string | null };
+  autor: Pessoa | null; ajudas: number; eu_ajudo: boolean; ajudantes: Pessoa[] | null; ajudou: string | null; agradecimento: string | null;
+  sugestoes?: (Pessoa & { motivo: string })[] | null; sugerido_para_mim?: string | null };
 
 export const TEMAS: [string, string][] = [["vendas", "Vendas"], ["gestao", "Gestão"], ["pessoas", "Pessoas"], ["juridico", "Jurídico"], ["financas", "Finanças"], ["marketing", "Marketing"], ["tecnologia", "Tecnologia"], ["outro", "Outro"]];
 const TEMA = Object.fromEntries(TEMAS);
@@ -181,6 +182,24 @@ export function PedirAjuda({ equipe = false, admin = false, somenteVer = false }
             <div className="pa-texto">{p.texto.replace(/^Exemplo: /, "")}</div>
             {p.status === "resolvido" && (p.ajudou || p.agradecimento) && (
               <div className="pa-mini" style={{ fontSize: 13.5 }}>{p.ajudou ? <>Quem ajudou: <strong style={{ color: "var(--p-text)" }}>{p.ajudou}</strong>. </> : null}{p.agradecimento ? `“${p.agradecimento}”` : ""}</div>
+            )}
+            {!p.meu && p.status === "aberto" && p.sugerido_para_mim && (
+              <div className="pa-ajudantes" style={{ background: "var(--p-accent-bg)" }}>
+                <span style={{ fontSize: 13.5, color: "var(--p-accent-text)" }}><strong>O portal lembrou de você:</strong> {p.sugerido_para_mim}</span>
+              </div>
+            )}
+            {(p.meu || equipe) && p.status === "aberto" && !!p.sugestoes?.length && (
+              <div className="pa-ajudantes">
+                <span className="pa-mini" style={{ fontWeight: 600 }}>Quem pode te ajudar (sugestão do portal)</span>
+                {p.sugestoes.map((h) => (
+                  <div key={h.id} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <Av p={h} />
+                    <span style={{ flex: 1, fontSize: 14 }}><strong>{h.nome}</strong>{h.empresa ? <span className="pa-mini"> · {h.empresa}</span> : null}<br /><span className="pa-mini">{h.motivo}</span></span>
+                    {p.meu && wa(h.whatsapp, `Oi, ${primeiro(h.nome)}! O portal do Ecossistema sugeriu você para me ajudar com um desafio. Podemos conversar?`) &&
+                      <a style={{ ...ui.botaoSecundario, textDecoration: "none" }} target="_blank" rel="noopener noreferrer" href={wa(h.whatsapp, `Oi, ${primeiro(h.nome)}! O portal do Ecossistema sugeriu você para me ajudar com um desafio. Podemos conversar?`)!}>WhatsApp</a>}
+                  </div>
+                ))}
+              </div>
             )}
             {(p.meu || equipe) && !!p.ajudantes?.length && (
               <div className="pa-ajudantes">

@@ -191,8 +191,9 @@ async function fila(): Promise<Reg> {
     const quando = new Date().toISOString();
     await db.from("wa_envios").update(r.ok ? { status: "enviado", zapi_id: r.id || null, enviado_em: quando } : { status: "falha", motivo: r.erro }).eq("id", e.id);
     if (r.ok) {
-      await db.from("wa_mensagens").insert({ membro_id: e.membro_id, direcao: "saida", texto, midia_url: d.midia_url, midia_tipo: d.midia_tipo,
-        zapi_id: r.id || null, status: "enviado", origem: "disparo", enviado_por: d.criado_por, momento: quando, lida: true });
+      // upsert: se a cópia da Z-API chegou antes, esta linha corrige origem e autor.
+      await db.from("wa_mensagens").upsert({ membro_id: e.membro_id, direcao: "saida", texto, midia_url: d.midia_url, midia_tipo: d.midia_tipo,
+        zapi_id: r.id || null, status: "enviado", origem: "disparo", enviado_por: d.criado_por, momento: quando, lida: true }, { onConflict: "zapi_id" });
       enviados++;
     }
     const w = espera();
@@ -222,13 +223,22 @@ async function recebido(tipo: string, p: Reg): Promise<Reg> {
     await db.from("wa_mensagens").update({ status: lido ? "lido" : "entregue" }).in("zapi_id", ids).eq("direcao", "saida");
     return { ok: true };
   }
-  if (p?.fromMe === true || p?.isGroup === true || p?.isNewsletter === true) return { ignorado: true };
+  if (p?.isGroup === true || p?.isNewsletter === true) return { ignorado: true };
   const m = await membroPorTelefone(String(p?.phone || ""));
   if (!m) return { ignorado: true }; // não é membro: nada é guardado
   const texto = p?.text?.message ?? p?.image?.caption ?? p?.document?.caption ?? p?.video?.caption ?? null;
   const midia = p?.image?.imageUrl ? { url: p.image.imageUrl, tipo: "imagem" } : p?.document?.documentUrl ? { url: p.document.documentUrl, tipo: "documento" }
     : p?.audio?.audioUrl ? { url: p.audio.audioUrl, tipo: "audio" } : p?.video?.videoUrl ? { url: p.video.videoUrl, tipo: "video" } : null;
   const momento = p?.momment ? new Date(Number(p.momment)).toISOString() : new Date().toISOString();
+  // Enviada pelo próprio número (29/11): resposta da equipe pelo Kommo ou pelo celular. Entra na conversa do portal.
+  // O que saiu pelo próprio portal já está guardado com o mesmo código da mensagem, então não duplica.
+  if (p?.fromMe === true) {
+    if (!texto && !midia) return { ignorado: true };
+    const { error: e2 } = await db.from("wa_mensagens").insert({ membro_id: m.id, direcao: "saida", texto, midia_url: midia?.url || null, midia_tipo: midia?.tipo || null,
+      zapi_id: p?.messageId || null, status: "enviado", origem: "externo", lida: true, momento });
+    if (e2 && !/duplicate/i.test(e2.message)) console.error("mensagem_enviada", e2.message);
+    return { ok: true, enviada: !e2 };
+  }
   const { error } = await db.from("wa_mensagens").insert({ membro_id: m.id, direcao: "entrada", texto, midia_url: midia?.url || null, midia_tipo: midia?.tipo || null,
     zapi_id: p?.messageId || null, momento });
   if (error && !/duplicate/i.test(error.message)) console.error("mensagem", error.message);
@@ -322,8 +332,8 @@ Deno.serve(async (req) => {
       const assinado = quem ? (texto ? `*${quem}:* ${texto}` : `*${quem}*`) : texto;
       const r = await enviar(m.telefone_whatsapp, assinado, midia || undefined);
       if (!r.ok) return resp(502, { erro: r.erro });
-      await db.from("wa_mensagens").insert({ membro_id: m.id, direcao: "saida", texto, midia_url: midia?.url || null, midia_tipo: midia?.tipo || null,
-        zapi_id: r.id || null, status: "enviado", origem: "chat", enviado_por: admin.id, lida: true });
+      await db.from("wa_mensagens").upsert({ membro_id: m.id, direcao: "saida", texto, midia_url: midia?.url || null, midia_tipo: midia?.tipo || null,
+        zapi_id: r.id || null, status: "enviado", origem: "chat", enviado_por: admin.id, lida: true }, { onConflict: "zapi_id" });
       return resp(200, { ok: true });
     }
     return resp(400, { erro: "pedido inválido" });

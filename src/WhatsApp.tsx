@@ -403,7 +403,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
     .sort((a, b) => (resumo.get(b.id)?.ultima.momento || "").localeCompare(resumo.get(a.id)?.ultima.momento || ""));
   const atual = membros.find((m) => m.id === sel) || null;
   const conversa = msgs.filter((m) => m.membro_id === sel);
-  const autor = (m: Msg) => { const n = (m.enviado_por && equipe[m.enviado_por]) || ""; return m.origem === "disparo" ? (n ? `Disparo de ${n}` : "Disparo") : n || "Equipe"; };
+  const autor = (m: Msg) => { const n = (m.enviado_por && equipe[m.enviado_por]) || ""; return m.origem === "disparo" ? (n ? `Disparo de ${n}` : "Disparo") : m.origem === "externo" ? "Pelo Kommo/celular" : n || "Equipe"; };
 
   useEffect(() => {
     fim.current?.scrollIntoView({ block: "end" });

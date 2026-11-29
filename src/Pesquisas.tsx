@@ -274,6 +274,12 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
   const [rs, setRs] = useState<{ membro_id: string | null; respostas: Record<string, string>; criado_em: string }[]>([]);
   const [dest, setDest] = useState<{ membro_id: string; respondeu_em: string | null; nome?: string }[]>([]);
   const [verFaltam, setVerFaltam] = useState(false);
+  const [aviso, setAviso] = useState("");
+  async function lembrar() {
+    const { data } = await supabase.rpc("lembrar_quem_falta", { p_id: p.id });
+    const r = data as { ok?: boolean; erro?: string; avisados?: number } | null;
+    setAviso(r?.ok ? `Lembrete enviado no sino para ${r.avisados} membro${r.avisados === 1 ? "" : "s"}.` : r?.erro || "Não foi possível enviar agora.");
+  }
   useEffect(() => {
     (async () => {
       const [{ data: q }, { data: r }, { data: d }] = await Promise.all([
@@ -309,6 +315,8 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
         {dest.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <button style={ui.botaoSecundario} onClick={() => setVerFaltam(!verFaltam)}>{verFaltam ? "Esconder" : "Ver"} quem respondeu e quem falta ({faltam.length} falta{faltam.length === 1 ? "" : "m"})</button>
+            {!p.exemplo && p.status === "publicada" && faltam.length > 0 && <button style={{ ...ui.botaoSecundario, marginLeft: 8 }} onClick={lembrar}>🔔 Lembrar quem falta</button>}
+            {aviso && <div className="ps-mini" style={{ marginTop: 8 }}>{aviso} O lembrete automático também sai 1 dia antes do prazo.</div>}
             {verFaltam && (
               <div className="ps-res" style={{ marginTop: 12 }}>
                 <div><div className="ps-mini" style={{ fontWeight: 700, marginBottom: 6 }}>Responderam</div>{dest.filter((d) => d.respondeu_em).map((d) => <div key={d.membro_id} style={{ fontSize: 14, padding: "3px 0" }}>✓ {d.nome}</div>)}</div>

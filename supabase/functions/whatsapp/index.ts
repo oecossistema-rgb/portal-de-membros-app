@@ -8,6 +8,7 @@
 //   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
 //   { oferta_nova: id } -> avisa no grupo da equipe ("GESTÃO DE CONTRATO") que um membro publicou uma oferta.
+//   { pedido_ajuda: id } -> avisa no grupo da equipe que um membro pediu ajuda (29/11).
 //   { aviso_claude: texto } -> avisa no WhatsApp do Rodrigo que o Claude precisa de uma ação/aprovação no chat (28/11).
 //     Quem recebe fica em portal_config.aviso_claude_membro (id do membro). Só pelo banco (código interno).
 // Integração do Kommo (cabeçalho x-portal-encaminhado): { tipo: "inbound" | "status", payload } -> cópia do que a Z-API mandou.
@@ -93,6 +94,20 @@ async function ofertaNova(id: string): Promise<Reg> {
     `*${String(o.titulo).trim().replace(/\.$/, "")}*\n${m?.nome || "Membro"}${m?.empresa ? ` · ${m.empresa}` : ""}\n\n` +
     `_${resumo(o.descricao)}_\n\n` +
     `Clique no link abaixo para acessar a oportunidade:\nportal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
+  return await avisarGrupo(texto);
+}
+
+// Pedido de ajuda novo: aviso curto no grupo da equipe, no mesmo formato das ofertas. A equipe vê o nome mesmo
+// quando o membro pediu para não aparecer na lista pública (é a equipe que acompanha).
+const TEMAS: Record<string, string> = { vendas: "VENDAS", gestao: "GESTÃO", pessoas: "PESSOAS", juridico: "JURÍDICO", financas: "FINANÇAS", marketing: "MARKETING", tecnologia: "TECNOLOGIA", outro: "OUTRO" };
+async function pedidoAjuda(id: string): Promise<Reg> {
+  const { data: p } = await db.from("pedidos_ajuda").select("texto, tema, membro_id, mostrar_nome, exemplo").eq("id", id).maybeSingle();
+  if (!p || p.exemplo) return { ignorado: true };
+  const { data: m } = await db.from("membros").select("nome, empresa").eq("id", p.membro_id).maybeSingle();
+  const texto = `*PEDIDO DE AJUDA · ${TEMAS[p.tema] || "OUTRO"}*\n\n` +
+    `${m?.nome || "Membro"}${m?.empresa ? ` · ${m.empresa}` : ""}${p.mostrar_nome ? "" : " (sem nome na lista pública)"}\n\n` +
+    `_${resumo(p.texto)}_\n\n` +
+    `Clique no link abaixo para ver o pedido:\nportal.oecossistemabusiness.com/#ajuda/${id.slice(0, 8)}`;
   return await avisarGrupo(texto);
 }
 
@@ -266,6 +281,7 @@ Deno.serve(async (req) => {
       if (ok !== true) return resp(401, { erro: "código interno inválido" });
       if (c.fila) return resp(200, await fila());
       if (c.oferta_nova) return resp(200, await ofertaNova(String(c.oferta_nova)));
+      if (c.pedido_ajuda) return resp(200, await pedidoAjuda(String(c.pedido_ajuda)));
       if (c.aviso_claude) return resp(200, await avisoClaude(String(c.aviso_claude)));
       return resp(400, { erro: "pedido inválido" });
     }

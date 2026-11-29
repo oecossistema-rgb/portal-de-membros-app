@@ -1,6 +1,7 @@
 // Indicações (Fase 2 · Etapa 3, parte 1 — 29/11/2026). Sem cashback ainda (etapa 9) e sem Kommo ainda (etapa 1.2).
 // Membro: indicar, compartilhar com textos prontos, acompanhar o status de cada indicação e ver o ranking.
 // Equipe (Administração › Indicações): todas as indicações, mudar o status e anotar; dados-modelo marcados "Exemplo".
+import { AdminCashback, MeuCashback, REGRAS_RESUMO } from "./Cashback";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -83,6 +84,8 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [cashbackAberto, setCashbackAberto] = useState(false);
+  useEffect(() => { supabase.rpc("meu_cashback").then(({ data }) => setCashbackAberto(!!(data as { liberado?: boolean } | null)?.liberado)); }, []);
 
   async function carregar() {
     let q = supabase.from("indicacoes").select("*").eq("exemplo", false).order("criado_em", { ascending: false });
@@ -175,6 +178,7 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {!somenteVer && <MeuCashback />}
           <section className="in-card">
             <h2>Ranking</h2>
             <p className="in-sub">Membros com mais indicações que viraram membro.</p>
@@ -195,7 +199,9 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
               <li>A equipe do Ecossistema faz o contato.</li>
               <li>Você acompanha: em conversa, visitou um evento, virou membro.</li>
             </ol>
-            <p className="in-sub" style={{ margin: 0 }}>{tx?.politica}</p>
+            {cashbackAberto
+              ? <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.55, color: "var(--p-text2)" }}>{REGRAS_RESUMO.map((r) => <li key={r}>{r}</li>)}</ul>
+              : <p className="in-sub" style={{ margin: 0 }}>{tx?.politica}</p>}
           </section>
         </div>
       </div>
@@ -302,6 +308,7 @@ export function AdminIndicacoes() {
           </div>
         ))}
       </section>
+      <AdminCashback />
     </div>
   );
 }

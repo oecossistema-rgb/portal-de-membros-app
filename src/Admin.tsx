@@ -16,8 +16,9 @@ import Solicitacoes from "./Solicitacoes";
 import { PainelAdmin } from "./PainelAdmin";
 import { VisaoGeralAdmin } from "./VisaoGeralAdmin";
 import { AdminAcessos } from "./Acessos";
+import { AdminAcompanhamento } from "./Acompanhamento";
 
-type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos";
+type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento";
 
 type Membro = {
   id: string;
@@ -102,7 +103,7 @@ export default function Admin({ onSolicitacoes, onVerComo }: { onSolicitacoes?: 
       </section>
       <Solicitacoes onMudou={onSolicitacoes} />
       <div style={{ margin: "14px 0 16px", display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {([["visao", "Visão geral"], ["membros", "Membros"], ["eventos", "Eventos"], ["presencas", "Presenças"], ["conteudo", "Conteúdo"], ["contratos", "Contratos"], ["indicacoes", "Indicações"], ["pesquisas", "Pesquisas"], ["whatsapp", "WhatsApp"], ["sistema", "Saúde do sistema"], ["acessos", "Acessos da equipe"]] as [Aba, string][]).map(([id, r]) => (
+        {([["visao", "Visão geral"], ["membros", "Membros"], ["acompanhamento", "Carteiras e reuniões"], ["eventos", "Eventos"], ["presencas", "Presenças"], ["conteudo", "Conteúdo"], ["contratos", "Contratos"], ["indicacoes", "Indicações"], ["pesquisas", "Pesquisas"], ["whatsapp", "WhatsApp"], ["sistema", "Saúde do sistema"], ["acessos", "Acessos da equipe"]] as [Aba, string][]).map(([id, r]) => (
           <button key={id} onClick={() => setAba(id)} style={{ ...ui.botaoSecundario, borderRadius: 100, padding: "9px 18px", ...(aba === id ? { background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)", color: "var(--p-on-accent)", borderColor: "transparent" } : {}) }}>{r}{id === "whatsapp" && naoLidas > 0 && <span style={{ marginLeft: 6, background: "#25D366", color: "#fff", borderRadius: 99, padding: "0 7px", fontSize: 12, fontWeight: 700 }}>{naoLidas}</span>}{id === "sistema" && problemas > 0 && <span style={{ marginLeft: 6, background: "var(--p-danger)", color: "#fff", borderRadius: 99, padding: "0 7px", fontSize: 12, fontWeight: 700 }}>{problemas}</span>}</button>
         ))}
       </div>
@@ -117,6 +118,7 @@ export default function Admin({ onSolicitacoes, onVerComo }: { onSolicitacoes?: 
       {aba === "pesquisas" && <AdminPesquisas />}
       {aba === "whatsapp" && <AdminWhatsApp onVerPerfil={(id) => { pedirAbrir(`membros/${id}`); setAba("membros"); }} />}
       {aba === "acessos" && <AdminAcessos />}
+      {aba === "acompanhamento" && <AdminAcompanhamento />}
     </>
   );
 }

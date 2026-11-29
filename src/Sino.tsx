@@ -92,7 +92,7 @@ export function Sino({ onIr, cor }: { onIr: (secao: string) => void; cor: string
               <div style={{ fontWeight: 650, fontSize: 14.5, lineHeight: 1.3, marginTop: 3 }}>{n.titulo}</div>
               {n.quem && <div style={{ fontSize: 12.5, color: "var(--p-text2)", marginTop: 2 }}>{n.quem}</div>}
               {n.texto && <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 5, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{n.texto}</div>}
-              {n.link && <div style={{ fontSize: 12.5, color: "var(--p-accent-text)", fontWeight: 650, marginTop: 7 }}>{n.tipo === "oferta" ? "Ver oportunidade →" : n.tipo === "ajuda" ? "Ver pedido →" : "Abrir →"}</div>}
+              {n.link && <div style={{ fontSize: 12.5, color: "var(--p-accent-text)", fontWeight: 650, marginTop: 7 }}>{n.tipo === "oferta" ? "Ver oportunidade →" : n.tipo === "ajuda" ? "Ver pedido →" : n.tipo === "pesquisa" ? "Responder →" : "Abrir →"}</div>}
             </button>
           ))}
         </div>

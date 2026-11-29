@@ -421,7 +421,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
         {/* Cada número abre as Oportunidades já filtradas naquele tipo. */}
         <Kpi icone="pessoas" valor={ops.length} rotulo="Conexões Potenciais" serie={[2, 4, 3, 6, 5, 8, 7, 10]} onClick={() => { onIr("painel"); pedirAbrir("painel/todas"); }} />
         <Kpi icone="aperto" valor={conta("cliente")} rotulo="Clientes Potenciais" serie={[3, 2, 5, 4, 6, 5, 8, 9]} onClick={() => { onIr("painel"); pedirAbrir("painel/cliente"); }} />
-        <Kpi icone="grafico" valor={conta("ajuda")} rotulo="Soluções Compatíveis" serie={[1, 3, 2, 4, 6, 5, 7, 9]} onClick={() => { onIr("painel"); pedirAbrir("painel/ajuda"); }} />
+        <Kpi icone="grafico" valor={conta("ajuda")} rotulo="Quem pode te ajudar" serie={[1, 3, 2, 4, 6, 5, 7, 9]} onClick={() => { onIr("painel"); pedirAbrir("painel/ajuda"); }} />
         <Kpi icone="estrela" valor={conta("parceria")} rotulo="Parcerias Estratégicas" serie={[2, 3, 3, 5, 4, 6, 8, 9]} onClick={() => { onIr("painel"); pedirAbrir("painel/parceria"); }} />
       </div>
 

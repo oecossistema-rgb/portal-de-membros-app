@@ -58,7 +58,7 @@ export function OportunidadesDoMembro({ membroId, nome }: { membroId: string; no
 
 const TIPOS: Record<TipoOp, { titulo: string; curto: string; tag: string; icone: IconeV }> = {
   cliente: { titulo: "Clientes Potenciais", curto: "Clientes", tag: "Cliente potencial", icone: "aperto" },
-  ajuda: { titulo: "Soluções Compatíveis", curto: "Soluções", tag: "Solução para você", icone: "grafico" },
+  ajuda: { titulo: "Quem pode te ajudar", curto: "Quem ajuda", tag: "Solução para você", icone: "grafico" },
   parceria: { titulo: "Parcerias Estratégicas", curto: "Parcerias", tag: "Parceria", icone: "estrela" },
   afinidade: { titulo: "Afinidades", curto: "Afinidades", tag: "Afinidade", icone: "pessoas" },
 };

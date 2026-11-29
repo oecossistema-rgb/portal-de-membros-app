@@ -313,7 +313,7 @@ function NovaReuniao({ linhas, mentores, onFechar, membroFixo }: { linhas: Linha
       membro_id: f.membro, mentor_id: f.mentor || null, quando: new Date(f.quando).toISOString(), status: f.status, fonte: "manual",
       titulo: f.titulo.trim() || (f.status === "agendada" ? "Reunião agendada" : "Reunião de acompanhamento"),
       assuntos: listaTexto(f.assuntos), decisoes: listaTexto(f.decisoes), proximos_passos: listaTexto(f.passos),
-      notas_internas: f.notas.trim() || null, resumo_original: f.resumo.trim() || null, visivel_membro: f.visivel,
+      notas_internas: f.notas.trim() || null, visivel_membro: f.visivel,
     }).select("id").single();
     if (error || !r) { setSalvando(false); setMsg("Não foi possível salvar. Confira se você tem permissão para este membro."); return; }
     const ks = comps.filter((c) => c.texto.trim().length >= 2);

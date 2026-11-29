@@ -54,7 +54,7 @@ async function zoomToken(): Promise<string> {
 const uuidZoom = (u: string) => (u.startsWith("/") || u.includes("//")) ? encodeURIComponent(encodeURIComponent(u)) : encodeURIComponent(u);
 async function zoomGet(caminho: string): Promise<Reg | null> {
   const r = await fetch("https://api.zoom.us/v2" + caminho, { headers: { Authorization: `Bearer ${await zoomToken()}` } });
-  if (r.status === 404) return null;
+  if (r.status === 404 || (r.status === 400 && caminho.includes("meeting_summary"))) return null;
   if (!r.ok) throw new Error(`zoom_${r.status}:${caminho.split("?")[0].slice(0, 60)}`);
   return await r.json();
 }
@@ -68,9 +68,11 @@ function mesmoNome(a: string, b: string): boolean {
   if (x.length === 1 || y.length === 1) return false; // só o primeiro nome não basta
   return x.slice(1).some((p) => y.slice(1).includes(p)); // e um sobrenome em comum
 }
-async function reconhecer(participantes: Reg[]) {
+async function reconhecer(participantes: Reg[], numeroSala = "") {
   const { data: membros } = await db.from("membros").select("id, nome, email, equipe, ativo").eq("ativo", true);
-  const { data: mentores } = await db.from("mentores").select("membro_id, email_zoom").eq("ativo", true);
+  const { data: mentores } = await db.from("mentores").select("membro_id, email_zoom, link_reuniao").eq("ativo", true);
+  // Sala fixa do mentor: o número da reunião diz quem é o mentor, sem depender do nome na tela.
+  const daSala = numeroSala ? (mentores || []).find((t) => String(t.link_reuniao || "").includes(`/j/${numeroSala}`)) : null;
   const idsMentor = new Set((mentores || []).map((m) => m.membro_id));
   const achar = (p: Reg) => (membros || []).find((m) =>
     (p.user_email && m.email && String(p.user_email).toLowerCase() === String(m.email).toLowerCase()) ||
@@ -80,7 +82,7 @@ async function reconhecer(participantes: Reg[]) {
   for (const p of participantes) { const m = achar(p); if (m) vistos.set(m.id, m); }
   const todos = [...vistos.values()];
   return {
-    mentor: todos.find((m) => idsMentor.has(m.id)) || null,
+    mentor: (daSala && (membros || []).find((m) => m.id === daSala.membro_id)) || todos.find((m) => idsMentor.has(m.id)) || null,
     membros: todos.filter((m) => !idsMentor.has(m.id) && !m.equipe),
   };
 }
@@ -166,7 +168,7 @@ async function processar(meetingUuid: string, topicoAviso = ""): Promise<Reg> {
   const texto = textoDoResumo(resumo);
   if (texto.length < 40) return { ok: false, motivo: "resumo_curto" };
   const part = await zoomGet(`/past_meetings/${uuidZoom(meetingUuid)}/participants?page_size=300`).catch(() => null);
-  const { mentor, membros } = await reconhecer(part?.participants || []);
+  const { mentor, membros } = await reconhecer(part?.participants || [], String(resumo.meeting_id || ""));
   if (!membros.length) return { ok: true, ignorada: "sem_membro" };          // reunião só da equipe
   if (membros.length > 3) return { ok: true, ignorada: "reuniao_de_grupo" }; // encontro com muitos membros
   const quando = resumo.meeting_start_time || new Date().toISOString();
@@ -180,7 +182,7 @@ async function processar(meetingUuid: string, topicoAviso = ""): Promise<Reg> {
       membro_id: m.id, mentor_id: mentor?.id || null, quando, duracao_min: duracao, status: "realizada", fonte: "zoom",
       zoom_meeting_id: membros.length > 1 ? `${meetingUuid}#${m.id.slice(0, 8)}` : meetingUuid,
       titulo: org.titulo, assuntos: org.assuntos, decisoes: org.decisoes, proximos_passos: org.proximos_passos,
-      notas_internas: org.notas_internas, resumo_original: texto.slice(0, 20000), visivel_membro: true,
+      notas_internas: org.notas_internas, visivel_membro: true, // o texto completo do Zoom não é guardado: o portal usa o Zoom como fonte, não como arquivo
     }).select("id").single();
     if (error) { await erro("Reunião do Zoom não foi gravada", `${error.message}`); continue; }
     if (org.compromissos.length) {

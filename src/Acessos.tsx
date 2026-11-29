@@ -168,7 +168,7 @@ function RegistroAtividades() {
   return (
     <section style={ui.cartao}>
       <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>Registro de atividades</div>
-      <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>Tudo o que é criado, alterado ou apagado no portal fica aqui, com quem fez e o que mudou. Ninguém consegue apagar este registro.</div>
+      <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>Tudo o que a equipe interna cria, altera ou apaga no portal fica aqui, com quem fez e o que mudou. O que os membros fazem não entra. Ninguém consegue apagar este registro.</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <input style={{ ...ui.input, flex: 1, minWidth: 200 }} placeholder="Buscar por pessoa ou item…" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select style={{ ...ui.input, width: 220 }} value={tabela} onChange={(e) => setTabela(e.target.value)}>

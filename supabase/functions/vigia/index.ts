@@ -12,7 +12,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 type Alerta = { chave: string; nivel: "erro" | "atencao"; titulo: string; detalhe?: string; como_resolver: string; aba?: string };
 
 // O que cada rotina faz e de quanto em quanto tempo deveria rodar (minutos de tolerância).
-const ROTINAS: Record<string, { nome: string; limite: number }> = {
+const ROTINAS: Record<string, { nome: string; limite: number; diaria?: boolean }> = {
   "contratos-verificar": { nome: "Contratos (assinaturas e planilha do contrato)", limite: 60 },
   "portal-varredura": { nome: "Resumo do membro, oportunidades e planilha do onboarding", limite: 60 },
   "eventos-avisos": { nome: "Avisos de eventos no WhatsApp", limite: 60 },
@@ -20,6 +20,7 @@ const ROTINAS: Record<string, { nome: string; limite: number }> = {
   "youtube-sincronizar": { nome: "Vídeos do YouTube na aba Conteúdo", limite: 150 },
   "galeria-renovar": { nome: "Galerias de fotos dos eventos", limite: 240 },
   "vigia": { nome: "Vigia do portal", limite: 150 },
+  "pesquisas-lembrete": { nome: "Lembrete das pesquisas (1 vez por dia, às 9h)", limite: 1500, diaria: true },
 };
 const SUPABASE_LOGS = "https://supabase.com/dashboard/project/tpsujbvwpqptrzeqcgcb/functions";
 
@@ -36,6 +37,8 @@ async function verificar(): Promise<{ alertas: Alerta[]; resultado: Record<strin
     const info = ROTINAS[r.nome] || { nome: r.nome, limite: 120 };
     if (!r.ativa) { alertas.push({ chave: `rotina:${r.nome}:desligada`, nivel: "erro", titulo: `Rotina desligada: ${info.nome}`, como_resolver: "Essa rotina está desativada no banco. Peça para a equipe técnica reativar (cron.job, coluna active)." }); continue; }
     const minutos = r.ultima ? (Date.now() - new Date(r.ultima).getTime()) / 60000 : Infinity;
+    // Rotina diária recém-criada ainda não teve a primeira execução: não é problema.
+    if (info.diaria && !r.ultima) continue;
     if (r.nome !== "vigia" && minutos > info.limite) alertas.push({ chave: `rotina:${r.nome}:parada`, nivel: "erro", titulo: `Rotina parada: ${info.nome}`, detalhe: r.ultima ? `Última execução há ${Math.round(minutos)} minutos.` : "Nunca executou.", como_resolver: "Confira no Supabase se o projeto está ativo (não pausado) e se a extensão pg_cron está ligada." });
     if (r.falhas_2h > 0) alertas.push({ chave: `rotina:${r.nome}:falhou`, nivel: "erro", titulo: `Rotina com erro: ${info.nome}`, detalhe: `${r.falhas_2h} falha(s) nas últimas 2 horas. ${r.erro || ""}`.trim(), como_resolver: "Veja a mensagem de erro. Se for passageira, some sozinha na próxima verificação; se repetir, peça para a equipe técnica olhar." });
   }

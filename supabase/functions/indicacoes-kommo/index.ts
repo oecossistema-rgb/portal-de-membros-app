@@ -48,8 +48,13 @@ async function criarLead(id: string): Promise<Reg> {
 function statusDoKommo(l: Reg): string | null {
   if (Number(l.status_id) === 142) return "virou_membro";       // ganho
   if (Number(l.status_id) === 143) return "nao_avancou";        // perdido
-  if (/visit|evento|imers|advisor|business day|presen|encontro/i.test(`${l.status || ""} ${l.pipeline || ""}`)) return "visitou";
-  return "em_conversa";
+  const e = String(l.status || "").trim();
+  // Funil Master Business: as etapas de entrada (onde a indicação nasce) não mexem no status.
+  if (!e || /incoming|recebid|prospec|conex|entrada|ativa/i.test(e)) return null;
+  if (/n[aã]o renov|perdid|lost/i.test(e)) return "nao_avancou";
+  if (/^membros?$|onboarding|renova|venda ganha|won/i.test(e)) return "virou_membro";
+  if (/visit|evento|imers|business day|network|experience|presen|encontro|convidad/i.test(e)) return "visitou";
+  return "em_conversa";   // call agendada, call realizada, negociação…
 }
 async function sincronizar(itens: Reg[]): Promise<Reg> {
   const ids = [...new Set((itens || []).map((x) => String(x.leadId || "")).filter(Boolean))];

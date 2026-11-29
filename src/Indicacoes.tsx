@@ -9,7 +9,7 @@ type Status = "indicado" | "em_conversa" | "visitou" | "virou_membro" | "nao_ava
 type Indicacao = { id: string; membro_id: string; nome: string; whatsapp: string; empresa: string | null; motivo: string | null; status: Status;
   observacao_equipe?: string | null; exemplo: boolean; criado_em: string; atualizado_em: string };
 type Ranking = { id: string; nome: string; foto_url: string | null; convertidas: number; total: number };
-type Textos = { link_base: string; codigo: string; politica: string; textos: { nome: string; texto: string }[] };
+type Textos = { link_base: string; codigo: string; politica: string; textos: { nome: string; texto: string }[]; membro_nome?: string; membro_whatsapp?: string | null; whatsapp_ecossistema?: string | null };
 
 export const ETAPAS: { id: Status; rotulo: string }[] = [
   { id: "indicado", rotulo: "Indicado" }, { id: "em_conversa", rotulo: "Em conversa" }, { id: "visitou", rotulo: "Visitou / evento" }, { id: "virou_membro", rotulo: "Virou membro" },
@@ -94,7 +94,11 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
   }
   useEffect(() => { carregar(); }, [membroId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const link = tx ? `${tx.link_base}${tx.link_base.includes("?") ? "&" : "?"}indicacao=${tx.codigo}` : "";
+  // Link de indicação (aprovado em 29/11): abre o WhatsApp do Ecossistema com a mensagem pronta, identificando o membro
+  // pelo nome e pelo WhatsApp dele. A conversa cai no Kommo como lead.
+  const link = !tx ? "" : tx.whatsapp_ecossistema
+    ? `https://wa.me/${tx.whatsapp_ecossistema}?text=${encodeURIComponent(`Olá! Vim pela indicação de ${tx.membro_nome || "um membro"}${tx.membro_whatsapp ? ` (${foneBonito(tx.membro_whatsapp)})` : ""} e quero conhecer o Ecossistema Master Business.`)}`
+    : `${tx.link_base}${tx.link_base.includes("?") ? "&" : "?"}indicacao=${tx.codigo}`;
   const textoFinal = useMemo(() => {
     const base = usarProprio ? proprio : (tx?.textos[modelo]?.texto || "");
     const n = primeiro(nomeTexto);
@@ -135,7 +139,7 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <section className="in-card">
             <h2>Compartilhar</h2>
-            <p className="in-sub">Escolha um texto pronto ou escreva o seu. O seu link de indicação vai junto, para a equipe saber que veio de você.</p>
+            <p className="in-sub">Escolha um texto pronto ou escreva o seu. O seu link vai junto: quem receber toca nele e fala direto com o Ecossistema no WhatsApp, já dizendo que veio por você.</p>
             <div className="in-chips">
               {(tx?.textos || []).map((t, i) => <button key={t.nome} className={`in-chip${!usarProprio && modelo === i ? " on" : ""}`} onClick={() => { setUsarProprio(false); setModelo(i); }}>{t.nome}</button>)}
               <button className={`in-chip${usarProprio ? " on" : ""}`} onClick={() => setUsarProprio(true)}>Meu texto</button>

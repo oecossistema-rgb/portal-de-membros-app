@@ -1,6 +1,7 @@
 import { PainelMembro, OportunidadesDoMembro } from "./Painel";
 import { Agenda, type Galeria } from "./Agenda";
 import { PortalShell, VisaoGeral } from "./Visao";
+import { Indicacoes, indicacoesLiberada } from "./Indicacoes";
 import { ConteudoMembro } from "./Conteudo";
 import { Ofertas, ofertasLiberada } from "./Ofertas";
 import { carregarVagas, type AcoesVaga, type VagaInfo } from "./Vagas";
@@ -807,14 +808,18 @@ function PortalConteudo({ membro, onSair }) {
   const [solicitacoesAbertas, setSolicitacoesAbertas] = useState(0);
   const atualizarSolicitacoes = () => { if (membro.isAdmin) contarSolicitacoes().then(setSolicitacoesAbertas).catch(() => {}); };
   useEffect(() => { atualizarSolicitacoes(); }, [membro.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
-  type Secao = "visao" | "agenda" | "conteudo" | "ofertas" | "membros" | "painel" | "perfil" | "entregas" | "cultura" | "regras" | "admin";
+  type Secao = "visao" | "agenda" | "conteudo" | "ofertas" | "indicacoes" | "membros" | "painel" | "perfil" | "entregas" | "cultura" | "regras" | "admin";
   const hashInicial = window.location.hash.replace("#", "").split("/")[0] as Secao; // ex.: #agenda/galeria/... abre a Agenda
   // Aba Ofertas: até ser liberada, só administradores veem.
   const [ofertasAberta, setOfertasAberta] = useState(false);
   useEffect(() => { ofertasLiberada().then(setOfertasAberta).catch(() => {}); }, []);
   const verOfertas = verComo ? ofertasAberta : (ofertasAberta || membro.isAdmin);
-  const secoesMembro: Secao[] = ["visao", "painel", "agenda", "conteudo", ...(ofertasAberta ? ["ofertas" as Secao] : []), "membros", "entregas", "cultura", "regras"];
-  const secoesValidas: Secao[] = verComo ? secoesMembro : [...(membro.equipe ? [] : ["visao"] as Secao[]), "agenda", "conteudo", ...(verOfertas ? ["ofertas" as Secao] : []), "membros", ...(membro.equipe ? ["perfil"] : ["painel", "perfil"]) as Secao[], "entregas", "cultura", "regras", ...(membro.isAdmin ? ["admin" as Secao] : [])];
+  // Aba Indicações (Fase 2 · Etapa 3): mesma regra das Ofertas — até liberar, só administradores veem.
+  const [indicacoesAberta, setIndicacoesAberta] = useState(false);
+  useEffect(() => { indicacoesLiberada().then(setIndicacoesAberta).catch(() => {}); }, []);
+  const verIndicacoes = verComo ? indicacoesAberta : (indicacoesAberta || (membro.isAdmin && !membro.equipe));
+  const secoesMembro: Secao[] = ["visao", "painel", "agenda", "conteudo", ...(ofertasAberta ? ["ofertas" as Secao] : []), ...(indicacoesAberta ? ["indicacoes" as Secao] : []), "membros", "entregas", "cultura", "regras"];
+  const secoesValidas: Secao[] = verComo ? secoesMembro : [...(membro.equipe ? [] : ["visao"] as Secao[]), "agenda", "conteudo", ...(verOfertas ? ["ofertas" as Secao] : []), ...(verIndicacoes ? ["indicacoes" as Secao] : []), "membros", ...(membro.equipe ? ["perfil"] : ["painel", "perfil"]) as Secao[], "entregas", "cultura", "regras", ...(membro.isAdmin ? ["admin" as Secao] : [])];
   const [eventos, setEventos] = useState<EventoAgenda[]>([]);
   const [carregandoEventos, setCarregandoEventos] = useState(true);
 
@@ -990,7 +995,10 @@ function PortalConteudo({ membro, onSair }) {
           ...(membro.equipe && !verComo ? [] : [{ id: "painel", titulo: "Oportunidades", icone: "aperto" as const }]),
           { id: "membros", titulo: "Meus Membros", icone: "pessoas" as const },
         ] },
-        { titulo: "Negócios", icone: "maleta" as const, itens: verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : [] },
+        { titulo: "Negócios", icone: "maleta" as const, itens: [
+          ...(verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : []),
+          ...(verIndicacoes ? [{ id: "indicacoes", titulo: "Indicações", icone: "foguete" as const }] : []),
+        ] },
         { titulo: "Agenda", icone: "cal" as const, itens: [{ id: "agenda", titulo: "Eventos", icone: "cal" as const }] },
         { titulo: "Conteúdo", icone: "play" as const, itens: [{ id: "conteudo", titulo: "Conteúdo", icone: "play" as const }] },
         { titulo: "Eu", icone: "eu" as const, itens: verComo ? [] : [{ id: "perfil", titulo: "Meu Perfil", icone: "eu" as const }] },
@@ -1038,6 +1046,7 @@ function PortalConteudo({ membro, onSair }) {
       )}
       {secao === "conteudo" && <ConteudoMembro />}
       {secao === "ofertas" && verOfertas && <Ofertas admin={membro.isAdmin && !verComo} somenteVer={!!verComo} />}
+      {secao === "indicacoes" && verIndicacoes && <Indicacoes somenteVer={!!verComo} membroId={verComo?.id} />}
       {secao === "membros" && <Membros busca={buscaGeral} admin={membro.isAdmin && !verComo} />}
       {secao === "painel" && (verComo ? <OportunidadesDoMembro key={verComo.id} membroId={verComo.id} nome={verComo.nome} /> : <PainelMembro userId={membro.userId} nome={membro.nome} />)}
       {secao === "perfil" && !verComo && <MeuPerfil userId={membro.userId} equipe={membro.equipe} />}

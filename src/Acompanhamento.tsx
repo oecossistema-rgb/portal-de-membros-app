@@ -506,11 +506,70 @@ export async function reunioesMembroLiberada(): Promise<boolean> {
   return !!data;
 }
 
+function Agendar({ mentorFixo, temMarcada, onFeito }: { mentorFixo: { id: string; nome: string } | null; temMarcada: boolean; onFeito: () => void }) {
+  const [mentores, setMentores] = useState<{ id: string; nome: string; foto_url: string | null }[]>([]);
+  const [mentor, setMentor] = useState(mentorFixo?.id || "");
+  const [slots, setSlots] = useState<{ inicio: string; duracao: number }[] | null>(null);
+  const [escolha, setEscolha] = useState("");
+  const [msg, setMsg] = useState("");
+  const [ok, setOk] = useState("");
+  useEffect(() => { if (!mentorFixo) supabase.rpc("mentores_para_agendar").then(({ data }) => setMentores((data as typeof mentores) || [])); }, [mentorFixo]);
+  useEffect(() => {
+    if (!mentor) { setSlots(null); return; }
+    setSlots(null); setEscolha("");
+    supabase.rpc("horarios_livres", { p_mentor: mentor }).then(({ data }) => setSlots((data as { inicio: string; duracao: number }[]) || []));
+  }, [mentor]);
+  const porDia = useMemo(() => {
+    const g: Record<string, { inicio: string; duracao: number }[]> = {};
+    (slots || []).forEach((s) => { const k = new Date(s.inicio).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }); (g[k] ||= []).push(s); });
+    return Object.entries(g);
+  }, [slots]);
+  async function confirmar() {
+    setMsg("");
+    const { data } = await supabase.rpc("agendar_reuniao", { p_mentor: mentor, p_inicio: escolha });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) { setMsg(r?.erro || "Não foi possível agendar agora."); return; }
+    setOk(`Reunião marcada para ${diaHora(escolha)}. Você recebe um lembrete 1 dia antes e 1 hora antes.`);
+    onFeito();
+  }
+  if (temMarcada) return null;
+  return (
+    <div className="ac-card">
+      <h2 style={{ fontSize: 18 }}>Agendar reunião</h2>
+      {ok ? <div style={ui.ok}>{ok}</div> : <>
+        {!mentorFixo && <>
+          <p className="ac-sub" style={{ marginBottom: 8 }}>Escolha com quem quer conversar.</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+            {mentores.map((m) => <button key={m.id} className={`ac-tab${mentor === m.id ? " on" : ""}`} onClick={() => setMentor(m.id)}>{m.nome.split(" ")[0]}</button>)}
+          </div>
+        </>}
+        {mentor && slots === null && <div className="ac-mini">Buscando horários…</div>}
+        {slots && slots.length === 0 && <div className="ac-mini">Sem horários livres nos próximos 14 dias. Fale com a equipe pelo WhatsApp.</div>}
+        {porDia.map(([d, ss]) => <div key={d} style={{ marginBottom: 10 }}>
+          <div className="ac-mini" style={{ fontWeight: 600, textTransform: "capitalize", marginBottom: 6 }}>{d}</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {ss.map((s) => <button key={s.inicio} className={`ac-tab${escolha === s.inicio ? " on" : ""}`} onClick={() => setEscolha(s.inicio)}>
+              {new Date(s.inicio).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</button>)}
+          </div>
+        </div>)}
+        {msg && <div style={{ ...ui.erro, marginTop: 8 }}>{msg}</div>}
+        {escolha && <button style={{ ...ui.botao, marginTop: 8 }} onClick={confirmar}>Confirmar {diaHora(escolha)}</button>}
+      </>}
+    </div>
+  );
+}
+
 export function MinhasReunioes() {
   const [d, setD] = useState<MinhasR | null>(null);
   async function carregar() { const { data } = await supabase.rpc("minhas_reunioes"); setD((data as MinhasR) || { mentor: null, reunioes: [] }); }
   useEffect(() => { carregar(); }, []);
   async function marcar(id: string, feito: boolean) { await supabase.rpc("marcar_compromisso", { p_id: id, p_feito: feito }); carregar(); }
+  async function desmarcar(id: string) {
+    const { data } = await supabase.rpc("desmarcar_reuniao", { p_id: id });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) alert(r?.erro || "Não foi possível desmarcar.");
+    carregar();
+  }
   if (!d) return <div style={ui.aviso}>Carregando…</div>;
   const proxima = d.reunioes.filter((r) => r.status === "agendada" && r.quando > new Date().toISOString()).sort((a, b) => a.quando.localeCompare(b.quando))[0];
   const feitas = d.reunioes.filter((r) => r.status === "realizada");
@@ -530,12 +589,13 @@ export function MinhasReunioes() {
           <div style={{ flex: 1, minWidth: 200 }}>
             <div className="ac-mini">Seu mentor</div>
             <div style={{ fontWeight: 700, fontSize: 18 }}>{d.mentor.nome}</div>
-            {proxima && <div className="ac-mini">Próxima reunião: {diaHora(proxima.quando)}</div>}
+            {proxima && <div className="ac-mini">Próxima reunião: {diaHora(proxima.quando)} · <button onClick={() => desmarcar(proxima.id)} style={{ background: "none", border: 0, padding: 0, color: "var(--p-muted)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>desmarcar</button></div>}
           </div>
           {d.mentor.link_reuniao && <a style={{ ...ui.botao, textDecoration: "none" }} href={d.mentor.link_reuniao} target="_blank" rel="noreferrer">Entrar na sala</a>}
           {waMentor && <a style={{ ...ui.botaoSecundario, textDecoration: "none" }} href={waMentor} target="_blank" rel="noreferrer">Marcar pelo WhatsApp</a>}
-        </div> : <div className="ac-mini" style={{ fontSize: 14.5 }}>Seu mentor aparece aqui depois da primeira reunião de acompanhamento. Para marcar, fale com a equipe do Ecossistema.</div>}
+        </div> : <div className="ac-mini" style={{ fontSize: 14.5 }}>Seu mentor aparece aqui depois da primeira reunião de acompanhamento. Você já pode agendar abaixo.</div>}
       </div>
+      <Agendar mentorFixo={d.mentor ? { id: d.mentor.id, nome: d.mentor.nome } : null} temMarcada={!!proxima} onFeito={carregar} />
       {pendentes.length > 0 && <div className="ac-card">
         <h2 style={{ fontSize: 18 }}>Seus compromissos em aberto</h2>
         {pendentes.map((k) => <div key={k.id} className="ac-comp">

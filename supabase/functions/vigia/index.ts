@@ -21,6 +21,8 @@ const ROTINAS: Record<string, { nome: string; limite: number; diaria?: boolean }
   "galeria-renovar": { nome: "Galerias de fotos dos eventos", limite: 240 },
   "vigia": { nome: "Vigia do portal", limite: 150 },
   "pesquisas-lembrete": { nome: "Lembrete das pesquisas (1 vez por dia, às 9h)", limite: 1500, diaria: true },
+  "mentores-alertas": { nome: "Alertas do mentor (1 vez por dia, às 8h)", limite: 1500, diaria: true },
+  "reunioes-lembrete": { nome: "Lembretes das reuniões agendadas", limite: 45 },
 };
 const SUPABASE_LOGS = "https://supabase.com/dashboard/project/tpsujbvwpqptrzeqcgcb/functions";
 

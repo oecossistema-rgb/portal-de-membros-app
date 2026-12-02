@@ -100,13 +100,11 @@ function Cartao({ c, p, onAbrir }: { c: Conteudo; p?: Progresso; onAbrir: () => 
     <button className="ct-card" onClick={onAbrir} title={c.titulo}>
       <div className="ct-capa">
         <img src={capaDe(c)} alt="" loading="lazy" />
-        {c.exclusivo && <span className="ct-selo">Exclusivo</span>}
-        {p?.concluido && <span className="ct-visto">✓ Assistido</span>}
         {c.tipo === "video" && <span className="ct-mini"><Play t={13} /></span>}
         {!p?.concluido && pct > 0 && <span className="ct-prog"><i style={{ width: `${pct}%` }} /></span>}
       </div>
       <h4>{c.titulo}</h4>
-      <small>{dataBR(c.publicado_em)}{c.categoria ? ` · ${c.categoria}` : ""}</small>
+      <small>{[c.exclusivo ? "Exclusivo" : "", p?.concluido ? "✓ Assistido" : "", dataBR(c.publicado_em), c.categoria || ""].filter(Boolean).join(" · ")}</small>
     </button>
   );
 }

@@ -56,7 +56,8 @@ const CSS = `
 .of-card:hover{ transform:translateY(-3px) }
 .of-card.pausada{ opacity:.6 }
 .of-capa{ position:relative; aspect-ratio:16/10; background:linear-gradient(135deg,#0d3b22,#071c12 60%,#1a1405); overflow:hidden }
-.of-capa img{ width:100%; height:100%; object-fit:cover; display:block }
+.of-capa img{ position:relative; width:100%; height:100%; object-fit:contain; display:block; z-index:1 }
+.of-capa .of-fundo{ position:absolute; inset:-20px; background-size:cover; background-position:center; filter:blur(22px) brightness(.55); transform:scale(1.1) }
 .of-capa .of-ini{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:800; letter-spacing:.04em; color:rgba(255,255,255,.88) }
 .of-capa .of-ini small{ position:absolute; bottom:12px; left:0; right:0; text-align:center; font-size:11px; letter-spacing:.18em; font-weight:700; color:#C9A24A }
 .of-sug{ background:var(--p-card); border:1px solid color-mix(in srgb, var(--p-accent) 35%, transparent); border-radius:10px; padding:18px; margin:0 0 16px; box-shadow:var(--p-shadow) }
@@ -64,7 +65,7 @@ const CSS = `
 .of-tipo{ position:absolute; top:12px; left:12px; background:rgba(0,0,0,.62); backdrop-filter:blur(6px); color:#fff; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; border-radius:6px; padding:4px 10px }
 .of-pausa{ position:absolute; top:12px; right:12px; background:#fff; color:#111; font-size:11px; font-weight:800; border-radius:6px; padding:4px 10px }
 .of-corpo{ padding:16px 18px 18px; display:flex; flex-direction:column; gap:9px; flex:1; min-width:0 }
-.of-corpo h3{ margin:0; font-size:17px; font-weight:700; line-height:1.3; letter-spacing:-.01em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.of-corpo h3{ margin:0; font-size:17px; font-weight:600; color:var(--p-text); line-height:1.3; letter-spacing:-.01em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .of-desc{ margin:0; font-size:14px; line-height:1.5; color:var(--p-muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
 .of-cond{ align-self:flex-start; display:inline-flex; gap:6px; align-items:center; background:linear-gradient(90deg,#F3DE9A,#C9A24A); color:#2a1d02; font-size:12px; font-weight:750; border-radius:6px; padding:5px 11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .of-preco{ font-size:14px; font-weight:700; color:var(--p-text) }
@@ -76,10 +77,11 @@ const CSS = `
 .of-vazio h3{ color:var(--p-text); margin:0 0 6px; font-size:19px }
 .of-modal{ position:fixed; inset:0; z-index:10003; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); display:flex; align-items:flex-start; justify-content:center; padding:32px 16px; overflow-y:auto }
 .of-caixa{ position:relative; width:min(720px,100%); background:var(--p-card); color:var(--p-text); border-radius:10px; box-shadow:0 30px 80px rgba(0,0,0,.35); overflow:hidden }
-.of-caixa .of-capa{ aspect-ratio:16/8 }
+.of-caixa .of-capa{ aspect-ratio:auto; height:min(56vh,460px) }
 .of-x{ position:absolute; top:12px; right:12px; z-index:2; width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.55); color:#fff; font-size:22px; cursor:pointer }
 .of-det{ padding:22px 24px 24px; display:flex; flex-direction:column; gap:14px }
-.of-det h2{ margin:0; font-size:24px; line-height:1.2; letter-spacing:-.02em }
+.of-det h2{ margin:0; font-size:24px; line-height:1.2; letter-spacing:-.02em; color:var(--p-text); font-weight:600 }
+.of-rotulo{ font-size:11.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--p-muted) }
 .of-det p{ margin:0; white-space:pre-wrap; line-height:1.6; font-size:15px; color:var(--p-text2, var(--p-text)) }
 .of-bts{ display:flex; gap:10px; flex-wrap:wrap }
 .of-wa{ display:inline-flex; align-items:center; gap:8px; background:#1F8F4E; color:#fff; border:0; border-radius:6px; padding:12px 20px; font:inherit; font-size:15px; font-weight:700; cursor:pointer; text-decoration:none }
@@ -90,7 +92,7 @@ const CSS = `
 .of-conta{ font-size:12px; color:var(--p-muted); text-align:right; margin-top:4px }
 .of-img{ display:flex; gap:14px; align-items:center; flex-wrap:wrap }
 .of-img .of-prev{ width:140px; aspect-ratio:16/10; border-radius:10px; overflow:hidden; background:var(--p-hover); flex:none }
-.of-img .of-prev img{ width:100%; height:100%; object-fit:cover; display:block }
+.of-img .of-prev img{ width:100%; height:100%; object-fit:contain; display:block; background:#0b0b0c }
 @media (max-width:640px){ .of-topo h1{ font-size:28px } .of-linha{ grid-template-columns:1fr } .of-det, .of-form{ padding:18px } }
 `;
 
@@ -98,10 +100,9 @@ function Capa({ o }: { o: Oferta }) {
   return (
     <div className="of-capa">
       {o.imagem_url
-        ? <img src={o.imagem_url} alt="" loading="lazy" />
+        ? <><div className="of-fundo" style={{ backgroundImage: `url("${o.imagem_url}")` }} /><img src={o.imagem_url} alt="" loading="lazy" /></>
         : <div className="of-ini">{iniciais(o.dono?.empresa || o.dono?.nome || o.titulo)}<small>ECOSSISTEMA</small></div>}
-      <span className="of-tipo">{o.tipo === "produto" ? "Produto" : "Serviço"}</span>
-      {!o.ativo && <span className="of-pausa">Pausada</span>}
+
     </div>
   );
 }
@@ -166,7 +167,7 @@ function SugestoesDoGrupo({ onMudou }: { onMudou: () => void }) {
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             <div style={{ width: 140, flex: "none", display: "flex", flexDirection: "column", gap: 8 }}>
               {s.imagem_url
-                ? <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 10, border: "1px solid var(--p-line)" }} />
+                ? <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "contain", background: "#0b0b0c", borderRadius: 10, border: "1px solid var(--p-line)" }} />
                 : <div style={{ width: 140, height: 140, borderRadius: 10, border: "1px dashed var(--p-line2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, color: "var(--p-muted)", textAlign: "center", padding: 10 }}>Sem imagem</div>}
               <label style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13, cursor: "pointer" }}>
                 {s.imagem_url ? "Trocar imagem" : "Adicionar imagem"}
@@ -382,7 +383,8 @@ export function Ofertas({ admin, somenteVer }: { admin: boolean; somenteVer?: bo
               <button key={o.id} className={`of-card${o.ativo ? "" : " pausada"}`} onClick={() => setAberta(o)}>
                 <Capa o={o} />
                 <div className="of-corpo">
-                  <h3>{o.titulo}</h3>
+                  <div className="of-rotulo">{o.tipo === "produto" ? "Produto" : "Serviço"}{!o.ativo ? " · Pausada" : ""}</div>
+                  <h3 style={{ marginTop: -4 }}>{o.titulo}</h3>
                   {o.condicao_membro && <span className="of-cond">★ {o.condicao_membro}</span>}
                   <p className="of-desc">{o.descricao}</p>
                   {o.preco && <div className="of-preco">{o.preco}</div>}
@@ -399,7 +401,8 @@ export function Ofertas({ admin, somenteVer }: { admin: boolean; somenteVer?: bo
             <button className="of-x" onClick={() => setAberta(null)} aria-label="Fechar">×</button>
             <Capa o={aberta} />
             <div className="of-det">
-              <h2>{aberta.titulo}</h2>
+              <div className="of-rotulo">{aberta.tipo === "produto" ? "Produto" : "Serviço"}</div>
+              <h2 style={{ marginTop: -8 }}>{aberta.titulo}</h2>
               {aberta.condicao_membro && <span className="of-cond">★ {aberta.condicao_membro}</span>}
               <p>{aberta.descricao}</p>
               {aberta.preco && <div className="of-preco">{aberta.preco}</div>}

@@ -3,6 +3,7 @@
 Aprovado pelo Rodrigo em 02/12/2026. Referências: Linear (acabamento), Rolex (luxo sóbrio), Mercury (números e minimalismo).
 
 ## Regras de ouro
+0. **Sofisticação é acabamento, não tamanho.** Os tamanhos de antes ficam (o Rodrigo aprovou a presença deles); o que muda é o detalhe: cor, ícone, contador, estado ativo, consistência. Nada de diminuir letra, menu ou abas sem o ok dele.
 1. **Referência enviada pelo Rodrigo é reproduzida igual** (cor, formato, tamanho). Nada de reinterpretar.
 2. **Nada de estilo feito à mão dentro de uma tela.** Toda tela usa as cores (`--p-*`), os estilos de `src/ui.ts` e os componentes de `src/Cabecalho.tsx` (Cabecalho, Abas, Etiqueta, MaisAcoes).
 3. **Um botão principal por tela.** O resto vai para o "⋯".
@@ -18,10 +19,10 @@ Aprovado pelo Rodrigo em 02/12/2026. Referências: Linear (acabamento), Rolex (l
 - Números com largura fixa (`tabular-nums`) em tabelas e valores.
 
 ## Medidas
-- Espaços em múltiplos de 4 px. Altura de controles: 30 px (compacto) e 44 px (botão de destaque do topo).
+- Espaços em múltiplos de 4 px. Menu lateral: 272 px de largura, itens de 40 px, letra 14,5, ícone 18. Abas: letra 14,5 em negrito, contador em pílula, traço na cor da marca. Botão do topo: 44 px.
 - Arredondamento: 7–8 px em botões e campos, 12 px em cartões e tabelas, pílula só no botão "Agende uma reunião".
 
 ## Componentes
-- Menu lateral: itens de 30 px, ícone apagado, ativo com fundo sutil, contadores cinza discretos, um grupo aberto por vez.
+- Menu lateral: itens de 40 px, ícone cinza, ativo com fundo na cor da marca e traço à esquerda, contadores em pílula, um grupo aberto por vez.
 - Tabelas: uma caixa com linhas finas, cabeçalho pequeno e apagado, ponto colorido de situação, ação principal pequena + "⋯".
 - Botão do topo "Agende uma reunião": pílula preta, texto branco, ícone de videochamada colorido.

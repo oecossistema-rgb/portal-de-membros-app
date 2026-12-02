@@ -15,40 +15,53 @@ export const V = {
 
 // Visual estilo Apple: claro ou escuro (tokens em index.css), verde só nos detalhes.
 export const CSS_V = `
-.pv{ min-height:100vh; background:var(--p-bg); color:var(--p-text); display:grid; grid-template-columns:256px 1fr; text-align:left; line-height:1.4; letter-spacing:-0.01em;
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Segoe UI",system-ui,sans-serif; width:100%; box-sizing:border-box;
+.pv{ min-height:100vh; background:var(--p-bg); color:var(--p-text); display:grid; grid-template-columns:240px 1fr; text-align:left; line-height:1.4; letter-spacing:-0.01em;
+  font-family:"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; width:100%; box-sizing:border-box;
   -webkit-font-smoothing:antialiased }
 .pv *{ box-sizing:border-box } .pv h1,.pv h2,.pv h3,.pv p{ line-height:1.15 } .pv svg{ flex:0 0 auto }
 .pv h1{ font-weight:700 !important; letter-spacing:-0.025em !important }
-.pv-side{ background:var(--p-side); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); border-right:1px solid var(--p-line); padding:20px 14px; display:flex; flex-direction:column; gap:2px; position:sticky; top:0; height:100vh; overflow-y:auto }
-.pv-item{ display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:10px; color:var(--p-text2); font:inherit; font-size:14px; white-space:nowrap; font-weight:500; border:0; background:transparent; cursor:pointer; width:100%; text-align:left; transition:background .15s }
-.pv-item svg{ color:var(--p-muted) }
+.pv-side{ background:var(--p-side); border-right:1px solid var(--p-line); padding:12px 10px 14px; display:flex; flex-direction:column; gap:1px; position:sticky; top:0; height:100vh; overflow-y:auto }
+/* Acabamento (02/12/2026): itens compactos, ícone fino e apagado, ativo só com fundo sutil (sem cor), contadores discretos */
+.pv-item{ display:flex; align-items:center; gap:10px; height:30px; padding:0 9px; border-radius:7px; color:var(--p-text2); font:inherit; font-size:13.5px; white-space:nowrap; font-weight:500; letter-spacing:-.005em; border:0; background:transparent; cursor:pointer; width:100%; text-align:left; transition:background .12s, color .12s }
+.pv-item svg{ color:var(--p-faint); transition:color .12s }
 .pv-item:hover{ background:var(--p-hover); color:var(--p-text) }
-.pv-item.on{ background:var(--p-accent-bg); color:var(--p-text); font-weight:600 }
-.pv-item.on svg{ color:var(--p-accent-text) }
+.pv-item:hover svg{ color:var(--p-muted) }
+.pv-item.on{ background:color-mix(in srgb, var(--p-text) 7%, transparent); color:var(--p-text) }
+.pv-item.on svg{ color:var(--p-text) }
+.pv-item:focus-visible{ outline:1.5px solid var(--p-accent); outline-offset:-1.5px }
+.pv-n{ margin-left:auto; min-width:18px; height:18px; padding:0 5px; border-radius:5px; font-size:11px; font-weight:500; line-height:18px; text-align:center; color:var(--p-muted); background:color-mix(in srgb, var(--p-text) 6%, transparent); font-variant-numeric:tabular-nums }
+.pv-n.alerta{ color:var(--p-on-accent); background:var(--p-accent) }
+.pv-ponto{ width:6px; height:6px; border-radius:50%; background:var(--p-accent); margin-left:auto }
+.pv-ws{ display:flex; align-items:center; gap:9px; height:36px; padding:0 8px; margin:0 0 8px; border-radius:8px; color:var(--p-text); font-size:13.5px; font-weight:600; letter-spacing:-.01em }
+.pv-ws img{ width:22px; height:22px; border-radius:6px; object-fit:cover }
+.pv-ws small{ display:block; font-size:11px; font-weight:500; color:var(--p-muted); letter-spacing:0 }
 .pv-item.off{ opacity:.4; cursor:default }
-.pv-grupo{ display:flex; flex-direction:column; gap:2px }
-.pv-grupo-tit.dentro{ color:var(--p-text); font-weight:600 } .pv-grupo-tit.dentro > svg{ color:var(--p-accent-text) }
-.pv-seta{ display:inline-flex; transition:transform .2s; color:var(--p-muted) } .pv-grupo.aberto .pv-seta{ transform:rotate(180deg) }
-.pv-subs{ display:none; flex-direction:column; gap:2px; margin:0 0 4px 21px; padding-left:10px; border-left:1px solid var(--p-line2) }
+.pv-grupo{ display:flex; flex-direction:column; gap:1px }
+.pv-grupo-tit.dentro{ color:var(--p-text) } .pv-grupo-tit.dentro > svg{ color:var(--p-text2) }
+.pv-seta{ display:inline-flex; margin-left:auto; transition:transform .18s; color:var(--p-faint); opacity:0 } .pv-grupo-tit:hover .pv-seta, .pv-grupo.aberto .pv-seta{ opacity:1 } .pv-grupo.aberto .pv-seta{ transform:rotate(180deg) }
+.pv-subs{ display:none; flex-direction:column; gap:1px; margin:1px 0 6px }
 .pv-grupo.aberto .pv-subs{ display:flex }
-.pv-sub{ padding:7px 12px; font-size:13.5px }
-.pv-acao-topo{ display:inline-flex; align-items:center; gap:8px; background:var(--p-text); color:var(--p-bg); border:0; border-radius:999px; padding:9px 18px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap; flex:none }
-.pv-acao-topo:hover{ opacity:.88 }
+.pv-sub{ padding-left:35px; font-size:13px; color:var(--p-muted) } .pv-sub.on{ color:var(--p-text) }
+.pv-acao-topo{ display:inline-flex; align-items:center; gap:7px; height:30px; background:var(--p-accent); color:var(--p-on-accent); border:0; border-radius:7px; padding:0 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; flex:none; box-shadow:0 0 0 1px color-mix(in srgb, var(--p-accent) 60%, black) inset, 0 1px 0 rgba(255,255,255,.18) inset }
+.pv-acao-topo:hover{ filter:brightness(1.06) }
 @media (max-width:640px){ .pv-acao-topo span{ display:none } .pv-acao-topo{ padding:9px 11px } }
-.pv-modo{ display:flex; background:var(--p-card2); border:1px solid var(--p-line); border-radius:12px; padding:3px; margin:0 2px 14px }
-.pv-modo button{ flex:1; border:0; background:none; font:inherit; font-size:13.5px; font-weight:600; color:var(--p-muted); padding:8px 6px; border-radius:9px; cursor:pointer; display:inline-flex; justify-content:center; align-items:center; gap:6px }
-.pv-modo button.on{ background:var(--p-card); color:var(--p-text); box-shadow:0 1px 3px rgba(0,0,0,.12) }
-.pv-modo-n{ background:var(--p-danger); color:#fff; border-radius:100px; font-size:10.5px; font-weight:700; padding:0 6px }
-.pv-secao{ font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--p-muted); padding:18px 12px 6px; border-top:1px solid var(--p-line); margin-top:10px }
+.pv-modo{ display:flex; background:color-mix(in srgb, var(--p-text) 5%, transparent); border-radius:8px; padding:2px; margin:0 0 12px }
+.pv-modo button{ flex:1; height:26px; border:0; background:none; font:inherit; font-size:12.5px; font-weight:500; color:var(--p-muted); border-radius:6px; cursor:pointer; display:inline-flex; justify-content:center; align-items:center; gap:6px }
+.pv-modo button.on{ background:var(--p-card); color:var(--p-text); box-shadow:0 0 0 1px var(--p-line) inset, 0 1px 2px rgba(0,0,0,.08) }
+.pv-modo-n{ width:6px; height:6px; border-radius:50%; background:var(--p-accent) }
+.pv-secao{ font-size:11.5px; font-weight:500; color:var(--p-faint); padding:14px 9px 4px }
 .pv-main{ min-width:0; display:flex; flex-direction:column }
-.pv-top{ height:60px; display:flex; align-items:center; gap:18px; padding:0 32px; border-bottom:1px solid var(--p-line); background:var(--p-top); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); position:sticky; top:0; z-index:20 }
-.pv-busca{ flex:0 1 460px; margin:0 auto; display:flex; align-items:center; gap:10px; height:36px; border-radius:10px; background:var(--p-hover); border:1px solid transparent; padding:0 12px; color:var(--p-muted); transition:border-color .15s, background .15s }
+.pv-promo{ margin-top:auto; display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px; border-radius:10px; border:1px solid var(--p-line); background:var(--p-card); color:var(--p-text); font:inherit; cursor:pointer; transition:border-color .15s }
+.pv-promo:hover{ border-color:var(--p-line2) }
+.pv-promo b{ display:block; font-size:12.5px; font-weight:600 } .pv-promo small{ display:block; font-size:11.5px; color:var(--p-muted); margin-top:1px }
+.pv-promo-play{ width:28px; height:28px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--p-accent); color:var(--p-on-accent) }
+.pv-top{ height:52px; display:flex; align-items:center; gap:12px; padding:0 24px; border-bottom:1px solid var(--p-line); background:var(--p-top); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); position:sticky; top:0; z-index:20 }
+.pv-busca{ flex:0 1 420px; margin:0 auto; display:flex; align-items:center; gap:8px; height:30px; border-radius:7px; background:color-mix(in srgb, var(--p-text) 4%, transparent); border:1px solid var(--p-line); padding:0 10px; color:var(--p-faint); font-size:13px; transition:border-color .15s, background .15s }
 .pv-busca:focus-within{ border-color:var(--p-accent); background:var(--p-card) }
-.pv-busca input{ flex:1; background:transparent; border:0; outline:0; color:var(--p-text); font:inherit; font-size:14px }
-.pv-kbd{ font-size:11px; border:1px solid var(--p-line2); border-radius:6px; padding:1px 6px; color:var(--p-muted) }
-.pv-conteudo{ padding:32px 36px 48px; display:flex; flex-direction:column; gap:24px; max-width:1400px; width:100%; margin:0 auto }
-.pv-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:20px; box-shadow:var(--p-shadow); transition:box-shadow .2s, transform .2s }
+.pv-busca input{ flex:1; background:transparent; border:0; outline:0; color:var(--p-text); font:inherit; font-size:13px }
+.pv-kbd{ font-size:10.5px; border:1px solid var(--p-line2); border-radius:4px; padding:0 5px; color:var(--p-faint); line-height:16px }
+.pv-conteudo{ padding:28px 32px 48px; display:flex; flex-direction:column; gap:24px; max-width:1400px; width:100%; margin:0 auto }
+.pv-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:12px; box-shadow:var(--p-shadow); transition:box-shadow .2s, transform .2s }
 .pv-glow{ border-color:var(--p-line) }
 .pv-ops > .pv-card:hover, .op-grid > .pv-card:hover, .pv-kpi[role=button]:hover{ box-shadow:var(--p-shadow-hover); transform:translateY(-2px) }
 .pv-kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
@@ -96,7 +109,7 @@ export const CSS_V = `
     -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%) }
   .pv-side::-webkit-scrollbar{ display:none }
   .pv-side::after{ content:""; flex:0 0 24px }
-  .pv-side .pv-item{ flex:0 0 auto; padding:10px 16px; border-radius:980px; border:1px solid var(--p-line2); background:var(--p-bg); color:var(--p-text); font-size:14.5px; font-weight:600 }
+  .pv-side .pv-item{ flex:0 0 auto; height:auto; padding:10px 16px; border-radius:980px; border:1px solid var(--p-line2); background:var(--p-bg); color:var(--p-text); font-size:14.5px; font-weight:600 }
   .pv-side .pv-item svg{ color:var(--p-accent-text) }
   .pv-side .pv-item.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
   .pv-side .pv-item.on svg{ color:var(--p-on-accent) }
@@ -141,7 +154,7 @@ export function Ic({ n, t = 18 }: { n: IconeV; t?: number }) {
     tag: <><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
     sair: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
   };
-  return <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p[n]}</svg>;
+  return <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p[n]}</svg>;
 }
 
 // Marca "M" verde (reprodução da referência).
@@ -195,10 +208,9 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
     <div className="pv">
       <style>{CSS_V}</style>
       <aside className="pv-side">
-        <div className="pv-logo" style={{ textAlign: "center", padding: "6px 4px 18px" }}>
-          <img src="/logo-ecossistema-redondo.png" alt="Ecossistema Master Business" className="pv-logo-led" style={{ width: 60, height: 60, margin: "4px auto 12px" }} />
-          <div className="pv-marca"><div className="pv-marca1">Ecossistema</div><div className="pv-marca2">Master Business</div></div>
-          <div style={{ fontSize: 9, color: V.suave, marginTop: 5 }}>Conectando Negócios • Multiplicando Resultados</div>
+        <div className="pv-logo pv-ws">
+          <img src="/logo-ecossistema-redondo.png" alt="" />
+          <div style={{ minWidth: 0 }}>Ecossistema<small>Master Business</small></div>
         </div>
         {modo && (
           <div className="pv-modo" role="tablist" aria-label="Área">
@@ -213,9 +225,9 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
           if (!visiveis.length) return null;
           const botao = (it: ItemMenu, sub: boolean) => (
             <button key={it.id} className={`pv-item${sub ? " pv-sub" : ""}${ativo === it.id ? " on" : ""}`} onClick={() => onIr(it.id)}>
-              {!sub && <Ic n={it.icone} t={18} />}
-              <span style={{ flex: 1 }}>{it.titulo}</span>
-              {!!it.badge && <span style={{ background: it.badgeCor || V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{it.badge}</span>}
+              {!sub && <Ic n={it.icone} t={16} />}
+              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{it.titulo}</span>
+              {!!it.badge && <span className={`pv-n${it.badgeCor ? " alerta" : ""}`}>{it.badge}</span>}
             </button>
           );
           const rotulo = g.secao ? <div className="pv-secao">{g.secao}</div> : null;
@@ -227,21 +239,19 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
             <div key={gi} className={`pv-grupo${aberto ? " aberto" : ""}`}>
               {rotulo}
               <button className={`pv-item pv-grupo-tit${grupoAtivo === chave ? " dentro" : ""}`} aria-expanded={aberto} onClick={() => alternar(chave)}>
-                <Ic n={g.icone} />
+                <Ic n={g.icone} t={16} />
                 <span style={{ flex: 1 }}>{g.titulo}</span>
-                {!aberto && badge > 0 && <span style={{ background: V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{badge}</span>}
-                <span className="pv-seta"><Ic n="seta-baixo" t={15} /></span>
+                {!aberto && badge > 0 && <span className="pv-n">{badge}</span>}
+                <span className="pv-seta"><Ic n="seta-baixo" t={13} /></span>
               </button>
               <div className="pv-subs">{visiveis.map((it) => botao(it, true))}</div>
             </div>
           );
         })}
-        <div className="pv-promo pv-card pv-glow" style={{ marginTop: "auto", padding: "16px 12px", textAlign: "center" }}>
-          <svg width="56" height="34" viewBox="0 0 56 34" aria-hidden="true"><path d="M2 30 L18 18 L28 24 L50 4" fill="none" stroke={V.verde} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /><path d="M40 4 H50 V14" fill="none" stroke={V.verde} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <div style={{ fontWeight: 700, fontSize: 14, margin: "6px 0 4px", lineHeight: 1.2 }}>Juntos somos<br />mais fortes!</div>
-          <div style={{ fontSize: 10.5, color: V.suave, lineHeight: 1.4 }}>Faça conexões estratégicas e acelere seus resultados.</div>
-          <button className="pv-btn2" style={{ marginTop: 12, borderColor: V.verde, color: V.verde }} onClick={() => onIr("entregas")}><Ic n="play" t={12} />Ver Vídeo</button>
-        </div>
+        <button className="pv-promo" onClick={() => onIr("entregas")}>
+          <span className="pv-promo-play"><Ic n="play" t={12} /></span>
+          <span style={{ minWidth: 0 }}><b>Juntos somos mais fortes</b><small>Assista ao vídeo do Ecossistema</small></span>
+        </button>
       </aside>
 
       <div className="pv-main">

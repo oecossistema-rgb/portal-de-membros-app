@@ -26,15 +26,16 @@ export function Etiqueta({ cor, children }: { cor: string; children: ReactNode }
 }
 
 const CSS_CAB = `
-.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:4px 0 20px;margin-bottom:20px;border-bottom:1px solid var(--p-line)}
+.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:0 0 18px;margin-bottom:18px;border-bottom:1px solid var(--p-line)}
 .cab-txt{min-width:0;flex:1 1 320px}
-.cab-caminho{font-size:12.5px;font-weight:600;color:var(--p-muted);display:flex;flex-wrap:wrap;gap:0;margin-bottom:8px;letter-spacing:.01em}
-.cab-caminho>span:last-child{color:var(--p-accent-text)}
+.cab-caminho{font-size:12.5px;font-weight:500;color:var(--p-faint);display:flex;flex-wrap:wrap;gap:0;margin-bottom:6px}
+.cab-caminho>span:last-child{color:var(--p-muted)}
 .cab-sep{margin:0 8px;opacity:.6}
-.cab-titulo{font-size:30px;line-height:1.12;font-weight:750;letter-spacing:-.025em;color:var(--p-text);margin:0}
-.cab-desc{font-size:15px;line-height:1.5;color:var(--p-muted);margin:6px 0 0;max-width:720px}
+.cab-titulo{font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.022em;color:var(--p-text);margin:0}
+.cab-desc{font-size:14px;line-height:1.5;color:var(--p-muted);margin:4px 0 0;max-width:680px}
 .cab-acao{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.cab-etiqueta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:100px;border:1px solid;white-space:nowrap}
+.cab-etiqueta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;border:1px solid;white-space:nowrap}
+.pv-conteudo > .cab{margin-bottom:0}
 @media (max-width:700px){.cab-titulo{font-size:24px}.cab{padding-bottom:14px;margin-bottom:14px}}
 `;
 
@@ -52,13 +53,13 @@ export function Abas<T extends string>({ itens, ativa, onTrocar }: { itens: read
   );
 }
 const CSS_ABAS = `
-.abas{display:flex;gap:4px;border-bottom:1px solid var(--p-line);margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.abas{display:flex;gap:2px;border-bottom:1px solid var(--p-line);margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}
-.aba{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;font:inherit;font-size:14.5px;font-weight:600;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.aba{background:none;border:0;border-bottom:1.5px solid transparent;margin-bottom:-1px;padding:8px 10px 10px;font:inherit;font-size:13.5px;font-weight:500;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .aba:hover{color:var(--p-text)}
-.aba.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
-.aba-n{font-size:11.5px;font-weight:700;background:var(--p-card2);color:var(--p-text2);border-radius:100px;padding:1px 7px}
-.aba.on .aba-n{background:var(--p-accent-bg);color:var(--p-accent-text)}
+.aba.on{color:var(--p-text);border-bottom-color:var(--p-text)}
+.aba-n{font-size:11px;font-weight:500;color:var(--p-faint);font-variant-numeric:tabular-nums}
+.aba.on .aba-n{color:var(--p-muted)}
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.
@@ -86,10 +87,10 @@ export function MaisAcoes({ itens, rotulo = "Mais ações" }: { itens: { t: stri
   );
 }
 const CSS_MAIS = `
-.mais-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;line-height:1;cursor:pointer;flex:none}
+.mais-btn{width:30px;height:30px;border-radius:7px;font-size:16px !important;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;line-height:1;cursor:pointer;flex:none}
 .mais-btn:hover{background:var(--p-card2)}
-.mais-menu{position:absolute;right:0;top:44px;min-width:240px;background:var(--p-card);border:1px solid var(--p-line);border-radius:14px;box-shadow:var(--p-shadow);padding:6px;z-index:20;display:flex;flex-direction:column}
-.mais-menu button{background:none;border:0;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px;color:var(--p-text);cursor:pointer}
+.mais-menu{position:absolute;right:0;top:36px;min-width:220px;background:var(--p-card);border:1px solid var(--p-line2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:4px;z-index:20;display:flex;flex-direction:column}
+.mais-menu button{background:none;border:0;text-align:left;padding:7px 10px;border-radius:6px;font:inherit;font-size:13px;color:var(--p-text);cursor:pointer}
 .mais-menu button:hover:not(:disabled){background:var(--p-card2)}
 .mais-menu button:disabled{opacity:.5;cursor:default}
 .mais-menu button.perigo{color:var(--p-danger)}

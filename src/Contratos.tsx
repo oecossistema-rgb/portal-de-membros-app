@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLembrar } from "./lembrar";
 import { Avatar } from "./Visao";
-import { Abas, Etiqueta } from "./Cabecalho";
+import { Abas, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
 import { supabase } from "./supabase";
@@ -152,83 +152,94 @@ export function AdminContratos() {
 
   return (
     <main style={ui.largo}>
+      <style>{CSS_LISTA}</style>
       <Abas itens={[["todos", "Todos", contratos.filter((x) => x.status !== "cancelado").length], ...(["revisao", "enviado", "aguardando_formulario", "assinado"] as const).map((st) => [st, ROTULO[st].t, contagem[st] || 0] as const)]}
         ativa={filtro} onTrocar={(f) => setFiltro(f as Status | "todos")} />
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
-        <input style={{ ...ui.input, flex: "1 1 260px" }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setNovo(""); }}>+ Enviar formulário do contrato</button>
+      <div className="ct-barra">
+        <label className="ct-busca"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input aria-label="Buscar membro ou empresa" placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setNovo(""); }}>Novo contrato</button>
       </div>
       {pendencias.length > 0 && (
-        <div style={{ ...ui.cartao, padding: "14px 16px", borderColor: "color-mix(in srgb, var(--p-accent) 35%, transparent)" }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Precisa de você ({pendencias.length})</div>
+        <div className="ct-pend">
+          <div className="ct-pend-tit">Precisa de você <span>{pendencias.length}</span></div>
           {pendencias.map((p, i) => (
-            <div key={i} style={{ fontSize: 13.5, padding: "6px 0", borderTop: i ? "1px solid var(--p-line)" : "none" }}>
-              <strong style={{ color: p.nivel === "erro" ? "var(--p-danger)" : "var(--p-text)" }}>{p.titulo}</strong>{p.quem ? ` · ${p.quem}` : ""}
-              {p.detalhe && <div style={{ fontSize: 13, marginTop: 2 }}>{p.detalhe}</div>}
-              {p.como && <div style={{ color: "var(--p-muted)", fontSize: 12.5 }}>{p.como}</div>}
+            <div key={i} className="ct-pend-item">
+              <span className={`ct-dot ${p.nivel === "erro" ? "st-cancelado" : "st-revisao"}`} aria-hidden="true" />
+              <div style={{ minWidth: 0 }}><span style={{ fontWeight: 500 }}>{p.titulo}</span>{p.quem ? <span style={{ color: "var(--p-muted)" }}> · {p.quem}</span> : ""}
+                {(p.detalhe || p.como) && <div className="ct-sub" style={{ whiteSpace: "normal" }}>{p.detalhe ? `${p.detalhe} ` : ""}{p.como || ""}</div>}</div>
             </div>
           ))}
         </div>
       )}
 
-      {visiveis.map((c) => {
-        const m = membro(c.membro_id);
-        const ass = (c.assinaturas || []);
-        const feitas = ass.filter((a) => a.assinado_em).length;
-        const renovacao = contratos.find((x) => x.renovacao_de === c.id && x.status !== "cancelado");
-        const v = c.status === "assinado" ? vigencia(c) : null;
-        // Renovação de contrato antigo parada no formulário: dá para gerar de novo, já pelo documento (01/12/2026).
-        const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
-        const podeRenovar = !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada); // vencido ou faltando 60 dias ou menos
-        return (
-          <div key={c.id} style={{ ...ui.cartao, padding: "12px 16px", display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", cursor: c.texto ? "pointer" : "default" }}
-            onClick={() => c.texto && setAberto(c.id)}>
-            {m?.foto_url ? <img src={m.foto_url} alt="" style={{ width: 40, height: 40, borderRadius: 12, objectFit: "cover" }} />
-              : <div style={{ width: 40, height: 40, borderRadius: 12, background: "var(--p-accent-bg)", color: "var(--p-accent-text)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{(m?.nome || "?")[0]}</div>}
-            <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-              <div style={{ fontWeight: 650 }}>{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}
-                {c.renovacao_de && <span style={{ marginLeft: 8, fontSize: 11.5, fontWeight: 700, color: "var(--p-accent-text)", background: "var(--p-accent-bg)", borderRadius: 6, padding: "2px 7px" }}>Renovação</span>}
+      {/* Lista no acabamento novo (02/12/2026): uma tabela de linhas finas, sem cartões soltos; situação com ponto colorido,
+          vencimento curto e uma ação principal discreta; o resto no ⋯. */}
+      {visiveis.length > 0 && (
+        <div className="ct-lista" role="list">
+          <div className="ct-cab" aria-hidden="true"><span>Membro</span><span>Situação</span><span>Vigência</span><span /></div>
+          {visiveis.map((c) => {
+            const m = membro(c.membro_id);
+            const ass = (c.assinaturas || []);
+            const feitas = ass.filter((a) => a.assinado_em).length;
+            const renovacao = contratos.find((x) => x.renovacao_de === c.id && x.status !== "cancelado");
+            const v = c.status === "assinado" || c.status === "enviado" ? vigencia(c) : null;
+            const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
+            const podeRenovar = c.status === "assinado" && !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada);
+            const situacao = `${ROTULO[c.status].t}${c.status === "enviado" && ass.length ? ` · ${feitas}/${ass.length}` : ""}`;
+            const detalhe = c.status === "aguardando_formulario" ? (c.whatsapp_erro ? `WhatsApp não enviado` : c.formulario_enviado_em ? `link enviado em ${dataBR(c.formulario_enviado_em)}` : "link ainda não enviado")
+              : c.status === "revisao" ? (c.formulario_respondido_em ? `preenchido em ${dataBR(c.formulario_respondido_em)}` : "")
+              : c.status === "enviado" ? (c.enviado_em ? `enviado em ${dataBR(c.enviado_em)}` : "")
+              : c.status === "assinado" ? (c.documento_lido?.data_documento ? `contrato de ${dataBR(c.documento_lido.data_documento)}` : c.vigencia_inicio ? `contrato de ${dataBR(c.vigencia_inicio)}` : "") : "";
+            const tom = !v || v.previsto ? "neutro" : v.dias < 0 ? "vencido" : v.dias <= 60 ? "perto" : "ok";
+            const renovar = async () => {
+              const antigo = !c.texto;
+              if (!antigo && !confirm(`Gerar a renovação do contrato de ${m?.nome}?\n\nNovo contrato com os mesmos dados, sem taxa de adesão (só a mensalidade: 12x de R$ 1.835). Você revisa e envia para assinatura.`)) return;
+              const r = await acao(c, { acao: "renovar", id: c.id }, r0(antigo));
+              if (r.id && !r.formulario) setAberto(String(r.id));
+              else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
+            };
+            const principal: [string, () => void] | null =
+              podeRenovar ? [ocupado === c.id ? "Lendo o contrato…" : "Revisar e renovar", renovar]
+              : c.status === "revisao" ? ["Revisar", () => setAberto(c.id)]
+              : c.status === "aguardando_formulario" ? [ocupado === c.id ? "Enviando…" : c.formulario_enviado_em ? "Reenviar link" : "Enviar link", () => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)]
+              : c.texto ? ["Abrir", () => setAberto(c.id)]
+              : c.assinado_path ? ["PDF", () => abrirPdfAssinado(c.assinado_path!)] : null;
+            const extras = [
+              ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
+              ...(c.texto && principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
+              ...(c.assinado_path && principal?.[0] !== "PDF" ? [{ t: "PDF assinado", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
+              ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: () => { if (confirm(`Cancelar o contrato de ${m?.nome}?`)) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
+            ];
+            return (
+              <div key={c.id} role="listitem" className={`ct-linha${c.texto ? " clicavel" : ""}`} onClick={() => c.texto && setAberto(c.id)}>
+                <div className="ct-quem">
+                  {m?.foto_url ? <img src={m.foto_url} alt="" /> : <span className="ct-ini">{(m?.nome || "?")[0]}</span>}
+                  <div style={{ minWidth: 0 }}>
+                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}{c.renovacao_de && <span className="ct-tag">Renovação</span>}</div>
+                    <div className="ct-sub">{m?.empresa || ""}</div>
+                  </div>
+                </div>
+                <div className="ct-sit">
+                  <span className={`ct-dot st-${c.status}`} aria-hidden="true" />
+                  <div style={{ minWidth: 0 }}><div>{situacao}</div>{detalhe && <div className="ct-sub">{detalhe}</div>}</div>
+                </div>
+                <div className="ct-vig" title={v ? `Início ${v.inicio} · fim ${v.fim}${c.documento_lido?.corrigido_em ? " · datas pelo que está escrito no contrato" : ""}${c.assinado_em ? ` · assinatura eletrônica em ${dataBR(c.assinado_em)}` : ""}` : undefined}>
+                  {v ? <>
+                    <div>{v.previsto ? "Prevista até " : "Até "}{v.fim}</div>
+                    <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
+                  </> : <span className="ct-sub">—</span>}
+                  {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
+                </div>
+                <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
+                  {principal && <button className={`ct-btn${podeRenovar || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
+                  <MaisAcoes itens={extras} />
+                </div>
               </div>
-              <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{m?.empresa || ""}</div>
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: ROTULO[c.status].cor, minWidth: 170 }}>
-              {ROTULO[c.status].t}{c.status === "enviado" && ass.length ? ` · falta${ass.length - feitas === 1 ? "" : "m"} ${ass.length - feitas} de ${ass.length}` : ""}
-              <div style={{ fontWeight: 500, color: "var(--p-muted)", fontSize: 12 }}>
-                {c.status === "aguardando_formulario" && (c.whatsapp_erro ? `WhatsApp não enviado: ${c.whatsapp_erro}` : c.formulario_enviado_em ? `link enviado em ${dataBR(c.formulario_enviado_em)}` : "")}
-                {c.status === "revisao" && c.formulario_respondido_em && `preenchido em ${dataBR(c.formulario_respondido_em)}`}
-                {c.status === "enviado" && c.enviado_em && `enviado em ${dataBR(c.enviado_em)}`}
-                {c.status === "assinado" && (c.documento_lido?.data_documento
-                  ? <>contrato de {dataBR(c.documento_lido.data_documento)}<div style={{ fontSize: 11.5 }}>assinatura eletrônica em {dataBR(c.assinado_em)}</div></>
-                  : c.vigencia_inicio ? `contrato de ${dataBR(c.vigencia_inicio)}` : c.assinado_em && `em ${dataBR(c.assinado_em)}`)}
-              </div>
-              {(c.status === "enviado" || c.status === "assinado") && <Vigencia c={c} />}
-              {renovacao && <div style={{ fontSize: 12, fontWeight: 600, color: "var(--p-accent-text)", marginTop: 4 }}>Renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
-              {c.status === "aguardando_formulario" && <>
-                <button style={ui.botaoSecundario} disabled={ocupado === c.id} onClick={() => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)}>{ocupado === c.id ? "Enviando..." : c.formulario_enviado_em ? "Reenviar link" : "Enviar link"}</button>
-                <button style={ui.botaoSecundario} onClick={() => copiar(`${PORTAL}/#contrato/${c.token}`)}>Copiar link</button>
-              </>}
-              {podeRenovar && (
-                <button className="cta-btn" style={{ ...ui.botao, padding: "8px 16px", fontSize: 13 }} disabled={ocupado === c.id} onClick={async () => {
-                  const antigo = !c.texto;
-                  if (!antigo && !confirm(antigo
-                    ? `Gerar a renovação do contrato de ${m?.nome}?\n\nO portal lê o contrato assinado, puxa os dados do membro e abre a renovação para você revisar e editar (o que não estiver no documento fica em ____ para preencher). Nada é enviado agora.`
-                    : `Gerar a renovação do contrato de ${m?.nome}?\n\nNovo contrato com os mesmos dados, sem taxa de adesão (só a mensalidade: 12x de R$ 1.835). Você revisa e envia para assinatura.`)) return;
-                  const r = await acao(c, { acao: "renovar", id: c.id }, r0(antigo));
-                  if (r.id && !r.formulario) setAberto(String(r.id));
-                  else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
-                }}>{ocupado === c.id ? "Lendo o contrato..." : "Revisar e renovar"}</button>
-              )}
-              {!c.texto && c.assinado_path && <button style={ui.botaoSecundario} onClick={() => abrirPdfAssinado(c.assinado_path!)}>PDF assinado</button>}
-              {c.texto && <button className={c.status === "revisao" ? "cta-btn" : undefined} style={c.status === "revisao" ? { ...ui.botao, padding: "8px 16px", fontSize: 13 } : ui.botaoSecundario} onClick={() => setAberto(c.id)}>{c.status === "revisao" ? "Revisar" : "Abrir"}</button>}
-              {c.status !== "cancelado" && c.status !== "assinado" && (
-                <button style={ui.botaoPerigo} onClick={() => confirm(`Cancelar o contrato de ${m?.nome}?`) && acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado.")}>Cancelar</button>
-              )}
-            </div>
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      )}
       {!visiveis.length && <div style={ui.aviso}>{contratos.length ? "Nenhum contrato nesta situação." : "Nenhum contrato ainda. Quando um membro novo for cadastrado, o contrato dele aparece aqui."}</div>}
 
       {novo !== null && (
@@ -494,6 +505,40 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
   );
 }
 
+const CSS_LISTA = `
+.ct-barra{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.ct-busca{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--p-line);background:color-mix(in srgb,var(--p-text) 3%,transparent);color:var(--p-faint)}
+.ct-busca:focus-within{border-color:var(--p-line2)}
+.ct-busca input{flex:1;border:0;outline:0;background:transparent;color:var(--p-text);font:inherit;font-size:13px}
+.ct-pend{border:1px solid var(--p-line);border-radius:12px;background:var(--p-card);padding:6px 14px;margin:0 0 12px}
+.ct-pend-tit{font-size:12px;font-weight:500;color:var(--p-faint);padding:6px 0 4px}
+.ct-pend-tit span{margin-left:4px;color:var(--p-muted)}
+.ct-pend-item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--p-line);font-size:13px}
+.ct-lista{background:var(--p-card);border:1px solid var(--p-line);border-radius:12px;overflow:visible}
+.ct-cab,.ct-linha{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,.95fr) 200px;gap:16px;align-items:center;padding:0 14px}
+.ct-cab{height:34px;font-size:12px;font-weight:500;color:var(--p-faint);border-bottom:1px solid var(--p-line)}
+.ct-linha{min-height:56px;padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--p-line);font-size:13.5px;color:var(--p-text);transition:background .12s}
+.ct-linha:last-child{border-bottom:0}
+.ct-linha.clicavel{cursor:pointer} .ct-linha:hover{background:var(--p-hover)}
+.ct-quem{display:flex;align-items:center;gap:10px;min-width:0}
+.ct-quem img,.ct-ini{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
+.ct-ini{display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--p-text) 8%,transparent);color:var(--p-text2);font-size:12px;font-weight:600}
+.ct-nome{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}
+.ct-sub{font-size:12px;color:var(--p-muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-tag{font-size:11px;font-weight:500;color:var(--p-muted);border:1px solid var(--p-line2);border-radius:5px;padding:0 6px;line-height:17px}
+.ct-sit{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.ct-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}
+.st-revisao{color:#E0A04A;background:#E0A04A} .st-enviado{color:#6E9BE8;background:#6E9BE8} .st-aguardando_formulario{color:var(--p-faint);background:var(--p-faint)}
+.st-assinado{color:#3FB37F;background:#3FB37F} .st-cancelado{color:var(--p-danger);background:var(--p-danger)} .st-rascunho{color:var(--p-faint);background:var(--p-faint)}
+.ct-vig{font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
+.ct-falta{font-size:12px;margin-top:1px} .t-vencido{color:var(--p-danger)} .t-perto{color:#E0A04A} .t-ok,.t-neutro{color:var(--p-muted)}
+.ct-acoes{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.ct-btn{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.ct-btn:hover{background:var(--p-hover)}
+.ct-btn.forte{background:var(--p-accent);border-color:transparent;color:var(--p-on-accent);font-weight:600}
+.ct-btn.forte:hover{filter:brightness(1.06)}
+@media (max-width:860px){.ct-cab{display:none}.ct-linha{grid-template-columns:1fr auto;row-gap:6px}.ct-sit,.ct-vig{grid-column:1 / 2}.ct-acoes{grid-column:2;grid-row:1}}
+`;
 const CSS_TC = `
 .tc-barra{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);border-bottom:1px solid var(--p-line);background:var(--p-card);box-shadow:0 6px 18px -14px rgba(0,0,0,.35);flex-wrap:wrap}
 .tc-voltar{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}

@@ -126,8 +126,8 @@ async function organizar(texto: string, contexto = ""): Promise<Reg> {
     method: "POST",
     headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODELO, max_tokens: 2000, system: SISTEMA, tools: [FERRAMENTA], tool_choice: { type: "tool", name: FERRAMENTA.name },
-      messages: [{ role: "user", content: `${contexto}Hoje é ${new Date().toISOString().slice(0, 10)}.\n\nResumo da reunião:\n${texto.slice(0, 20000)}` }],
+      model: MODELO, max_tokens: 2000, system: SISTEMA, tools: [FERRAMENTA], tool_choice: { type: "auto" }, // o modelo atual não aceita ferramenta forçada
+      messages: [{ role: "user", content: `Responda usando a ferramenta ${FERRAMENTA.name}.\n\n${contexto}Hoje é ${new Date().toISOString().slice(0, 10)}.\n\nResumo da reunião:\n${texto.slice(0, 20000)}` }],
     }),
   });
   if (!r.ok) throw new Error(`ia_${r.status}`);

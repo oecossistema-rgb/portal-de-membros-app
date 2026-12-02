@@ -53,8 +53,8 @@ async function sugerir(id: string): Promise<Reg> {
     method: "POST",
     headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODELO, max_tokens: 800, system: SISTEMA, tools: [FERRAMENTA], tool_choice: { type: "tool", name: FERRAMENTA.name },
-      messages: [{ role: "user", content: `Pedido (tema ${p.tema}): ${p.texto}\n\nMembros:\n${lista.map((m) => `${m.cod}: ${m.perfil}`).join("\n")}` }],
+      model: MODELO, max_tokens: 800, system: SISTEMA, tools: [FERRAMENTA], tool_choice: { type: "auto" }, // o modelo atual não aceita ferramenta forçada
+      messages: [{ role: "user", content: `Responda usando a ferramenta ${FERRAMENTA.name}.\n\nPedido (tema ${p.tema}): ${p.texto}\n\nMembros:\n${lista.map((m) => `${m.cod}: ${m.perfil}`).join("\n")}` }],
     }),
   });
   if (!r.ok) throw new Error(`ia_${r.status}`);

@@ -383,9 +383,9 @@ async function lerDocumento(k: Reg, forcar = false): Promise<Reg | null> {
     method: "POST",
     headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 2000, tools: [FERRAMENTA_DOC], tool_choice: { type: "tool", name: "contrato_lido" },
+      model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 2000, tools: [FERRAMENTA_DOC], tool_choice: { type: "auto" }, // o modelo atual não aceita ferramenta forçada; o pedido manda usar a ferramenta
       system: "Você lê contratos assinados. Copie os dados exatamente como estão escritos no documento; não invente. Datas no formato AAAA-MM-DD. Ignore as datas do registro de assinaturas eletrônicas (página de log da Autentique): use só as datas escritas no corpo do contrato.",
-      messages: [{ role: "user", content: `Texto do contrato:\n\n${texto}` }],
+      messages: [{ role: "user", content: `Responda usando a ferramenta contrato_lido.\n\nTexto do contrato:\n\n${texto}` }],
     }),
   });
   if (!r.ok) throw new Error(`ia_${r.status}: ${(await r.text()).slice(0, 300)}`);

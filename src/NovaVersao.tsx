@@ -25,10 +25,10 @@ export function NovaVersao() {
   if (!nova) return null;
   return (
     <div role="status" style={{ position: "fixed", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 100000, display: "flex", alignItems: "center", gap: 14,
-      background: "var(--p-text)", color: "var(--p-bg)", borderRadius: 980, padding: "10px 10px 10px 20px", boxShadow: "0 12px 32px rgba(0,0,0,.28)",
+      background: "var(--p-text)", color: "var(--p-bg)", borderRadius: 6, padding: "10px 10px 10px 20px", boxShadow: "0 12px 32px rgba(0,0,0,.28)",
       fontSize: 14.5, fontWeight: 600, maxWidth: "calc(100vw - 32px)" }}>
       <span>Nova versão do portal disponível</span>
-      <button onClick={() => window.location.reload()} style={{ border: 0, borderRadius: 980, background: "var(--p-accent)", color: "var(--p-on-accent)",
+      <button onClick={() => window.location.reload()} style={{ border: 0, borderRadius: 6, background: "var(--p-accent)", color: "var(--p-on-accent)",
         padding: "8px 16px", font: "inherit", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>Atualizar</button>
     </div>
   );

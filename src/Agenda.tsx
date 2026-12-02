@@ -21,36 +21,36 @@ const C = { tinta: "var(--p-text)", texto: "var(--p-text2)", suave: "var(--p-mut
 
 const CSS = `
 .ag{ text-align:left }
-.ag-hero{ background:radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 20%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 45%), linear-gradient(100deg,var(--p-bg) 0%,var(--p-card) 55%,var(--p-accent-bg) 100%); color:var(--p-text); border-radius:14px; border:1px solid var(--p-line) }
+.ag-hero{ background:radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 20%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 45%), linear-gradient(100deg,var(--p-bg) 0%,var(--p-card) 55%,var(--p-accent-bg) 100%); color:var(--p-text); border-radius:10px; border:1px solid var(--p-line) }
 .ag-hero-in{ padding:26px 26px 24px; display:flex; gap:24px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
-.ag-prox{ background:var(--p-card); border:1px solid var(--p-line); border-radius:16px; padding:16px 18px; min-width:260px; box-shadow:inset 0 1px 0 rgba(255,255,255,.05) }
+.ag-prox{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:16px 18px; min-width:260px; box-shadow:inset 0 1px 0 rgba(255,255,255,.05) }
 .ag-barra{ background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%); border-bottom:1px solid ${C.borda}; position:sticky; top:60px; z-index:5; border:0; background:var(--p-bg); margin-top:8px }
 .ag-barra-in{ padding:10px 0; display:flex; gap:6px; overflow-x:auto }
-.ag-filtro{ border:1px solid transparent; background:transparent; border-radius:100px; padding:8px 14px; font:inherit; font-size:14px; font-weight:700; color:${C.texto}; cursor:pointer; white-space:nowrap; display:flex; gap:7px; align-items:center }
+.ag-filtro{ border:1px solid transparent; background:transparent; border-radius:6px; padding:8px 14px; font:inherit; font-size:14px; font-weight:700; color:${C.texto}; cursor:pointer; white-space:nowrap; display:flex; gap:7px; align-items:center }
 .ag-filtro:hover{ background:${C.fundo} }
 .ag-filtro.on{ background:var(--p-accent); color:var(--p-on-accent) }
 .ag-lista{ padding:16px 0 24px }
 .ag-mes{ display:flex; align-items:center; gap:12px; margin:26px 0 12px; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:${C.suave} }
 .ag-mes:first-child{ margin-top:0 }
 .ag-mes::after{ content:""; flex:1; height:1px; background:${C.borda} }
-.ag-ev{ display:grid; grid-template-columns:76px 1fr auto; gap:18px; align-items:center; background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%); border:1px solid ${C.borda}; border-radius:20px; box-shadow:var(--p-shadow); padding:14px 18px 14px 14px; margin-bottom:10px; transition:box-shadow .18s ease, transform .18s ease, border-color .18s ease }
+.ag-ev{ display:grid; grid-template-columns:76px 1fr auto; gap:18px; align-items:center; background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%); border:1px solid ${C.borda}; border-radius:10px; box-shadow:var(--p-shadow); padding:14px 18px 14px 14px; margin-bottom:10px; transition:box-shadow .18s ease, transform .18s ease, border-color .18s ease }
 .ag-ev:hover{ box-shadow:0 12px 28px -16px rgba(26,31,43,.28); transform:translateY(-1px) }
 .ag-ev.prox{ border-color:${C.oliva}; box-shadow:0 0 0 3px var(--p-accent-bg) }
 .ag-ev.passado .ag-data{ opacity:.7 }
 .ag-secao{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:34px 0 4px }
 .ag-secao h2{ margin:0; font-size:22px; font-weight:700; letter-spacing:-0.02em; color:var(--p-text) }
-.ag-btn2{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:980px; padding:9px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
+.ag-btn2{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:9px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
 .ag-btn2:hover{ background:var(--p-hover) }
 .gal-fundo{ position:fixed; inset:0; background:rgba(0,0,0,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px }
-.gal{ background:var(--p-card); color:var(--p-text); border:1px solid var(--p-line); border-radius:22px; width:min(1180px,100%); height:min(860px,100%); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.35) }
+.gal{ background:var(--p-card); color:var(--p-text); border:1px solid var(--p-line); border-radius:10px; width:min(1180px,100%); height:min(860px,100%); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.35) }
 .gal-topo{ padding:18px 22px 12px; border-bottom:1px solid var(--p-line); display:flex; flex-direction:column; gap:12px }
 .gal-x{ border:0; background:var(--p-hover); color:var(--p-text); width:34px; height:34px; border-radius:50%; font-size:18px; cursor:pointer; flex:0 0 auto }
 .gal-chips{ display:flex; gap:6px; flex-wrap:wrap }
-.gal-chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--p-line2); background:transparent; color:var(--p-text2); border-radius:980px; padding:6px 14px; font:inherit; font-size:13px; font-weight:500; cursor:pointer }
+.gal-chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--p-line2); background:transparent; color:var(--p-text2); border-radius:6px; padding:6px 14px; font:inherit; font-size:13px; font-weight:500; cursor:pointer }
 .gal-chip.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); font-weight:600 }
 .gal-corpo{ flex:1; min-height:0; background:#fff }
 .gal-corpo iframe{ width:100%; height:100%; border:0; display:block }
-.ev-video{ position:relative; display:block; width:100%; max-width:440px; aspect-ratio:16/9; margin-top:8px; border:0; padding:0; border-radius:14px; overflow:hidden; background:#000; cursor:pointer; box-shadow:0 10px 30px -14px rgba(0,0,0,.45) }
+.ev-video{ position:relative; display:block; width:100%; max-width:440px; aspect-ratio:16/9; margin-top:8px; border:0; padding:0; border-radius:10px; overflow:hidden; background:#000; cursor:pointer; box-shadow:0 10px 30px -14px rgba(0,0,0,.45) }
 .ev-video video, .ev-video img{ width:100%; height:100%; object-fit:cover; display:block }
 .ev-video img{ animation:ev-ken 14s ease-in-out infinite alternate }
 @keyframes ev-ken{ from{ transform:scale(1) } to{ transform:scale(1.12) } }
@@ -61,14 +61,14 @@ const CSS = `
 .ev-tela{ position:fixed; inset:0; z-index:10002; background:#000; display:flex; align-items:center; justify-content:center }
 .ev-tela video, .ev-tela iframe{ width:100%; height:100%; max-height:100vh; border:0; background:#000 }
 .ev-tela-x{ position:absolute; top:14px; right:14px; z-index:2; border:0; width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.16); color:#fff; font-size:24px; cursor:pointer }
-.gal-tipos{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--p-hover); border-radius:14px; padding:4px; max-width:420px }
-.gal-tipos button{ display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:transparent; color:var(--p-text2); border-radius:11px; padding:10px 12px; font:inherit; font-size:15px; font-weight:650; cursor:pointer }
+.gal-tipos{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--p-hover); border-radius:10px; padding:4px; max-width:420px }
+.gal-tipos button{ display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:transparent; color:var(--p-text2); border-radius:10px; padding:10px 12px; font:inherit; font-size:15px; font-weight:650; cursor:pointer }
 .gal-tipos button span{ font-size:12.5px; font-weight:600; opacity:.6 }
 .gal-tipos button.on{ background:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
 .gal-tipos button.on span{ opacity:.85 }
 .gal-dias{ display:flex; gap:8px; overflow-x:auto; scrollbar-width:none }
 .gal-dias::-webkit-scrollbar{ display:none }
-.gal-dias button{ flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:980px; padding:7px 15px; font:inherit; font-size:14px; font-weight:600; cursor:pointer }
+.gal-dias button{ flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:7px 15px; font:inherit; font-size:14px; font-weight:600; cursor:pointer }
 .gal-dias button span{ font-size:12px; color:var(--p-muted); font-weight:600 }
 .gal-dias button.on{ border-color:var(--p-text); background:var(--p-text); color:var(--p-card) }
 .gal-dias button.on span{ color:var(--p-card); opacity:.75 }
@@ -76,17 +76,17 @@ const CSS = `
 .gal-titulo{ font-size:24px; line-height:1.15; font-weight:750; letter-spacing:-0.025em; margin-top:3px; color:var(--p-text) }
 .gal-corpo.grade{ background:var(--p-bg); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:14px }
 .gal-grade{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px }
-.gal-item{ position:relative; aspect-ratio:1/1; border:0; padding:0; border-radius:12px; overflow:hidden; background:var(--p-hover); cursor:pointer; display:block }
+.gal-item{ position:relative; aspect-ratio:1/1; border:0; padding:0; border-radius:10px; overflow:hidden; background:var(--p-hover); cursor:pointer; display:block }
 .gal-item img{ width:100%; height:100%; object-fit:cover; display:block; transition:transform .35s ease }
 .gal-item:hover img{ transform:scale(1.04) }
-.gal-credito{ position:absolute; left:8px; bottom:8px; font-size:10.5px; font-weight:600; color:#fff; background:rgba(0,0,0,.45); backdrop-filter:blur(6px); border-radius:980px; padding:2px 8px; letter-spacing:.01em }
+.gal-credito{ position:absolute; left:8px; bottom:8px; font-size:10.5px; font-weight:600; color:#fff; background:rgba(0,0,0,.45); backdrop-filter:blur(6px); border-radius:6px; padding:2px 8px; letter-spacing:.01em }
 .gal-play{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center }
 .gal-play span{ width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,.5); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center }
 .gal-mais{ display:block; margin:16px auto 6px }
 .gal-vazio{ padding:40px 10px; text-align:center; color:var(--p-muted) }
 .gal-luz{ position:fixed; inset:0; z-index:10001; background:rgba(0,0,0,.94); display:flex; align-items:center; justify-content:center }
 .gal-luz img{ max-width:94vw; max-height:84vh; object-fit:contain; border-radius:6px }
-.gal-luz iframe{ width:min(94vw,1200px); aspect-ratio:16/9; max-height:84vh; border:0; border-radius:8px; background:#000 }
+.gal-luz iframe{ width:min(94vw,1200px); aspect-ratio:16/9; max-height:84vh; border:0; border-radius:6px; background:#000 }
 .gal-luz-x, .gal-luz-seta{ position:absolute; border:0; background:rgba(255,255,255,.12); color:#fff; width:44px; height:44px; border-radius:50%; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center }
 .gal-luz-x{ top:16px; right:16px }
 .gal-luz-seta.esq{ left:16px; top:50% } .gal-luz-seta.dir{ right:16px; top:50% }
@@ -95,8 +95,8 @@ const CSS = `
 @media (max-width:640px){ .gal-topo{ padding:12px 14px 10px; gap:10px } .gal-titulo{ font-size:21px } .gal-corpo.grade{ padding:6px }
   .gal-grade{ grid-template-columns:repeat(3,1fr); gap:4px } .gal-item{ border-radius:6px } .gal-credito{ font-size:9.5px; left:4px; bottom:4px; padding:1px 6px } .gal-luz-seta{ top:auto; bottom:60px } }
 @media (max-width:640px){ .gal-fundo{ padding:0 } .gal{ border-radius:0; height:100% } }
-.ag-data{ border-radius:12px; background:${C.fundo}; text-align:center; padding:9px 0 8px }
-.ag-btn{ border:0; background:linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%); color:var(--p-on-accent); border-radius:980px; padding:10px 18px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
+.ag-data{ border-radius:10px; background:${C.fundo}; text-align:center; padding:9px 0 8px }
+.ag-btn{ border:0; background:linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%); color:var(--p-on-accent); border-radius:6px; padding:10px 18px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
 .ag-btn:hover{ filter:brightness(1.06) }
 .ag-ok{ display:flex; align-items:center; gap:10px; border:1px solid var(--p-line); background:${C.olivaClaro}; color:${C.olivaEsc}; border-radius:10px; padding:8px 12px; font:inherit; cursor:pointer; text-align:left }
 .ag-ok:hover .ag-ok-sub{ text-decoration:underline }
@@ -163,7 +163,7 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
   const acao = (e: EventoAgenda): ReactNode => {
     const estado = estadoEvento(e, !!confirmacoes[e.id]);
     if (estado === "passado") return e.galeria?.dias?.length
-      ? <button className="ag-btn" onClick={() => setGaleriaDe(e)}>📷 Fotos e vídeos</button>
+      ? <button className="ag-btn" onClick={() => setGaleriaDe(e)}>Fotos e vídeos</button>
       : <span style={{ fontSize: 13, fontWeight: 600, color: "var(--p-warn)" }}>Realizado</span>;
     return <AcaoVaga e={e} estado={estado} acoes={acoes} botao="ag-btn" />;
   };
@@ -183,8 +183,8 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: C.suave }}>
             <Ponto cor={t.cor} />{t.rotulo}
-            {ehProx && <span style={{ marginLeft: 4, background: C.olivaClaro, color: C.olivaEsc, borderRadius: 100, padding: "2px 8px", letterSpacing: 0.5 }}>Próximo</span>}
-            {passado && <span style={{ marginLeft: 4, background: "var(--p-accent-bg)", color: "var(--p-accent-text)", borderRadius: 100, padding: "2px 8px", letterSpacing: 0.5 }}>Realizado</span>}
+            {ehProx && <span style={{ marginLeft: 4, background: C.olivaClaro, color: C.olivaEsc, borderRadius: 6, padding: "2px 8px", letterSpacing: 0.5 }}>Próximo</span>}
+            {passado && <span style={{ marginLeft: 4, background: "var(--p-accent-bg)", color: "var(--p-accent-text)", borderRadius: 6, padding: "2px 8px", letterSpacing: 0.5 }}>Realizado</span>}
           </div>
           {passado && (e.videoUrl || e.videoPrevia) ? <VideoEvento e={e} onAbrir={() => setVideoDe(e)} /> : (<>
           <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 700, color: passado ? "var(--p-warn)" : "var(--p-accent-text)", letterSpacing: -0.2 }}>{e.titulo}{e.local ? ` · ${e.local}` : ""}</h3>
@@ -206,7 +206,7 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
         <div className="ag-hero-in">
           <div style={{ maxWidth: 560 }}>
             <div style={{ fontSize: 14, letterSpacing: 0, fontWeight: 600, color: C.oliva }}>Agenda 2026 / 27</div>
-            <h1 style={{ margin: "8px 0 8px", fontSize: 34, lineHeight: 1.12, fontWeight: 700, letterSpacing: -0.6, color: "var(--p-text)" }}>A jornada do ano em um só lugar</h1>
+            <h1 style={{ margin: "8px 0 8px", fontSize: 30, lineHeight: 1.15, fontWeight: 600, letterSpacing: -0.6, color: "var(--p-text)" }}>A jornada do ano em um só lugar</h1>
             <p style={{ margin: 0, color: "var(--p-muted)", fontSize: 15.5, lineHeight: 1.5 }}>Imersões, Business Day, Growth Sessions e reuniões de conselho. Confirme sua presença com um clique.</p>
             <div style={{ display: "flex", gap: 22, marginTop: 18, color: "var(--p-muted)", fontSize: 13.5 }}>
               <span><strong style={{ color: "var(--p-text)", fontSize: 18 }}>{ordenados.length}</strong> encontros</span>
@@ -230,7 +230,7 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
         <div className="ag-barra-in">
           {[["todos", "Todos", ordenados.length] as const, ...Object.entries(TIPOS).map(([id, t]) => [id, t.plural, conta(id)] as const)].map(([id, r, n]) => (
             <button key={id} className={`ag-filtro${filtro === id ? " on" : ""}`} onClick={() => setFiltro(id)}>
-              {id !== "todos" && <Ponto cor={filtro === id && id === "business-day" ? "#fff" : TIPOS[id].cor} />}
+              {id !== "todos" && <Ponto cor={TIPOS[id].cor} />}
               {r}<span style={{ opacity: 0.55, fontWeight: 600 }}>{n}</span>
             </button>
           ))}

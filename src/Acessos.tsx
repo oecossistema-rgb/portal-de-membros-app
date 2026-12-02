@@ -130,7 +130,7 @@ function EquipeSetores() {
             const n = nivel(setorAberto, a.id);
             const travado = setorAberto === "diretoria";
             return (
-              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid var(--p-line)", borderRadius: 12, padding: "8px 10px" }}>
+              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid var(--p-line)", borderRadius: 10, padding: "8px 10px" }}>
                 <span style={{ flex: 1, fontSize: 14 }}>{a.nome}</span>
                 <select value={n} disabled={travado} onChange={(e) => mudarNivel(setorAberto, a.id, e.target.value as Perm["nivel"])}
                   style={{ ...ui.input, width: 120, padding: "6px 8px", fontSize: 13, color: NIVEL_COR[n], fontWeight: 600 }} aria-label={`${a.nome}: nível`}>

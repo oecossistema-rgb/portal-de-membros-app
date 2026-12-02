@@ -416,7 +416,7 @@ function TelaSemAcesso({ email, nomeInicial, onSair, onLiberado }: { email: stri
           Recebemos o seu pedido de acesso. Assim que a administração aprovar, você recebe uma mensagem no
           WhatsApp <strong>{formatarFone(sol.whatsapp)}</strong> e já pode entrar com o e-mail <strong>{email}</strong>.
         </p>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, color: "var(--p-muted)", background: "var(--p-hover)", borderRadius: 12, padding: "10px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, color: "var(--p-muted)", background: "var(--p-hover)", borderRadius: 10, padding: "10px 14px" }}>
           <span className="pulso-espera" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--p-accent)" }} />
           Esta tela se atualiza sozinha. Quando for aprovado, você entra automaticamente.
         </div>
@@ -479,14 +479,14 @@ function CampoEntrada({ id, rotulo, icone, dica, erro, children, primeiro }: { i
   );
 }
 const CSS_ENTRADA = `
-  .campo-icone { width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none;
+  .campo-icone { width: 30px; height: 30px; border-radius:10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none;
     background: linear-gradient(180deg, #3FD47A 0%, #1F9D55 55%, #157A40 100%);
     box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px rgba(31,157,85,.35); }
-  .campo-entrada input { width: 100%; height: 52px; padding: 0 16px; border-radius: 14px; font-size: 16px; box-sizing: border-box; outline: none; font-family: inherit;
+  .campo-entrada input { width: 100%; height: 52px; padding: 0 16px; border-radius:10px; font-size: 16px; box-sizing: border-box; outline: none; font-family: inherit;
     background: var(--p-field); color: var(--p-text); border: 1.5px solid var(--p-line2); box-shadow: 0 1px 2px rgba(0,0,0,.04) inset; transition: border-color .15s, box-shadow .15s; }
   .campo-senha { position: relative; }
   .campo-entrada .campo-senha input { padding-right: 52px; }
-  .olho-senha { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent;
+  .olho-senha { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius:10px; background: transparent;
     color: var(--p-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .olho-senha:hover { background: var(--p-hover); color: var(--p-text); }
   .campo-entrada input::placeholder { color: var(--p-faint); }
@@ -652,7 +652,7 @@ function TelaEntrada({ onEsqueci }) {
     </button>
   );
   const emailFixo = (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 14px", borderRadius: 12, background: "var(--p-hover)", margin: "0 0 14px", fontSize: 14 }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 14px", borderRadius: 10, background: "var(--p-hover)", margin: "0 0 14px", fontSize: 14 }}>
       <span style={{ color: "var(--p-text)", overflowWrap: "anywhere" }}>{emailN}</span>
       <button style={{ ...S.linkBtn, margin: 0, padding: 0, width: "auto" }} onClick={() => { setSenha(""); ir("email"); }}>Trocar</button>
     </div>
@@ -775,7 +775,7 @@ function EscolherMembro({ onFechar, onEscolher }: { onFechar: () => void; onEsco
           {lista === null && <div style={{ color: "var(--p-muted)", fontSize: 14 }}>Carregando...</div>}
           {vis.map((m) => (
             <button key={m.id} onClick={() => onEscolher({ id: m.id, nome: m.nome || "Membro", foto: m.foto_url, authUserId: m.auth_user_id })}
-              style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 10px", borderRadius: 12, border: "1px solid var(--p-line)", background: "var(--p-card)", cursor: "pointer", textAlign: "left", font: "inherit", color: "var(--p-text)" }}>
+              style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 10px", borderRadius: 10, border: "1px solid var(--p-line)", background: "var(--p-card)", cursor: "pointer", textAlign: "left", font: "inherit", color: "var(--p-text)" }}>
               {m.foto_url && !m.foto_url.includes("drive.google")
                 ? <img src={m.foto_url} alt="" style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", flex: "none" }} />
                 : <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--p-accent-bg)", color: "var(--p-accent-text)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, flex: "none" }}>{(m.nome || "?").charAt(0)}</span>}
@@ -1143,7 +1143,7 @@ function PortalConteudo({ membro, onSair }) {
 
             {erro === "lotado" ? (
               <div style={{ marginTop: 6 }}>
-                <div style={{ background: "color-mix(in srgb, var(--p-warn) 12%, transparent)", color: "var(--p-warn)", borderRadius: 12, padding: "12px 14px", fontSize: 14.5, fontWeight: 600, lineHeight: 1.4 }}>
+                <div style={{ background: "color-mix(in srgb, var(--p-warn) 12%, transparent)", color: "var(--p-warn)", borderRadius: 10, padding: "12px 14px", fontSize: 14.5, fontWeight: 600, lineHeight: 1.4 }}>
                   As vagas deste encontro foram 100% preenchidas.
                 </div>
                 <p style={{ fontSize: 14, color: "var(--p-text2)", lineHeight: 1.5, margin: "12px 0 0" }}>Entre na fila de espera: se alguém desistir, sua presença é confirmada automaticamente e avisamos você no WhatsApp.</p>
@@ -1185,7 +1185,7 @@ function PortalConteudo({ membro, onSair }) {
 const S = {
 
   grupoLabel:{fontSize:12,fontWeight:700,letterSpacing:1.5,textTransform:"uppercase",color:"var(--p-accent)",marginBottom:14},
-  entregaCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius:14,marginBottom:12,overflow:"hidden"},
+  entregaCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius: 10,marginBottom:12,overflow:"hidden"},
   entregaHead:{display:"flex",alignItems:"center",gap:16,width:"100%",padding:"20px 22px",background:"none",border:"none",cursor:"pointer",textAlign:"left",fontFamily:"inherit"},
   entregaNumero:{fontSize:15,fontWeight:800,color:"var(--p-accent)",minWidth:28},
   entregaHeadTexto:{flex:1,display:"flex",flexDirection:"column",gap:3},
@@ -1193,19 +1193,19 @@ const S = {
   entregaCorpo:{padding:"0 22px 22px",borderTop:"1px solid var(--p-line)"}, entregaDescricao:{fontSize:14.5,lineHeight:1.65,color:"var(--p-text2)",margin:"18px 0"},
   entregaTopicosTitulo:{fontSize:11,fontWeight:700,letterSpacing:1,textTransform:"uppercase",color:"var(--p-accent)",marginBottom:10},
   entregaLista:{margin:"0 0 18px",paddingLeft:22}, entregaItem:{fontSize:14,lineHeight:1.55,color:"var(--p-text2)",marginBottom:8},
-  entregaObjetivo:{background:"color-mix(in srgb, var(--p-accent) 8%, transparent)",border:"1px solid color-mix(in srgb, var(--p-accent) 22%, transparent)",borderRadius:10,padding:"14px 16px",fontSize:14,lineHeight:1.6,color:"var(--p-text)"},
+  entregaObjetivo:{background:"color-mix(in srgb, var(--p-accent) 8%, transparent)",border:"1px solid color-mix(in srgb, var(--p-accent) 22%, transparent)",borderRadius: 10,padding:"14px 16px",fontSize:14,lineHeight:1.6,color:"var(--p-text)"},
   entregaObjetivoLabel:{display:"block",fontSize:11,fontWeight:700,letterSpacing:1,textTransform:"uppercase",color:"var(--p-accent)",marginBottom:4},
   fecho:{textAlign:"center",fontSize:16,fontWeight:600,color:"var(--p-muted)",fontStyle:"italic",margin:"36px 0 8px"},
   blocoTexto:{marginBottom:24}, paragrafo:{fontSize:15,lineHeight:1.7,color:"var(--p-text2)",margin:"0 0 14px"},
   vmvGrid:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12},
-  vmvCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius:14,padding:"20px 22px",marginBottom:12},
+  vmvCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius: 10,padding:"20px 22px",marginBottom:12},
   vmvLabel:{fontSize:12,fontWeight:700,letterSpacing:1.5,textTransform:"uppercase",color:"var(--p-accent)",marginBottom:10},
   vmvTexto:{fontSize:14.5,lineHeight:1.6,color:"var(--p-text2)",margin:0}, valoresRow:{display:"flex",flexWrap:"wrap",gap:8},
-  valorChip:{fontSize:13,fontWeight:700,color:"var(--p-accent)",background:"color-mix(in srgb, var(--p-accent) 12%, transparent)",border:"1px solid color-mix(in srgb, var(--p-accent) 28%, transparent)",padding:"6px 14px",borderRadius:100},
+  valorChip:{fontSize:13,fontWeight:700,color:"var(--p-accent)",background:"color-mix(in srgb, var(--p-accent) 12%, transparent)",border:"1px solid color-mix(in srgb, var(--p-accent) 28%, transparent)",padding:"6px 14px",borderRadius: 6},
   mandamentoFrase:{fontSize:15,fontWeight:600,fontStyle:"italic",color:"var(--p-text)",borderLeft:"3px solid var(--p-accent)",paddingLeft:14,marginTop:6},
-  regraCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius:14,padding:"20px 22px",marginBottom:12},
+  regraCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius: 10,padding:"20px 22px",marginBottom:12},
   regraHead:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:10,flexWrap:"wrap"},
-  regraTitulo:{fontSize:16,fontWeight:800,color:"var(--p-text)"}, regraChip:{fontSize:11,fontWeight:700,padding:"4px 10px",borderRadius:6,whiteSpace:"nowrap"},
+  regraTitulo:{fontSize:16,fontWeight:800,color:"var(--p-text)"}, regraChip:{fontSize:11,fontWeight:700,padding:"4px 10px",borderRadius: 6,whiteSpace:"nowrap"},
   regraTexto:{fontSize:14.5,lineHeight:1.65,color:"var(--p-text2)",margin:"0 0 6px"},
 
   page: {
@@ -1248,7 +1248,7 @@ const S = {
   headerRight: { display: "flex", alignItems: "center", gap: 14 },
   sairBtn: {
     background: "transparent", color: "#B8C0CC", border: "1px solid #3A4150",
-    borderRadius: 8, padding: "6px 14px", fontSize: 12, fontWeight: 600,
+    borderRadius: 6, padding: "6px 14px", fontSize: 12, fontWeight: 600,
     cursor: "pointer", transition: "all .15s",
   },
 
@@ -1258,7 +1258,7 @@ const S = {
     fontFamily: "'Inter', system-ui, sans-serif",
   },
   loginCard: {
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line)", borderRadius: 20, padding: "40px 34px", color: "var(--p-text)",
+    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line)", borderRadius: 10, padding: "40px 34px", color: "var(--p-text)",
     maxWidth: 400, width: "100%", boxShadow: "var(--p-shadow-hover)",
   },
   loginEyebrow: {
@@ -1280,7 +1280,7 @@ const S = {
     color: "var(--p-accent)", fontWeight: 700, marginBottom: 10,
   },
   heroTitle: {
-    fontSize: 28, lineHeight: 1.15, fontWeight: 700, color: "var(--p-text)",
+    fontSize: 30, lineHeight: 1.15, fontWeight: 600, color: "var(--p-text)",
     margin: "0 0 16px", letterSpacing: -0.5,
   },
   heroSub: { fontSize: 15, lineHeight: 1.6, color: "var(--p-muted)", maxWidth: 760, margin: 0 },
@@ -1290,7 +1290,7 @@ const S = {
     display: "flex", gap: 8, flexWrap: "wrap", position: "relative", zIndex: 2,
   },
   filtroBtn: {
-    padding: "9px 16px", borderRadius: 100, border: "1px solid #E0E3DC",
+    padding: "9px 16px", borderRadius: 6, border: "1px solid #E0E3DC",
     background: "#fff", color: "#4A5568", fontSize: 13, fontWeight: 600,
     cursor: "pointer", transition: "all .15s",
   },
@@ -1301,7 +1301,7 @@ const S = {
   lista: { maxWidth: 980, margin: "12px 0 0", padding: "0 0 24px" },
   card: {
     display: "flex", alignItems: "center", gap: 20, background: "#fff",
-    border: "1px solid #EAECE6", borderRadius: 14, padding: "20px 22px",
+    border: "1px solid #EAECE6", borderRadius: 10, padding: "20px 22px",
     marginBottom: 12, transition: "box-shadow .15s, transform .15s",
   },
   cardIndex: {
@@ -1343,7 +1343,7 @@ const S = {
     padding: 20, zIndex: 50, backdropFilter: "blur(3px)",
   },
   modal: {
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line2)", color: "var(--p-text)", borderRadius: 18, padding: "32px 28px",
+    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line2)", color: "var(--p-text)", borderRadius: 10, padding: "32px 28px",
     maxWidth: 420, width: "100%", position: "relative",
     boxShadow: "var(--p-shadow-hover)",
   },
@@ -1377,7 +1377,7 @@ const CSS = `
   .sair-btn:hover { border-color: #8BAD3F; color: #C9D9A0; }
   .evento-card:hover { box-shadow: 0 8px 24px rgba(26,31,43,.08); transform: translateY(-1px); }
   input:focus, textarea:focus, select:focus { border-color: var(--p-accent) !important; }
-  .faixa-vercomo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:10px 14px; border-radius:14px;
+  .faixa-vercomo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:10px 14px; border-radius:10px;
     background: linear-gradient(90deg,#1F9D55,#157A40); color:#fff; font-size:14px; box-shadow:0 8px 20px -10px rgba(31,157,85,.7) }
   .faixa-vercomo button { border:1px solid rgba(255,255,255,.55); background:rgba(255,255,255,.12); color:#fff; border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
   .faixa-vercomo button:hover { background:rgba(255,255,255,.22) }

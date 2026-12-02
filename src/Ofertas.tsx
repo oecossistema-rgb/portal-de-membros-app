@@ -43,53 +43,53 @@ async function reduzir(arquivo: File): Promise<Blob> {
 const CSS = `
 .of{ text-align:left; display:flex; flex-direction:column; gap:22px; min-width:0 }
 .of-topo{ display:flex; gap:16px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
-.of-topo h1{ margin:0 0 6px; font-size:34px; line-height:1.1; font-weight:700; letter-spacing:-.025em; color:var(--p-text) }
+.of-topo h1{ margin:0 0 6px; font-size:30px; line-height:1.15; font-weight:600; letter-spacing:-.022em; color:var(--p-text) }
 .of-topo p{ margin:0; color:var(--p-muted); font-size:16px; max-width:640px; line-height:1.5 }
-.of-aviso{ display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; border:1px dashed color-mix(in srgb, var(--p-accent) 45%, transparent); background:color-mix(in srgb, var(--p-accent) 7%, transparent); color:var(--p-text); border-radius:16px; padding:14px 18px; font-size:14px }
+.of-aviso{ display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; border:1px dashed color-mix(in srgb, var(--p-accent) 45%, transparent); background:color-mix(in srgb, var(--p-accent) 7%, transparent); color:var(--p-text); border-radius:10px; padding:14px 18px; font-size:14px }
 .of-filtros{ display:flex; gap:10px; align-items:center; flex-wrap:wrap }
-.of-busca{ flex:1 1 260px; display:flex; align-items:center; gap:10px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:14px; padding:0 14px; height:46px }
+.of-busca{ flex:1 1 260px; display:flex; align-items:center; gap:10px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:10px; padding:0 14px; height:46px }
 .of-busca input{ flex:1; border:0; outline:0; background:transparent; font:inherit; font-size:15px; color:var(--p-text); min-width:0 }
-.of-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:980px; padding:9px 15px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap }
+.of-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:9px 15px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap }
 .of-chip.on{ background:var(--p-text); color:var(--p-bg, #fff); border-color:var(--p-text) }
 .of-grade{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:18px }
-.of-card{ display:flex; flex-direction:column; background:var(--p-card); border:1px solid var(--p-line); border-radius:20px; overflow:hidden; box-shadow:var(--p-shadow); cursor:pointer; text-align:left; padding:0; font:inherit; color:var(--p-text); transition:transform .2s ease, box-shadow .2s ease; min-width:0 }
+.of-card{ display:flex; flex-direction:column; background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; overflow:hidden; box-shadow:var(--p-shadow); cursor:pointer; text-align:left; padding:0; font:inherit; color:var(--p-text); transition:transform .2s ease, box-shadow .2s ease; min-width:0 }
 .of-card:hover{ transform:translateY(-3px) }
 .of-card.pausada{ opacity:.6 }
 .of-capa{ position:relative; aspect-ratio:16/10; background:linear-gradient(135deg,#0d3b22,#071c12 60%,#1a1405); overflow:hidden }
 .of-capa img{ width:100%; height:100%; object-fit:cover; display:block }
 .of-capa .of-ini{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:800; letter-spacing:.04em; color:rgba(255,255,255,.88) }
 .of-capa .of-ini small{ position:absolute; bottom:12px; left:0; right:0; text-align:center; font-size:11px; letter-spacing:.18em; font-weight:700; color:#C9A24A }
-.of-sug{ background:var(--p-card); border:1px solid color-mix(in srgb, var(--p-accent) 35%, transparent); border-radius:20px; padding:18px; margin:0 0 16px; box-shadow:var(--p-shadow) }
+.of-sug{ background:var(--p-card); border:1px solid color-mix(in srgb, var(--p-accent) 35%, transparent); border-radius:10px; padding:18px; margin:0 0 16px; box-shadow:var(--p-shadow) }
 .of-sug-item{ border-top:1px solid var(--p-line); padding:14px 0 6px }
-.of-tipo{ position:absolute; top:12px; left:12px; background:rgba(0,0,0,.62); backdrop-filter:blur(6px); color:#fff; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; border-radius:980px; padding:4px 10px }
-.of-pausa{ position:absolute; top:12px; right:12px; background:#fff; color:#111; font-size:11px; font-weight:800; border-radius:980px; padding:4px 10px }
+.of-tipo{ position:absolute; top:12px; left:12px; background:rgba(0,0,0,.62); backdrop-filter:blur(6px); color:#fff; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; border-radius:6px; padding:4px 10px }
+.of-pausa{ position:absolute; top:12px; right:12px; background:#fff; color:#111; font-size:11px; font-weight:800; border-radius:6px; padding:4px 10px }
 .of-corpo{ padding:16px 18px 18px; display:flex; flex-direction:column; gap:9px; flex:1; min-width:0 }
 .of-corpo h3{ margin:0; font-size:17px; font-weight:700; line-height:1.3; letter-spacing:-.01em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .of-desc{ margin:0; font-size:14px; line-height:1.5; color:var(--p-muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
-.of-cond{ align-self:flex-start; display:inline-flex; gap:6px; align-items:center; background:linear-gradient(90deg,#F3DE9A,#C9A24A); color:#2a1d02; font-size:12px; font-weight:750; border-radius:980px; padding:5px 11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.of-cond{ align-self:flex-start; display:inline-flex; gap:6px; align-items:center; background:linear-gradient(90deg,#F3DE9A,#C9A24A); color:#2a1d02; font-size:12px; font-weight:750; border-radius:6px; padding:5px 11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .of-preco{ font-size:14px; font-weight:700; color:var(--p-text) }
 .of-dono{ display:flex; gap:10px; align-items:center; margin-top:auto; padding-top:12px; border-top:1px solid var(--p-line); min-width:0 }
 .of-av{ width:36px; height:36px; border-radius:50%; flex:none; object-fit:cover; background:var(--p-accent-bg, #e8f5ec); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800 }
 .of-dono div{ min-width:0 } .of-dono strong{ display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .of-dono div span{ display:block; font-size:12px; color:var(--p-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.of-vazio{ background:var(--p-card); border:1px dashed var(--p-line2); border-radius:22px; padding:48px 24px; text-align:center; color:var(--p-muted) }
+.of-vazio{ background:var(--p-card); border:1px dashed var(--p-line2); border-radius:10px; padding:48px 24px; text-align:center; color:var(--p-muted) }
 .of-vazio h3{ color:var(--p-text); margin:0 0 6px; font-size:19px }
 .of-modal{ position:fixed; inset:0; z-index:10003; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); display:flex; align-items:flex-start; justify-content:center; padding:32px 16px; overflow-y:auto }
-.of-caixa{ position:relative; width:min(720px,100%); background:var(--p-card); color:var(--p-text); border-radius:24px; box-shadow:0 30px 80px rgba(0,0,0,.35); overflow:hidden }
+.of-caixa{ position:relative; width:min(720px,100%); background:var(--p-card); color:var(--p-text); border-radius:10px; box-shadow:0 30px 80px rgba(0,0,0,.35); overflow:hidden }
 .of-caixa .of-capa{ aspect-ratio:16/8 }
 .of-x{ position:absolute; top:12px; right:12px; z-index:2; width:40px; height:40px; border-radius:50%; border:0; background:rgba(0,0,0,.55); color:#fff; font-size:22px; cursor:pointer }
 .of-det{ padding:22px 24px 24px; display:flex; flex-direction:column; gap:14px }
 .of-det h2{ margin:0; font-size:24px; line-height:1.2; letter-spacing:-.02em }
 .of-det p{ margin:0; white-space:pre-wrap; line-height:1.6; font-size:15px; color:var(--p-text2, var(--p-text)) }
 .of-bts{ display:flex; gap:10px; flex-wrap:wrap }
-.of-wa{ display:inline-flex; align-items:center; gap:8px; background:#1F8F4E; color:#fff; border:0; border-radius:980px; padding:12px 20px; font:inherit; font-size:15px; font-weight:700; cursor:pointer; text-decoration:none }
+.of-wa{ display:inline-flex; align-items:center; gap:8px; background:#1F8F4E; color:#fff; border:0; border-radius:6px; padding:12px 20px; font:inherit; font-size:15px; font-weight:700; cursor:pointer; text-decoration:none }
 .of-form{ padding:24px; display:flex; flex-direction:column; gap:14px }
 .of-form h2{ margin:0 0 4px; font-size:22px; letter-spacing:-.02em }
 .of-linha{ display:grid; grid-template-columns:1fr 1fr; gap:12px }
 .of-seg{ display:flex; gap:8px }
 .of-conta{ font-size:12px; color:var(--p-muted); text-align:right; margin-top:4px }
 .of-img{ display:flex; gap:14px; align-items:center; flex-wrap:wrap }
-.of-img .of-prev{ width:140px; aspect-ratio:16/10; border-radius:12px; overflow:hidden; background:var(--p-hover); flex:none }
+.of-img .of-prev{ width:140px; aspect-ratio:16/10; border-radius:10px; overflow:hidden; background:var(--p-hover); flex:none }
 .of-img .of-prev img{ width:100%; height:100%; object-fit:cover; display:block }
 @media (max-width:640px){ .of-topo h1{ font-size:28px } .of-linha{ grid-template-columns:1fr } .of-det, .of-form{ padding:18px } }
 `;
@@ -152,7 +152,7 @@ function SugestoesDoGrupo({ onMudou }: { onMudou: () => void }) {
             <span style={{ color: "var(--p-muted)", fontSize: 12.5, marginLeft: "auto" }}>postado em {new Date(s.momento).toLocaleDateString("pt-BR")}</span>
           </div>
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-            {s.imagem_url && <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 12, border: "1px solid var(--p-line)" }} />}
+            {s.imagem_url && <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 10, border: "1px solid var(--p-line)" }} />}
             <div style={{ flex: "1 1 320px", minWidth: 0 }}>
               {campo(s, "titulo", "Título")}
               {campo(s, "descricao", "Descrição", true)}

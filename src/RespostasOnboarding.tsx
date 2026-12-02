@@ -38,7 +38,7 @@ export default function RespostasOnboarding({ membroId, atualizar = 0 }: { membr
 
   return (
     <div style={{ textAlign: "left" }}>
-      <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, color: status.cor, background: status.fundo, borderRadius: 100, padding: "5px 12px", marginBottom: 12 }}>
+      <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, color: status.cor, background: status.fundo, borderRadius: 6, padding: "5px 12px", marginBottom: 12 }}>
         {status.texto}
       </div>
       {ETAPAS.map((e) => (

@@ -188,7 +188,7 @@ export default function Onboarding({ userId, modo, onConcluido, onSair }: Props)
   const abertura = idx < 0;
   const revisao = idx >= TOTAL;
   const progresso = Math.round((Math.max(idx, 0) / TOTAL) * 100);
-  const linkTopo: CSSProperties = { position: "absolute", top: 0, right: 24, background: "var(--p-card)", border: "1px solid var(--p-line2)", color: "var(--p-text)", cursor: "pointer", fontSize: 13.5, fontWeight: 600, fontFamily: "inherit", padding: "7px 16px", borderRadius: 980, zIndex: 2 };
+  const linkTopo: CSSProperties = { position: "absolute", top: 0, right: 24, background: "var(--p-card)", border: "1px solid var(--p-line2)", color: "var(--p-text)", cursor: "pointer", fontSize: 13.5, fontWeight: 600, fontFamily: "inherit", padding: "7px 16px", borderRadius: 6, zIndex: 2 };
 
   return (
     <Pagina>
@@ -364,7 +364,7 @@ function CampoPergunta({ p, resp, alterar, destacado, enviando, onArquivo, autoF
           <img src={url} alt={p.campo === "logo_url" ? "Logo enviada" : "Foto enviada"}
             style={{ width: 96, height: 96, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: p.campo === "logo_url" ? 12 : "50%", background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line)" }} />
         ) : (
-          <div style={{ width: 96, height: 96, borderRadius: 12, border: "1.5px dashed var(--p-line)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--p-muted)" }}>sem imagem</div>
+          <div style={{ width: 96, height: 96, borderRadius: 10, border: "1.5px dashed var(--p-line)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--p-muted)" }}>sem imagem</div>
         )}
         <label style={{ ...ui.botaoSecundario, display: "inline-block" }}>
           {enviando ? "Enviando..." : url ? "Trocar imagem" : "Enviar imagem"}
@@ -380,7 +380,7 @@ function CampoPergunta({ p, resp, alterar, destacado, enviando, onArquivo, autoF
 export function LinhaResposta({ p, resp, destacado }: { p: Pergunta; resp: Respostas; destacado?: boolean }) {
   const texto = formatarResposta(p, resp);
   return (
-    <div style={{ padding: "8px 0", borderRadius: 8, background: destacado ? "#FDF6F6" : "transparent" }}>
+    <div style={{ padding: "8px 0", borderRadius: 6, background: destacado ? "#FDF6F6" : "transparent" }}>
       <div style={{ fontSize: 13, color: "var(--p-muted)", fontWeight: 600 }}>{p.n}. {p.texto}</div>
       {p.tipo === "arquivo" ? (
         texto ? <img src={texto} alt="" style={{ marginTop: 6, width: 72, height: 72, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: 10, border: "1px solid var(--p-line)", background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)" }} />

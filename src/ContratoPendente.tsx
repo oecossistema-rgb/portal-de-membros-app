@@ -59,7 +59,7 @@ export default function ContratoPendente({ nome, onSair, onLiberado }: { nome: s
           <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
             {passos.map((p, i) => (
               <li key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", fontSize: 15, color: p.feito ? "var(--p-text)" : "var(--p-muted)" }}>
-                <span style={{ width: 24, height: 24, borderRadius: 12, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700,
+                <span style={{ width: 24, height: 24, borderRadius: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700,
                   background: p.feito ? "var(--p-accent)" : "var(--p-line)", color: p.feito ? "#fff" : "var(--p-muted)" }}>{p.feito ? "✓" : i + 1}</span>
                 {p.t}{i === 2 && s?.assinaturas && s.status === "enviado" ? ` (${s.assinaturas.feitas} de ${s.assinaturas.total})` : ""}
               </li>

@@ -2,11 +2,13 @@
 // compromissos, interações e jornada do membro. Sem gravação: só o resumo do Zoom (ou digitado pela equipe).
 // Equipe: AdminAcompanhamento (Carteiras · Reuniões · Mentores) + ficha do membro com a jornada.
 // Membro: MinhasReunioes e MinhaJornada (só aparecem depois de liberadas).
+import { avisar } from "./confirmar";
 import { useEffect, useMemo, useState } from "react";
 import { irPara, useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
+import { Ic, type IconeV } from "./Visao";
 
 type Linha = {
   id: string; nome: string; empresa: string | null; foto_url: string | null; telefone_whatsapp: string | null;
@@ -35,7 +37,7 @@ const haDias = (iso?: string | null) => {
 };
 const COR = { verde: "#16A34A", amarelo: "#D97706", vermelho: "#DC2626" } as const;
 const ROTULO_COR = { verde: "Em dia", amarelo: "Atenção", vermelho: "Precisa de contato" } as const;
-const ICONE: Record<string, string> = { entrada: "🚪", contrato: "📄", onboarding: "🧭", reuniao: "🎥", compromisso: "✅", evento: "📅", oferta: "🏷️", ajuda: "🤝", indicacao: "⭐", interacao: "📞" };
+const ICONE: Record<string, IconeV> = { entrada: "seta", contrato: "info", onboarding: "foguete", reuniao: "play", compromisso: "check", evento: "cal", oferta: "tag", ajuda: "aperto", indicacao: "estrela", interacao: "rede" };
 const TIPO_INTERACAO: [string, string][] = [["ligacao", "Ligação"], ["almoco", "Almoço"], ["mensagem", "Mensagem"], ["visita", "Visita"], ["evento", "Conversa em evento"], ["outro", "Outro"]];
 const RESP: Record<string, string> = { membro: "Membro", mentor: "Mentor", equipe: "Equipe" };
 
@@ -43,25 +45,25 @@ const CSS = `
 .ac h2{ margin:0 0 4px; font-size:22px; font-weight:700; letter-spacing:-.01em; color:var(--p-text) }
 .ac-sub{ color:var(--p-muted); font-size:14.5px; line-height:1.5; margin:0 0 14px; max-width:760px }
 .ac-tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:0 0 16px }
-.ac-tab{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:980px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
+.ac-tab{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:6px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
 .ac-tab.on{ background:var(--p-accent-bg); border-color:transparent; color:var(--p-accent-text) }
 .ac-kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px }
-.ac-kpi{ background:var(--p-card); border:1px solid var(--p-line); border-radius:16px; padding:14px 16px; cursor:pointer; text-align:left; font:inherit; color:var(--p-text) }
+.ac-kpi{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:14px 16px; cursor:pointer; text-align:left; font:inherit; color:var(--p-text) }
 .ac-kpi.on{ box-shadow:0 0 0 2px var(--p-accent) }
 .ac-kpi b{ display:block; font-size:26px; font-weight:700; letter-spacing:-.02em }
 .ac-kpi span{ font-size:13px; color:var(--p-muted) }
 .ac-filtros{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center }
 .ac-filtros select, .ac-filtros input{ padding:8px 12px; border-radius:10px; border:1px solid var(--p-line2); background:var(--p-field); color:var(--p-text); font:inherit; font-size:14px }
 .ac-lista{ display:flex; flex-direction:column; gap:8px }
-.ac-linha{ background:var(--p-card); border:1px solid var(--p-line); border-radius:16px; padding:14px 16px; display:grid; grid-template-columns:auto 1.6fr 1fr 1fr auto; gap:14px; align-items:center; color:var(--p-text) }
+.ac-linha{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:14px 16px; display:grid; grid-template-columns:auto 1.6fr 1fr 1fr auto; gap:14px; align-items:center; color:var(--p-text) }
 .ac-av{ width:40px; height:40px; border-radius:50%; object-fit:cover; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; flex:0 0 auto }
 .ac-nome{ font-weight:600; font-size:15px }
 .ac-mini{ font-size:12.5px; color:var(--p-muted); line-height:1.45 }
-.ac-term{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; border-radius:980px; padding:3px 10px; white-space:nowrap }
+.ac-term{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; border-radius:6px; padding:3px 10px; white-space:nowrap }
 .ac-alertas{ display:flex; flex-wrap:wrap; gap:4px; margin-top:4px }
 .ac-alerta{ font-size:11.5px; border-radius:6px; padding:2px 7px; background:var(--p-hover); color:var(--p-text2) }
 .ac-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
-.ac-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:18px; padding:18px; color:var(--p-text); margin-bottom:10px }
+.ac-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:18px; color:var(--p-text); margin-bottom:10px }
 .ac-bloco{ margin-top:10px }
 .ac-bloco h4{ margin:0 0 6px; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--p-muted); font-weight:700 }
 .ac-bloco ul{ margin:0; padding-left:18px; font-size:14.5px; line-height:1.55 }
@@ -69,7 +71,7 @@ const CSS = `
 .ac-comp:first-child{ border-top:0 }
 .ac-comp.feito .t{ text-decoration:line-through; color:var(--p-muted) }
 .ac-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:flex-start; justify-content:center; z-index:60; padding:24px 16px; overflow:auto }
-.ac-form{ background:var(--p-card); border-radius:22px; padding:24px; width:min(760px,100%); color:var(--p-text) }
+.ac-form{ background:var(--p-card); border-radius:10px; padding:24px; width:min(760px,100%); color:var(--p-text) }
 .ac-form label.t{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:14px 0 6px }
 .ac-grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px }
 .ac-tl{ position:relative; padding-left:28px }
@@ -376,7 +378,7 @@ function NovaReuniao({ linhas, mentores, onFechar, membroFixo }: { linhas: Linha
         {f.status === "realizada" && <>
           <label className="t">Resumo (cole o texto ou escreva)</label>
           <textarea style={{ ...ui.input, minHeight: 110 }} value={f.resumo} onChange={(e) => set("resumo", e.target.value)} placeholder="Ex.: conversamos sobre a equipe comercial, decidimos implantar uma reunião semanal…" />
-          <button style={{ ...ui.botaoSecundario, marginTop: 8 }} onClick={organizar} disabled={ia || f.resumo.trim().length < 40}>{ia ? "Organizando…" : "✨ Organizar com IA"}</button>
+          <button style={{ ...ui.botaoSecundario, marginTop: 8 }} onClick={organizar} disabled={ia || f.resumo.trim().length < 40}>{ia ? "Organizando…" : "Organizar com IA"}</button>
           <label className="t">Título</label><input style={ui.input} value={f.titulo} onChange={(e) => set("titulo", e.target.value)} />
           <div className="ac-grid2">
             <div><label className="t">Assuntos (um por linha · só a equipe vê)</label><textarea style={{ ...ui.input, minHeight: 90 }} value={f.assuntos} onChange={(e) => set("assuntos", e.target.value)} /></div>
@@ -501,7 +503,7 @@ function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linh
             <div className="ac-tl">
               {jornada.map((e, i) => (
                 <div className="ac-ev" key={i}>
-                  <span className="i">{ICONE[e.tipo] || "•"}</span>
+                  <span className="i">{ICONE[e.tipo] ? <Ic n={ICONE[e.tipo]} t={15} /> : "•"}</span>
                   <div className="d">{dia(e.quando)}{e.exemplo && <span className="ac-ex">Exemplo</span>}</div>
                   <div className="ti">{e.titulo}</div>
                   {e.texto && <div className="tx">{e.texto}</div>}
@@ -607,7 +609,7 @@ export function MinhasReunioes() {
   async function desmarcar(id: string) {
     const { data } = await supabase.rpc("desmarcar_reuniao", { p_id: id });
     const r = data as { ok?: boolean; erro?: string } | null;
-    if (!r?.ok) alert(r?.erro || "Não foi possível desmarcar.");
+    if (!r?.ok) avisar(r?.erro || "Não foi possível desmarcar.");
     carregar();
   }
   // Botão "Agendar reunião" do topo: rola até o agendamento (ou até a reunião já marcada).
@@ -686,7 +688,7 @@ export function MinhaJornada() {
         </div>
         <div className="ac-card"><div className="ac-tl">
           {j.map((e, i) => <div className="ac-ev" key={i}>
-            <span className="i">{ICONE[e.tipo] || "•"}</span>
+            <span className="i">{ICONE[e.tipo] ? <Ic n={ICONE[e.tipo]} t={15} /> : "•"}</span>
             <div className="d">{dia(e.quando)}</div>
             <div className="ti">{e.titulo}</div>
             {e.texto && <div className="tx">{e.texto}</div>}

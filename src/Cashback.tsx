@@ -35,12 +35,12 @@ export function MeuCashback() {
       <h2>Seu cashback</h2>
       <p className="in-sub">Créditos das suas indicações que viraram membro. Os valores entram sozinhos quando o indicado paga.</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <div style={{ background: "var(--p-hover)", borderRadius: 14, padding: 14 }}>
+        <div style={{ background: "var(--p-hover)", borderRadius: 10, padding: 14 }}>
           <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>Para abater nas próximas parcelas</div>
           <div style={{ fontSize: 24, fontWeight: 700, color: "var(--p-accent-text)" }}>{brl(adesao)}</div>
           {d.adesao_aguardando > 0 && <div style={{ fontSize: 12, color: "var(--p-muted)" }}>+ {brl(d.adesao_aguardando)} quando a adesão do indicado estiver quitada</div>}
         </div>
-        <div style={{ background: "var(--p-hover)", borderRadius: 14, padding: 14 }}>
+        <div style={{ background: "var(--p-hover)", borderRadius: 10, padding: 14 }}>
           <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>Para a sua renovação</div>
           <div style={{ fontSize: 24, fontWeight: 700 }}>{brl(renov)}</div>
           {renov > 0 && <div style={{ fontSize: 12, color: "var(--p-muted)" }}>≈ {brl(renov / 12)} de desconto por parcela no próximo ciclo</div>}

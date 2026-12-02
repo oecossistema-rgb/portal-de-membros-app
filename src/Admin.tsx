@@ -1,4 +1,5 @@
 import { AdminPesquisas } from "./Pesquisas";
+import { confirmar } from "./confirmar";
 import { useLembrar } from "./lembrar";
 import { AdminIndicacoes } from "./Indicacoes";
 import { pedirAbrir, pegarPedido } from "./Sino";
@@ -250,7 +251,7 @@ function AdminMembros() {
   }
 
   async function excluir(m: Membro) {
-    if (!confirm(`Excluir definitivamente "${m.nome}"? Essa ação não pode ser desfeita.`)) return;
+    if (!(await confirmar(`Excluir definitivamente "${m.nome}"?\n\nEssa ação não pode ser desfeita.`, { ok: "Excluir", perigo: true }))) return;
     const { error } = await supabase.from("membros").delete().eq("id", m.id);
     setMsg(error ? { tipo: "erro", texto: "Não foi possível excluir." } : { tipo: "ok", texto: "Membro excluído." });
     carregar();
@@ -390,7 +391,7 @@ function AdminMembros() {
             </div>
           </div>
           {!editando.id && !editando.equipe && (
-            <div style={{ background: "var(--p-accent-bg)", borderRadius: 12, padding: "10px 12px", margin: "4px 0 12px" }}>
+            <div style={{ background: "var(--p-accent-bg)", borderRadius: 10, padding: "10px 12px", margin: "4px 0 12px" }}>
               <Caixa marcado={enviarContrato} onChange={setEnviarContrato} texto="Membro novo: passa pelo contrato" />
               <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 4 }}>
                 Ao criar a senha, ele recebe no WhatsApp o link do formulário do contrato. O portal só libera depois de todas as assinaturas. Desmarque se for um membro antigo.
@@ -674,7 +675,7 @@ function AdminPresencas() {
   const visiveis = eventoId === "todos" ? todas : todas.filter((p) => p.evento_id === eventoId);
 
   async function remover(p: Presenca) {
-    if (!confirm(`Remover a presença de "${p.membro}"?`)) return;
+    if (!(await confirmar(`Remover a presença de "${p.membro}"?`, { ok: "Remover", perigo: true }))) return;
     await supabase.from("presencas").delete().eq("id", p.id);
     carregar();
   }
@@ -738,7 +739,7 @@ const chip: CSSProperties = { fontSize: 11, fontWeight: 700, padding: "2px 8px",
 function Modal({ titulo, onFechar, children, largura = 460 }: { titulo: string; onFechar: () => void; children: React.ReactNode; largura?: number }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }}>
-      <div style={{ background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", borderRadius: 18, padding: "28px 24px", maxWidth: largura, width: "100%", maxHeight: "90vh", overflowY: "auto", position: "relative" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div style={{ background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", borderRadius: 10, padding: "28px 24px", maxWidth: largura, width: "100%", maxHeight: "90vh", overflowY: "auto", position: "relative" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <button onClick={onFechar} aria-label="Fechar" style={{ position: "absolute", top: 12, right: 14, border: "none", background: "none", fontSize: 26, color: "var(--p-muted)", cursor: "pointer" }}>×</button>
         <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 18px", color: "var(--p-text)" }}>{titulo}</h2>
         {children}

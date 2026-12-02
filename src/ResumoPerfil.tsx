@@ -31,7 +31,7 @@ const CSS = `
 .rp-wrap{display:flex;flex-direction:column;gap:14px;text-align:left}
 .rp-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .rp-fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
-.rp-card{background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%);border:1px solid ${C.borda};border-radius:16px;padding:18px}
+.rp-card{background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%);border:1px solid ${C.borda};border-radius:10px;padding:18px}
 .rp-oferta{transition:transform .15s ease, box-shadow .15s ease}
 .rp-oferta:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(26,31,43,.08)}
 `;
@@ -55,7 +55,7 @@ function Icone({ nome }: { nome: "cal" | "pin" | "alvo" | "tag" | "caixa" | "pes
 }
 
 const rotulo: CSSProperties = { display: "flex", alignItems: "center", gap: 8, fontSize: 12, letterSpacing: 1.4, textTransform: "uppercase", fontWeight: 700, color: C.olivaEsc, margin: "0 0 12px" };
-const chip: CSSProperties = { display: "inline-block", background: C.olivaClaro, color: C.olivaEsc, border: `1px solid var(--p-line)`, borderRadius: 100, padding: "6px 12px", fontSize: 13.5, fontWeight: 600, margin: "0 6px 6px 0", lineHeight: 1.3 };
+const chip: CSSProperties = { display: "inline-block", background: C.olivaClaro, color: C.olivaEsc, border: `1px solid var(--p-line)`, borderRadius: 6, padding: "6px 12px", fontSize: 13.5, fontWeight: 600, margin: "0 6px 6px 0", lineHeight: 1.3 };
 
 function Secao({ icone, titulo, children }: { icone: Parameters<typeof Icone>[0]["nome"]; titulo: string; children: ReactNode }) {
   return (
@@ -94,7 +94,7 @@ export function CartaoResumo({ resumo }: { resumo: Resumo }) {
       <style>{CSS}</style>
 
       {/* Destaque: o que é a empresa */}
-      <section style={{ background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 22%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 50%), linear-gradient(135deg,var(--p-card) 0%,var(--p-accent-bg) 100%)", border: "1px solid var(--p-line)", borderRadius: 22, boxShadow: "var(--p-shadow)", padding: "28px 26px", color: "var(--p-text)", position: "relative", overflow: "hidden" }}>
+      <section style={{ background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 22%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 50%), linear-gradient(135deg,var(--p-card) 0%,var(--p-accent-bg) 100%)", border: "1px solid var(--p-line)", borderRadius: 10, boxShadow: "var(--p-shadow)", padding: "28px 26px", color: "var(--p-text)", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", right: -40, top: -40, width: 160, height: 160, borderRadius: "50%", background: "rgba(139,173,63,.18)" }} />
         <div style={{ fontSize: 11.5, letterSpacing: 2.5, textTransform: "uppercase", color: C.oliva, fontWeight: 700, marginBottom: 10, position: "relative" }}>Resumo da empresa</div>
         <p style={{ fontSize: 21, lineHeight: 1.35, fontWeight: 700, margin: 0, position: "relative", letterSpacing: -0.2 }}>{r.frase}</p>
@@ -104,7 +104,7 @@ export function CartaoResumo({ resumo }: { resumo: Resumo }) {
       {fatos.length > 0 && (
         <div className="rp-fatos">
           {fatos.map(([ic, k, v]) => (
-            <div key={k} style={{ background: C.olivaClaro, borderRadius: 14, padding: "12px 14px" }}>
+            <div key={k} style={{ background: C.olivaClaro, borderRadius: 10, padding: "12px 14px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, color: C.olivaEsc, fontSize: 11.5, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}><Icone nome={ic} />{k}</div>
               <div style={{ fontSize: 15, fontWeight: 700, color: C.tinta, marginTop: 4, lineHeight: 1.3 }}>{v}</div>
             </div>
@@ -116,7 +116,7 @@ export function CartaoResumo({ resumo }: { resumo: Resumo }) {
         <Secao icone="caixa" titulo="O que oferece">
           <div className="rp-grid2">
             {r.oferece.map((o, i) => (
-              <div key={i} className="rp-oferta" style={{ border: `1px solid ${C.borda}`, borderRadius: 12, padding: "12px 14px", background: "var(--p-hover)" }}>
+              <div key={i} className="rp-oferta" style={{ border: `1px solid ${C.borda}`, borderRadius: 10, padding: "12px 14px", background: "var(--p-hover)" }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: C.tinta }}>{o.titulo}</div>
                 {o.descricao && <div style={{ fontSize: 13.5, color: C.suave, marginTop: 3, lineHeight: 1.45 }}>{o.descricao}</div>}
               </div>
@@ -137,7 +137,7 @@ export function CartaoResumo({ resumo }: { resumo: Resumo }) {
       )}
 
       {r.oportunidades.length > 0 && (
-        <section style={{ background: C.oliva, borderRadius: 16, padding: "18px 20px", color: "var(--p-on-accent)" }}>
+        <section style={{ background: C.oliva, borderRadius: 10, padding: "18px 20px", color: "var(--p-on-accent)" }}>
           <h3 style={{ ...rotulo, color: "var(--p-on-accent)" }}><Icone nome="estrela" />Oportunidades de negócio</h3>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 9 }}>
             {r.oportunidades.map((x, i) => (
@@ -274,7 +274,7 @@ export function RevisaoResumo({ membroId, nome = "", onAlterado, onPublicado }: 
       <p style={{ fontSize: 13, color: "var(--p-muted)", margin: "0 0 12px" }}>
         Resumo da empresa escrito pela IA, sem faturamento, metas, equipe ou pontos fracos. Só aparece para os outros membros depois que você aprovar.
       </p>
-      {st && <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, color: st.cor, background: st.fundo, borderRadius: 100, padding: "5px 12px", marginBottom: 12 }}>{st.texto}</div>}
+      {st && <div style={{ display: "inline-block", fontSize: 13, fontWeight: 700, color: st.cor, background: st.fundo, borderRadius: 6, padding: "5px 12px", marginBottom: 12 }}>{st.texto}</div>}
       {r?.status === "erro" && r.erro && <div style={ui.erro}>Motivo: {r.erro}</div>}
       {r?.alertas && r.alertas.length > 0 && r.status !== "aprovado" && (
         <div style={ui.erro}>Atenção, revise antes de aprovar. O texto pode conter: {r.alertas.join(", ")}.</div>
@@ -302,7 +302,7 @@ export function RevisaoResumo({ membroId, nome = "", onAlterado, onPublicado }: 
             {lista("fora_do_trabalho", "Fora do trabalho")}
           </div>
         ) : (
-          <div style={{ border: "1px dashed var(--p-line)", borderRadius: 18, padding: 12, marginBottom: 14, background: "var(--p-hover)" }}>
+          <div style={{ border: "1px dashed var(--p-line)", borderRadius: 10, padding: 12, marginBottom: 14, background: "var(--p-hover)" }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--p-muted)", margin: "2px 4px 10px" }}>Prévia: é assim que os outros membros vão ver</div>
             <CartaoResumo resumo={texto} />
           </div>

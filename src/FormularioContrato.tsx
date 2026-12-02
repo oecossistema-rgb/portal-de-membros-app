@@ -102,7 +102,7 @@ export default function FormularioContrato({ token, onSair, onEnviado }: { token
   if (estado === "respondido" || estado === "enviado") return (
     <Moldura onSair={onSair}>
       <div style={{ ...ui.cartao, textAlign: "center", padding: "34px 22px" }}>
-        <div style={{ fontSize: 40 }}>✅</div>
+        <div style={{ fontSize: 40, color: "var(--p-accent-text)" }}>✓</div>
         <h1 style={{ fontSize: 24, margin: "8px 0 10px", fontWeight: 700, color: "var(--p-text)", letterSpacing: "-0.01em" }}>{estado === "enviado" ? "Dados recebidos!" : "Você já enviou seus dados."}</h1>
         <p style={{ color: "var(--p-muted)", fontSize: 15.5, lineHeight: 1.55, margin: 0 }}>
           {renovacao

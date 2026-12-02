@@ -22,7 +22,7 @@ export function Cabecalho({ caminho, titulo, descricao, acao }: { caminho?: stri
 
 // Etiqueta de situação (ex.: "Em revisão"), com fundo suave da mesma cor do texto.
 export function Etiqueta({ cor, children }: { cor: string; children: ReactNode }) {
-  return <span className="cab-etiqueta" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 100, border: "1px solid", whiteSpace: "nowrap", lineHeight: 1.4, color: cor, background: `color-mix(in srgb, ${cor} 12%, transparent)`, borderColor: `color-mix(in srgb, ${cor} 30%, transparent)` }}>{children}</span>;
+  return <span className="cab-etiqueta" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 6, border: "1px solid", whiteSpace: "nowrap", lineHeight: 1.4, color: cor, background: `color-mix(in srgb, ${cor} 12%, transparent)`, borderColor: `color-mix(in srgb, ${cor} 30%, transparent)` }}>{children}</span>;
 }
 
 const CSS_CAB = `
@@ -31,10 +31,10 @@ const CSS_CAB = `
 .cab-caminho{font-size:12.5px;font-weight:500;color:var(--p-faint);display:flex;flex-wrap:wrap;gap:0;margin-bottom:6px}
 .cab-caminho>span:last-child{color:var(--p-muted)}
 .cab-sep{margin:0 8px;opacity:.6}
-.cab-titulo{font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.022em;color:var(--p-text);margin:0}
-.cab-desc{font-size:14px;line-height:1.5;color:var(--p-muted);margin:4px 0 0;max-width:680px}
+.cab-titulo{font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.022em;color:var(--p-text);margin:0}
+.cab-desc{font-size:14.5px;line-height:1.5;color:var(--p-muted);margin:4px 0 0;max-width:680px}
 .cab-acao{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.cab-etiqueta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;border:1px solid;white-space:nowrap}
+.cab-etiqueta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:4px;border:1px solid;white-space:nowrap}
 .pv-conteudo > .cab{margin-bottom:0}
 @media (max-width:700px){.cab-titulo{font-size:24px}.cab{padding-bottom:14px;margin-bottom:14px}}
 `;
@@ -58,8 +58,8 @@ const CSS_ABAS = `
 .aba{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px 11px;font:inherit;font-size:14.5px;font-weight:600;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .aba:hover{color:var(--p-text)}
 .aba.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
-.aba-n{font-size:11.5px;font-weight:700;background:color-mix(in srgb, var(--p-text) 7%, transparent);color:var(--p-text2);border-radius:100px;padding:1px 8px;font-variant-numeric:tabular-nums}
-.aba.on .aba-n{background:var(--p-accent-bg);color:var(--p-accent-text)}
+.aba-n{font-size:12.5px;font-weight:500;color:var(--p-faint);font-variant-numeric:tabular-nums}
+.aba.on .aba-n{color:var(--p-muted)}
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.
@@ -87,10 +87,10 @@ export function MaisAcoes({ itens, rotulo = "Mais ações" }: { itens: { t: stri
   );
 }
 const CSS_MAIS = `
-.mais-btn{width:30px;height:30px;border-radius:7px;font-size:16px !important;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;line-height:1;cursor:pointer;flex:none}
+.mais-btn{width:36px;height:36px;border-radius:6px;font-size:17px !important;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;line-height:1;cursor:pointer;flex:none}
 .mais-btn:hover{background:var(--p-card2)}
-.mais-menu{position:absolute;right:0;top:36px;min-width:220px;background:var(--p-card);border:1px solid var(--p-line2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:4px;z-index:20;display:flex;flex-direction:column}
-.mais-menu button{background:none;border:0;text-align:left;padding:7px 10px;border-radius:6px;font:inherit;font-size:13px;color:var(--p-text);cursor:pointer}
+.mais-menu{position:absolute;right:0;top:42px;min-width:230px;background:var(--p-card);border:1px solid var(--p-line2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:4px;z-index:20;display:flex;flex-direction:column}
+.mais-menu button{background:none;border:0;text-align:left;padding:9px 12px;border-radius:4px;font:inherit;font-size:14px;color:var(--p-text);cursor:pointer}
 .mais-menu button:hover:not(:disabled){background:var(--p-card2)}
 .mais-menu button:disabled{opacity:.5;cursor:default}
 .mais-menu button.perigo{color:var(--p-danger)}

@@ -27,3 +27,12 @@ Aprovado pelo Rodrigo em 02/12/2026. Referências: Linear (acabamento), Rolex (l
 - Menu lateral: itens de 40 px, ícone cinza, ativo com fundo na cor da marca e traço à esquerda, contadores em pílula, um grupo aberto por vez.
 - Tabelas: uma caixa com linhas finas, cabeçalho pequeno e apagado, ponto colorido de situação, ação principal pequena + "⋯".
 - Botão do topo "Agende uma reunião": pílula preta, texto branco, ícone de videochamada colorido.
+
+## Padrão novo (02/12/2026, aprovado: "tudo no padrão novo")
+- **Sem pílula em lugar nenhum.** Cantos: 6 px (botões, campos, etiquetas), 10 px (cartões e painéis), redondo só em foto/avatar.
+- **Botões:** principal 40 px (letra 14,5, negrito), secundário 36 px (letra 14), pequeno 32 px. Inclusive o "Agende uma reunião" (preto, cantos de 8).
+- **Títulos de página:** 30 px, peso 600, em todas as telas (Portal e Equipe).
+- **Filtros = abas:** traço embaixo na cor da marca; número em cinza, sem cápsula.
+- **Clique:** todo botão clareia ao passar o mouse, afunda ao apertar, fica apagado quando desligado; foco com contorno da marca.
+- **Confirmações:** janela própria do portal (`src/confirmar.tsx`), nunca a janelinha do navegador.
+- **Sem emoji como ícone.** Visão geral da equipe sem 3D, só nas cores da marca.

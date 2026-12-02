@@ -73,7 +73,7 @@ export function Sino({ onIr, cor }: { onIr: (secao: string) => void; cor: string
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" />
         </svg>
-        {novas > 0 && <span style={{ position: "absolute", top: 1, right: 0, minWidth: 17, height: 17, padding: "0 4px", borderRadius: 100,
+        {novas > 0 && <span style={{ position: "absolute", top: 1, right: 0, minWidth: 17, height: 17, padding: "0 4px", borderRadius: 6,
           background: "var(--p-danger)", color: "#fff", fontSize: 10.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
           border: "2px solid var(--p-card)" }}>{novas > 9 ? "9+" : novas}</span>}
       </button>
@@ -84,7 +84,7 @@ export function Sino({ onIr, cor }: { onIr: (secao: string) => void; cor: string
           {!itens.length && <div style={{ padding: "14px 10px 16px", fontSize: 13.5, color: "var(--p-muted)" }}>Nada novo por aqui ainda.</div>}
           {itens.map((n) => (
             <button key={n.id} onClick={() => ir(n)} style={{ display: "block", width: "100%", textAlign: "left", background: n.nova ? "var(--p-accent-bg)" : "none",
-              border: 0, borderRadius: 12, padding: "11px 12px", cursor: n.link ? "pointer" : "default", fontFamily: "inherit", color: "var(--p-text)", marginBottom: 2 }}>
+              border: 0, borderRadius: 10, padding: "11px 12px", cursor: n.link ? "pointer" : "default", fontFamily: "inherit", color: "var(--p-text)", marginBottom: 2 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
                 <span style={{ flex: 1, fontSize: 10.5, fontWeight: 700, letterSpacing: ".6px", textTransform: "uppercase", color: "var(--p-accent-text)" }}>{n.etiqueta || "Aviso"}</span>
                 <span style={{ fontSize: 11, color: "var(--p-muted)", whiteSpace: "nowrap" }}>{quando(n.criado_em)}</span>

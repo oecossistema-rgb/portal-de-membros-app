@@ -155,36 +155,36 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
 
 const CSS = `
 .aj{ max-width:980px }
-.aj-busca{ display:flex; align-items:center; gap:12px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:16px; padding:14px 18px; box-shadow:var(--p-shadow); color:var(--p-muted); margin-bottom:22px }
+.aj-busca{ display:flex; align-items:center; gap:12px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:10px; padding:14px 18px; box-shadow:var(--p-shadow); color:var(--p-muted); margin-bottom:22px }
 .aj-busca input{ flex:1; border:0; outline:0; background:transparent; font:inherit; font-size:16px; color:var(--p-text) }
 .aj-grade{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px }
-.aj-tema{ text-align:left; background:var(--p-card); border:1px solid var(--p-line); border-radius:18px; padding:18px; cursor:pointer; font:inherit; color:var(--p-text); display:flex; flex-direction:column; gap:6px; box-shadow:var(--p-shadow); transition:border-color .15s, transform .15s }
+.aj-tema{ text-align:left; background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:18px; cursor:pointer; font:inherit; color:var(--p-text); display:flex; flex-direction:column; gap:6px; box-shadow:var(--p-shadow); transition:border-color .15s, transform .15s }
 .aj-tema:hover{ border-color:var(--p-accent); transform:translateY(-1px) }
-.aj-tema-ic{ width:44px; height:44px; border-radius:12px; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; margin-bottom:6px }
+.aj-tema-ic{ width:44px; height:44px; border-radius:10px; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; margin-bottom:6px }
 .aj-tema b{ font-size:16px } .aj-tema span{ font-size:13.5px; color:var(--p-muted); line-height:1.45 } .aj-tema small{ font-size:12px; font-weight:700; color:var(--p-accent-text); margin-top:4px }
 .aj-h2{ font-size:22px; font-weight:750; letter-spacing:-.02em; margin:6px 0 14px; color:var(--p-text) }
 .aj-sub{ font-size:13.5px; color:var(--p-muted); margin:0 0 10px }
-.aj-lista{ background:var(--p-card); border:1px solid var(--p-line); border-radius:18px; overflow:hidden; box-shadow:var(--p-shadow) }
+.aj-lista{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; overflow:hidden; box-shadow:var(--p-shadow) }
 .aj-item{ width:100%; display:flex; align-items:center; gap:12px; text-align:left; background:none; border:0; border-top:1px solid var(--p-line); padding:15px 18px; font:inherit; color:var(--p-text); cursor:pointer }
 .aj-item:first-child{ border-top:0 } .aj-item:hover{ background:var(--p-card2) }
 .aj-item b{ display:block; font-size:15px } .aj-item span span{ display:block; font-size:13px; color:var(--p-muted); margin-top:2px }
 .aj-seta{ font-size:22px; color:var(--p-muted) }
 .aj-voltar{ background:none; border:0; padding:0; font:inherit; font-size:13.5px; font-weight:600; color:var(--p-accent-text); cursor:pointer; margin-bottom:14px }
-.aj-artigo{ background:var(--p-card); border:1px solid var(--p-line); border-radius:22px; padding:clamp(20px,4vw,40px); box-shadow:var(--p-shadow) }
+.aj-artigo{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:clamp(20px,4vw,40px); box-shadow:var(--p-shadow) }
 .aj-artigo h1{ font-size:28px; line-height:1.15; font-weight:750; letter-spacing:-.025em; margin:0 0 8px; color:var(--p-text) }
 .aj-resumo{ font-size:15.5px; color:var(--p-muted); margin:0 0 22px; line-height:1.5 }
 .aj-passos{ list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:20px }
 .aj-passos li{ display:flex; gap:14px }
 .aj-n{ flex:none; width:30px; height:30px; border-radius:50%; background:var(--p-accent); color:var(--p-on-accent); font-weight:700; font-size:14px; display:flex; align-items:center; justify-content:center; margin-top:1px }
 .aj-passo-txt{ font-size:15.5px; line-height:1.55; color:var(--p-text); white-space:pre-wrap }
-.aj-img{ display:block; width:100%; max-width:640px; border-radius:14px; border:1px solid var(--p-line); margin-top:12px }
+.aj-img{ display:block; width:100%; max-width:640px; border-radius:10px; border:1px solid var(--p-line); margin-top:12px }
 .aj-rodape{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--p-line); margin-top:28px; padding-top:18px }
 .aj-voto{ font-size:14.5px; font-weight:600; color:var(--p-text2); display:inline-flex; align-items:center; gap:8px }
-.aj-voto button{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:100px; padding:6px 16px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
+.aj-voto button{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:6px 16px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
 .aj-voto button:hover{ border-color:var(--p-accent) }
 .aj-obrigado{ font-size:14px; font-weight:600; color:var(--p-accent-text) }
-.aj-falar{ display:inline-flex; align-items:center; gap:8px; background:var(--p-accent); color:var(--p-on-accent); border-radius:100px; padding:10px 18px; font-size:14px; font-weight:700; text-decoration:none }
-.aj-contato{ margin-top:22px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; background:color-mix(in srgb,var(--p-accent) 6%,var(--p-card)); border:1px solid color-mix(in srgb,var(--p-accent) 25%,transparent); border-radius:18px; padding:16px 18px }
+.aj-falar{ display:inline-flex; align-items:center; gap:8px; background:var(--p-accent); color:var(--p-on-accent); border-radius:6px; padding:10px 18px; font-size:14px; font-weight:700; text-decoration:none }
+.aj-contato{ margin-top:22px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; background:color-mix(in srgb,var(--p-accent) 6%,var(--p-card)); border:1px solid color-mix(in srgb,var(--p-accent) 25%,transparent); border-radius:10px; padding:16px 18px }
 .aj-contato b{ display:block; font-size:15px; color:var(--p-text) } .aj-contato span{ font-size:13.5px; color:var(--p-muted) }
 @media (max-width:640px){ .aj-artigo h1{ font-size:23px } .aj-grade{ grid-template-columns:1fr } }
 `;

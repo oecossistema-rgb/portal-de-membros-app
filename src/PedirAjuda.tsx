@@ -30,27 +30,27 @@ const quando = (iso: string) => {
 };
 
 const CSS = `
-.pa h1{ margin:0 0 6px; font-size:34px; line-height:1.1; font-weight:700; letter-spacing:-.025em; color:var(--p-text) }
+.pa h1{ margin:0 0 6px; font-size:30px; line-height:1.15; font-weight:600; letter-spacing:-.022em; color:var(--p-text) }
 .pa-topo{ display:flex; gap:16px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
 .pa-topo p{ margin:0; color:var(--p-muted); font-size:16px; max-width:640px; line-height:1.5 }
 .pa-chips{ display:flex; gap:6px; flex-wrap:wrap; margin:18px 0 14px }
-.pa-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:980px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
+.pa-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:6px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
 .pa-chip.on{ background:var(--p-accent-bg); border-color:transparent; color:var(--p-accent-text) }
 .pa-lista{ display:grid; grid-template-columns:repeat(2,1fr); gap:16px }
-.pa-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:20px; box-shadow:var(--p-shadow); padding:20px; color:var(--p-text); display:flex; flex-direction:column; gap:12px; transition:box-shadow .2s }
+.pa-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); padding:20px; color:var(--p-text); display:flex; flex-direction:column; gap:12px; transition:box-shadow .2s }
 .pa-card.foco{ box-shadow:0 0 0 2px var(--p-accent), var(--p-shadow) }
 .pa-quem{ display:flex; gap:10px; align-items:center }
 .pa-av{ width:40px; height:40px; border-radius:50%; flex:0 0 auto; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; object-fit:cover }
 .pa-av.anon{ background:var(--p-hover); color:var(--p-muted) }
-.pa-tag{ font-size:11.5px; font-weight:700; border-radius:980px; padding:3px 10px; background:color-mix(in srgb, #3B82F6 13%, transparent); color:#2563EB; white-space:nowrap }
+.pa-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 10px; background:color-mix(in srgb, #3B82F6 13%, transparent); color:#2563EB; white-space:nowrap }
 .pa-tag.ok{ background:var(--p-accent-bg); color:var(--p-accent-text) }
 .pa-texto{ font-size:15.5px; line-height:1.55; color:var(--p-text); white-space:pre-wrap }
 .pa-rodape{ display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:auto; padding-top:12px; border-top:1px solid var(--p-line) }
 .pa-mini{ font-size:12.5px; color:var(--p-muted) }
 .pa-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px }
-.pa-ajudantes{ display:flex; flex-direction:column; gap:8px; background:var(--p-hover); border-radius:14px; padding:12px }
+.pa-ajudantes{ display:flex; flex-direction:column; gap:8px; background:var(--p-hover); border-radius:10px; padding:12px }
 .pa-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px }
-.pa-form{ background:var(--p-card); border-radius:22px; padding:24px; width:min(520px,100%); max-height:92vh; overflow:auto; color:var(--p-text) }
+.pa-form{ background:var(--p-card); border-radius:10px; padding:24px; width:min(520px,100%); max-height:92vh; overflow:auto; color:var(--p-text) }
 .pa-form label.t{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:14px 0 6px }
 .pa-check{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14px; line-height:1.45; color:var(--p-text2); cursor:pointer }
 @media (max-width:900px){ .pa-lista{ grid-template-columns:1fr } }

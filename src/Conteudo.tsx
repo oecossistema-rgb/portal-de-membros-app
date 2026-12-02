@@ -1,5 +1,6 @@
 // Aba "Conteúdo": vídeos do canal do YouTube do Ecossistema e fotos, numa grade visual.
 // ConteudoMembro = o que o membro vê. AdminConteudo = gestão (canal do YouTube, itens manuais, destaque, ocultar).
+import { confirmar } from "./confirmar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -18,16 +19,16 @@ const dataBR = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day:
 const CSS = `
 .ct{ text-align:left; display:flex; flex-direction:column; gap:26px; min-width:0 }
 .ct-topo{ display:flex; gap:12px; align-items:center; flex-wrap:wrap }
-.ct-busca{ flex:1 1 260px; display:flex; align-items:center; gap:10px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:14px; padding:0 14px; height:46px }
+.ct-busca{ flex:1 1 260px; display:flex; align-items:center; gap:10px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:10px; padding:0 14px; height:46px }
 .ct-busca input{ flex:1; border:0; outline:0; background:transparent; font:inherit; font-size:15px; color:var(--p-text) }
-.ct-hero{ position:relative; border-radius:24px; overflow:hidden; aspect-ratio:21/8; background:#0b1f12; box-shadow:var(--p-shadow) }
+.ct-hero{ position:relative; border-radius:10px; overflow:hidden; aspect-ratio:21/8; background:#0b1f12; box-shadow:var(--p-shadow) }
 .ct-hero img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
 .ct-hero::after{ content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(5,10,7,.92) 0%,rgba(5,10,7,.6) 42%,rgba(5,10,7,0) 75%) }
 .ct-hero-txt{ position:absolute; z-index:1; left:36px; bottom:32px; right:42%; color:#fff }
 .ct-hero-txt small{ font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#9FE3B5 }
 .ct-hero-txt h2{ color:#fff; margin:10px 0 18px; font-size:30px; line-height:1.15; font-weight:750; letter-spacing:-.02em; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
 .ct-hero-bts{ display:flex; gap:10px; flex-wrap:wrap }
-.ct-bt{ display:inline-flex; align-items:center; gap:9px; border:0; border-radius:980px; padding:12px 22px; font:inherit; font-size:15px; font-weight:700; cursor:pointer }
+.ct-bt{ display:inline-flex; align-items:center; gap:9px; border:0; border-radius:6px; padding:12px 22px; font:inherit; font-size:15px; font-weight:700; cursor:pointer }
 .ct-bt.prim{ background:#fff; color:#0b1f12 }
 .ct-bt.sec{ background:rgba(255,255,255,.18); color:#fff; backdrop-filter:blur(8px) }
 .ct-fila h3{ margin:0 0 12px; font-size:19px; font-weight:700; letter-spacing:-.02em; color:var(--p-text); display:flex; align-items:baseline; gap:10px }
@@ -38,21 +39,21 @@ const CSS = `
 .ct-seta{ position:absolute; top:calc(50% - 40px); width:40px; height:40px; border-radius:50%; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); box-shadow:var(--p-shadow); cursor:pointer; font-size:20px; z-index:2; display:flex; align-items:center; justify-content:center }
 .ct-seta.esq{ left:-14px } .ct-seta.dir{ right:-14px }
 .ct-card{ scroll-snap-align:start; border:0; padding:0; background:none; text-align:left; cursor:pointer; color:var(--p-text); font:inherit; min-width:0 }
-.ct-capa{ position:relative; aspect-ratio:16/9; border-radius:14px; overflow:hidden; background:var(--p-hover) }
+.ct-capa{ position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:var(--p-hover) }
 .ct-capa img{ width:100%; height:100%; object-fit:cover; display:block; transition:transform .4s ease }
 .ct-card:hover .ct-capa img{ transform:scale(1.05) }
 .ct-mini{ position:absolute; left:10px; bottom:12px; width:32px; height:32px; border-radius:50%; background:rgba(0,0,0,.55); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center }
-.ct-selo{ position:absolute; top:10px; left:10px; background:var(--p-accent); color:var(--p-on-accent); font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; border-radius:980px; padding:3px 9px }
-.ct-visto{ position:absolute; top:10px; right:10px; background:rgba(0,0,0,.6); color:#fff; font-size:11px; font-weight:700; border-radius:980px; padding:3px 9px }
+.ct-selo{ position:absolute; top:10px; left:10px; background:var(--p-accent); color:var(--p-on-accent); font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; border-radius:6px; padding:3px 9px }
+.ct-visto{ position:absolute; top:10px; right:10px; background:rgba(0,0,0,.6); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:3px 9px }
 .ct-prog{ position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,.25) }
 .ct-prog i{ display:block; height:100%; background:var(--p-accent) }
 .ct-card h4{ margin:9px 2px 2px; font-size:14.5px; font-weight:650; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .ct-card small{ margin:0 2px; font-size:12px; color:var(--p-muted) }
 .ct-grade{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
-.ct-vazio{ background:var(--p-card); border:1px dashed var(--p-line2); border-radius:22px; padding:48px 24px; text-align:center; color:var(--p-muted) }
+.ct-vazio{ background:var(--p-card); border:1px dashed var(--p-line2); border-radius:10px; padding:48px 24px; text-align:center; color:var(--p-muted) }
 .ct-modal{ position:fixed; inset:0; z-index:10003; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; padding:20px; overflow-y:auto }
 .ct-player{ width:min(1100px,96vw) }
-.ct-player-tela{ aspect-ratio:16/9; background:#000; border-radius:14px; overflow:hidden }
+.ct-player-tela{ aspect-ratio:16/9; background:#000; border-radius:10px; overflow:hidden }
 .ct-player-tela > div, .ct-player-tela iframe, .ct-player-tela video{ width:100%; height:100%; border:0; display:block }
 .ct-player-info{ display:flex; gap:14px; align-items:flex-start; justify-content:space-between; color:#fff; margin-top:14px }
 .ct-player-info h3{ margin:0; font-size:18px; font-weight:700; line-height:1.3; color:#fff }
@@ -64,9 +65,9 @@ const CSS = `
 .ct-cheia-topo{ position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:12px 14px; background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0)); pointer-events:none }
 .ct-cheia-topo > *{ pointer-events:auto }
 .ct-cheia-tit{ flex:1; min-width:0; color:#fff; font-size:14.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.ct-cheia-bt{ border:0; border-radius:980px; background:rgba(255,255,255,.18); color:#fff; padding:8px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; backdrop-filter:blur(8px); white-space:nowrap }
+.ct-cheia-bt{ border:0; border-radius:6px; background:rgba(255,255,255,.18); color:#fff; padding:8px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; backdrop-filter:blur(8px); white-space:nowrap }
 .ct-cheia-x{ border:0; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,.18); color:#fff; font-size:22px; cursor:pointer; flex-shrink:0 }
-.ct-modal img.ct-foto{ max-width:96vw; max-height:88vh; object-fit:contain; border-radius:8px }
+.ct-modal img.ct-foto{ max-width:96vw; max-height:88vh; object-fit:contain; border-radius:6px }
 @media (max-width:1100px){ .ct-trilho{ grid-auto-columns:calc((100% - 32px) / 3) } .ct-grade{ grid-template-columns:repeat(3,1fr) } }
 @media (max-width:640px){
   .ct{ gap:22px }
@@ -260,7 +261,7 @@ export function ConteudoMembro() {
       </section>
       {carregando ? <div className="ct-vazio">Carregando...</div> : !itens.length ? (
         <div className="ct-vazio">
-          <div style={{ fontSize: 34, marginBottom: 8 }}>🎬</div>
+          
           <div style={{ fontWeight: 700, fontSize: 17, color: "var(--p-text)" }}>Conteúdos chegando em breve</div>
         </div>
       ) : (
@@ -406,7 +407,7 @@ export function AdminConteudo() {
     setEditando({ ...editando, capa_url: supabase.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl });
   }
   async function excluir(c: Conteudo) {
-    if (!confirm(`Excluir "${c.titulo}" do Conteúdo?${c.origem === "youtube" ? " (No YouTube ele continua; aqui some. Para só esconder, use Ocultar.)" : ""}`)) return;
+    if (!(await confirmar(`Excluir "${c.titulo}" do Conteúdo?${c.origem === "youtube" ? "\n\nNo YouTube ele continua; aqui some. Para só esconder, use Ocultar." : ""}`, { ok: "Excluir", perigo: true }))) return;
     await supabase.from("conteudos").delete().eq("id", c.id); carregar();
   }
 
@@ -422,9 +423,9 @@ export function AdminConteudo() {
           <input style={{ ...ui.input, fontSize: 18, fontWeight: 700 }} maxLength={90} value={textos.titulo} onChange={(e) => setTextos({ ...textos, titulo: e.target.value })} />
           <label style={ui.label}>Linha de apoio (até 240 letras)</label>
           <textarea style={{ ...ui.input, minHeight: 70, resize: "vertical" }} maxLength={240} value={textos.subtitulo} onChange={(e) => setTextos({ ...textos, subtitulo: e.target.value })} />
-          <div style={{ border: "1px dashed var(--p-line2)", borderRadius: 14, padding: "14px 16px" }}>
+          <div style={{ border: "1px dashed var(--p-line2)", borderRadius: 10, padding: "14px 16px" }}>
             <div style={{ fontSize: 12, color: "var(--p-muted)", marginBottom: 6 }}>Como o membro vê</div>
-            <div style={{ ...ui.heroTitle, fontSize: 26, margin: "0 0 6px" }}>{textos.titulo || "…"}</div>
+            <div style={{ ...ui.heroTitle, margin: "0 0 6px" }}>{textos.titulo || "…"}</div>
             <div style={{ ...ui.heroSub, fontSize: 15 }}>{textos.subtitulo}</div>
           </div>
           <div><button className="cta-btn" style={ui.botao} onClick={salvarTextos} disabled={ocupado === "textos"}>{ocupado === "textos" ? "Salvando..." : "Salvar frase"}</button></div>
@@ -499,7 +500,7 @@ export function AdminConteudo() {
               <button style={ui.botaoSecundario} onClick={() => setEditando(null)}>Fechar</button>
             </div>
             <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-              <img src={editando.capa_url || capaDe(editando)} alt="" style={{ width: 200, aspectRatio: "16/9", objectFit: "cover", borderRadius: 12, background: "var(--p-hover)" }} />
+              <img src={editando.capa_url || capaDe(editando)} alt="" style={{ width: 200, aspectRatio: "16/9", objectFit: "cover", borderRadius: 10, background: "var(--p-hover)" }} />
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <label style={{ ...ui.botaoSecundario, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                   {ocupado === "capa" ? "Enviando..." : "Trocar capa"}

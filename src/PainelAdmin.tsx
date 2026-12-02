@@ -90,8 +90,8 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
         <Indicador rotulo="Situação geral" valor={ok ? "Tudo funcionando" : `${problemas} ${problemas === 1 ? "problema" : "problemas"}`} cor={ok ? VERDE : VERMELHO}
           nota={`${sis.alertas_resolvidos_30d} alerta(s) resolvido(s) em 30 dias`} />
         <Indicador rotulo="WhatsApp do portal" valor={zap === false ? "Desconectado" : zap ? "Conectado" : "Sem dados"} cor={zap === false ? VERMELHO : VERDE} nota="mensagens do portal saem por ele" />
-        <Indicador rotulo="Autentique (contratos)" valor={aut === false ? "Com erro" : aut ? "Funcionando" : "Sem dados"} cor={aut === false ? VERMELHO : "#257de0"} nota={`${docs} de 10 documentos grátis no mês`} />
-        <Indicador rotulo="Vigia do portal" valor={vigia?.verificado_em ? ha(vigia.verificado_em) : "Ainda não verificou"} cor={vigiaParado ? VERMELHO : "#6a4ce2"} nota="verifica tudo de hora em hora" />
+        <Indicador rotulo="Autentique (contratos)" valor={aut === false ? "Com erro" : aut ? "Funcionando" : "Sem dados"} cor={aut === false ? VERMELHO : "var(--p-accent)"} nota={`${docs} de 10 documentos grátis no mês`} />
+        <Indicador rotulo="Vigia do portal" valor={vigia?.verificado_em ? ha(vigia.verificado_em) : "Ainda não verificou"} cor={vigiaParado ? VERMELHO : "var(--p-gold)"} nota="verifica tudo de hora em hora" />
       </div>
 
       {/* Precisa de você */}
@@ -100,7 +100,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
             <button style={ui.botaoSecundario} disabled={verificando} onClick={(e) => { e.stopPropagation(); verificarAgora(); }}>{verificando ? "Verificando..." : "Verificar agora"}</button>
           </div>
-          {!itens.length && <div style={{ fontSize: 14.5, color: VERDE, fontWeight: 600 }}>Nada pendente agora. ✅</div>}
+          {!itens.length && <div style={{ fontSize: 14.5, color: VERDE, fontWeight: 600 }}>Nada pendente agora.</div>}
           {itens.map((i, k) => (
             <div key={k} style={{ borderLeft: `4px solid ${COR[i.nivel]}`, background: `color-mix(in srgb, ${COR[i.nivel]} 7%, transparent)`, borderRadius: 10, padding: "10px 12px", marginBottom: 8, boxShadow: "0 3px 0 color-mix(in srgb, var(--p-line) 80%, transparent)" }}>
               <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -158,7 +158,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
           <div style={{ display: "grid", gap: 14, paddingTop: 4 }}>
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}><span style={{ color: "var(--p-text2)" }}>Autentique: documentos (10 grátis)</span><b>{docs} de 10</b></div>
-              <Barra3D pct={(docs / 10) * 100} cor={docs >= 8 ? LARANJA : "#257de0"} />
+              <Barra3D pct={(docs / 10) * 100} cor={docs >= 8 ? LARANJA : "var(--p-accent)"} />
               <div style={{ fontSize: 12, color: "var(--p-muted)", marginTop: 4 }}>Depois dos 10, cerca de R$ 0,10 por documento.</div>
             </div>
             <div>

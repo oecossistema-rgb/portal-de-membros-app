@@ -287,7 +287,7 @@ export default function Membros({ busca: buscaTopo = "", admin = false }: { busc
             {admin && (
               <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
                 {([["resumo", "Resumo"], ["oportunidades", "Oportunidades"]] as const).map(([id, r]) => (
-                  <button key={id} onClick={() => setAba(id)} style={{ background: aba === id ? "color-mix(in srgb, var(--p-accent) 12%, transparent)" : "var(--p-card)", color: "var(--p-text)", border: `1px solid ${aba === id ? "var(--p-accent)" : "var(--p-line2)"}`, borderRadius: 100, padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{r}</button>
+                  <button key={id} onClick={() => setAba(id)} style={{ background: aba === id ? "color-mix(in srgb, var(--p-accent) 12%, transparent)" : "var(--p-card)", color: "var(--p-text)", border: `1px solid ${aba === id ? "var(--p-accent)" : "var(--p-line2)"}`, borderRadius: 6, padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{r}</button>
                 ))}
                 <span style={{ alignSelf: "center", fontSize: 12, color: "var(--p-muted)" }}>Só administradores veem esta aba.</span>
               </div>
@@ -411,8 +411,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
 
   titulo: {
-    fontSize: 34,
-    fontWeight: 700,
+    fontSize: 30,
+    fontWeight: 600,
     letterSpacing: -0.5,
     margin: "8px 0 6px",
     color: "var(--p-text)",
@@ -429,14 +429,14 @@ const styles: Record<string, React.CSSProperties> = {
     background: "color-mix(in srgb, var(--p-accent) 10%, transparent)",
     color: "var(--p-accent)",
     padding: "8px 14px",
-    borderRadius: 20,
+    borderRadius: 10,
   },
 
   busca: {
     width: "100%",
     boxSizing: "border-box",
     padding: "15px 18px",
-    borderRadius: 12,
+    borderRadius: 10,
     border: "1px solid var(--p-line)",
     fontSize: 15,
     outline: "none",
@@ -454,7 +454,7 @@ const styles: Record<string, React.CSSProperties> = {
 
   card: {
     background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",
-    borderRadius: 16,
+    borderRadius: 10,
     overflow: "hidden",
     border: "1px solid var(--p-line)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.03)",
@@ -485,7 +485,7 @@ const styles: Record<string, React.CSSProperties> = {
   avatar: {
     width: 120,
     height: 120,
-    borderRadius: 28,
+    borderRadius: 10,
     background: "linear-gradient(145deg,var(--p-line),var(--p-accent-bg))",
     border: "1px solid var(--p-line2)",
     boxShadow: "0 0 22px -8px var(--p-accent)",
@@ -543,7 +543,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",
     color: "var(--p-text)",
     padding: "9px 10px",
-    borderRadius: 8,
+    borderRadius: 6,
     cursor: "pointer",
     fontWeight: 600,
   },
@@ -595,7 +595,7 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 720,
     maxHeight: "calc(100vh - 40px)",
     overflowY: "auto",
-    borderRadius: 20,
+    borderRadius: 10,
     padding: "clamp(18px, 4vw, 32px)",
     boxSizing: "border-box",
     boxShadow: "0 28px 80px rgba(0,0,0,.28)",
@@ -631,7 +631,7 @@ const styles: Record<string, React.CSSProperties> = {
   modalFoto: {
     width: 168,
     height: 168,
-    borderRadius: 24,
+    borderRadius: 10,
     objectFit: "cover",
     objectPosition: "center 30%",
     boxShadow: "var(--p-shadow-hover)",
@@ -641,7 +641,7 @@ const styles: Record<string, React.CSSProperties> = {
   modalAvatar: {
     width: 168,
     height: 168,
-    borderRadius: 24,
+    borderRadius: 10,
     flex: "0 0 auto",
     background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)",
     color: "var(--p-text)",

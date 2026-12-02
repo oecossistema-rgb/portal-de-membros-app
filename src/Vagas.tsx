@@ -94,7 +94,7 @@ export const CSS_VAGAS = `
 .vg-info strong{ color:var(--p-text) }
 .vg-link{ border:0; background:none; padding:0; font:inherit; font-size:12.5px; color:var(--p-muted); text-decoration:underline; cursor:pointer }
 .vg-link:hover{ color:var(--p-text) }
-.vg-selo{ display:inline-flex; align-items:center; gap:8px; border-radius:12px; padding:9px 13px; font-size:13.5px; font-weight:600; line-height:1.25 }
+.vg-selo{ display:inline-flex; align-items:center; gap:8px; border-radius:10px; padding:9px 13px; font-size:13.5px; font-weight:600; line-height:1.25 }
 .vg-selo.ok{ background:var(--p-accent-bg); color:var(--p-accent-text) }
 .vg-selo.alerta{ background:color-mix(in srgb, var(--p-warn) 12%, transparent); color:var(--p-warn) }
 .vg-selo.neutro{ background:var(--p-hover); color:var(--p-text2) }

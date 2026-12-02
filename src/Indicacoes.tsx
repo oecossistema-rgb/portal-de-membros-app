@@ -30,17 +30,17 @@ const data = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "
 const iniciais = (n: string) => n.replace(/^Exemplo · /, "").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
 const CSS = `
-.in h1{ margin:0 0 6px; font-size:34px; line-height:1.1; font-weight:700; letter-spacing:-.025em; color:var(--p-text) }
+.in h1{ margin:0 0 6px; font-size:30px; line-height:1.15; font-weight:600; letter-spacing:-.022em; color:var(--p-text) }
 .in-topo{ display:flex; gap:16px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
 .in-topo p{ margin:0; color:var(--p-muted); font-size:16px; max-width:640px; line-height:1.5 }
 .in-grade{ display:grid; grid-template-columns:1.25fr 1fr; gap:18px; align-items:start; margin-top:18px }
-.in-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:20px; box-shadow:var(--p-shadow); padding:22px; color:var(--p-text) }
+.in-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); padding:22px; color:var(--p-text) }
 .in-card h2{ margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.015em }
 .in-sub{ margin:0 0 14px; color:var(--p-muted); font-size:14px; line-height:1.5 }
 .in-chips{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px }
-.in-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:980px; padding:6px 13px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
+.in-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:6px; padding:6px 13px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
 .in-chip.on{ background:var(--p-accent-bg); border-color:transparent; color:var(--p-accent-text) }
-.in-texto{ white-space:pre-wrap; background:var(--p-hover); border-radius:14px; padding:14px; font-size:14.5px; line-height:1.55; color:var(--p-text) }
+.in-texto{ white-space:pre-wrap; background:var(--p-hover); border-radius:10px; padding:14px; font-size:14.5px; line-height:1.55; color:var(--p-text) }
 .in-acoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px }
 .in-item{ display:flex; gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--p-line) }
 .in-item:first-child{ border-top:0 }
@@ -48,10 +48,10 @@ const CSS = `
 .in-passos{ display:flex; gap:4px; margin-top:6px }
 .in-passo{ height:5px; flex:1; border-radius:3px; background:var(--p-line2) }
 .in-passo.on{ background:var(--p-accent) }
-.in-tag{ font-size:11.5px; font-weight:700; border-radius:980px; padding:3px 9px; white-space:nowrap }
+.in-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 9px; white-space:nowrap }
 .in-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
 .in-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px }
-.in-form{ background:var(--p-card); border-radius:22px; padding:24px; width:min(480px,100%); max-height:92vh; overflow:auto; color:var(--p-text) }
+.in-form{ background:var(--p-card); border-radius:10px; padding:24px; width:min(480px,100%); max-height:92vh; overflow:auto; color:var(--p-text) }
 .in-form label{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:12px 0 6px }
 .in-form label.in-check{ font-weight:400; margin:14px 0 0 }
 .in-check{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14px; line-height:1.45; color:var(--p-text2); cursor:pointer }

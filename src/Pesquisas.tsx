@@ -32,30 +32,30 @@ const data = (iso: string | null) => iso ? new Date(iso.length === 10 ? `${iso}T
 const csv = (linhas: string[][]) => linhas.map((l) => l.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
 
 const CSS = `
-.ps h1{ margin:0 0 6px; font-size:34px; line-height:1.1; font-weight:700; letter-spacing:-.025em; color:var(--p-text) }
+.ps h1{ margin:0 0 6px; font-size:30px; line-height:1.15; font-weight:600; letter-spacing:-.022em; color:var(--p-text) }
 .ps-topo{ display:flex; gap:16px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
 .ps-topo p{ margin:0; color:var(--p-muted); font-size:16px; max-width:640px; line-height:1.5 }
-.ps-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:20px; box-shadow:var(--p-shadow); padding:20px; color:var(--p-text) }
+.ps-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); padding:20px; color:var(--p-text) }
 .ps-card h2{ margin:0 0 4px; font-size:18px; font-weight:700 }
 .ps-lista{ display:flex; flex-direction:column; gap:12px; margin-top:16px }
 .ps-linha{ display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap }
 .ps-mini{ font-size:13px; color:var(--p-muted) }
-.ps-tag{ font-size:11.5px; font-weight:700; border-radius:980px; padding:3px 10px; white-space:nowrap }
+.ps-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 10px; white-space:nowrap }
 .ps-tag.rascunho{ background:var(--p-hover); color:var(--p-text2) } .ps-tag.publicada{ background:var(--p-accent-bg); color:var(--p-accent-text) } .ps-tag.encerrada{ background:color-mix(in srgb, #3B82F6 13%, transparent); color:#2563EB }
 .ps-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
 .ps-acoes{ display:flex; gap:8px; flex-wrap:wrap }
 .ps-barra{ height:8px; border-radius:5px; background:var(--p-line2); overflow:hidden } .ps-barra > span{ display:block; height:100%; background:var(--p-accent); border-radius:5px }
 .ps-chips{ display:flex; gap:6px; flex-wrap:wrap }
-.ps-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:980px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
+.ps-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:6px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
 .ps-chip.on{ background:var(--p-accent-bg); border-color:transparent; color:var(--p-accent-text) }
-.ps-q{ border:1px solid var(--p-line); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:8px; background:var(--p-bg) }
+.ps-q{ border:1px solid var(--p-line); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:8px; background:var(--p-bg) }
 .ps-res{ display:grid; grid-template-columns:repeat(2,1fr); gap:14px }
 .ps-op{ display:grid; grid-template-columns:1fr 3fr auto; gap:10px; align-items:center; font-size:13.5px; margin-top:8px }
 .ps-big{ font-size:34px; font-weight:800; letter-spacing:-1px }
 .ps-nota{ display:grid; grid-template-columns:repeat(11,1fr); gap:6px }
-.ps-nota button{ height:48px; border-radius:12px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-weight:700; font-size:16px; cursor:pointer }
+.ps-nota button{ height:48px; border-radius:10px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-weight:700; font-size:16px; cursor:pointer }
 .ps-nota button.on, .ps-opcao.on{ background:var(--p-accent); color:var(--p-on-accent); border-color:var(--p-accent) }
-.ps-opcao{ width:100%; text-align:left; padding:14px 16px; border-radius:14px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-size:15.5px; font-weight:600; cursor:pointer; margin-top:8px }
+.ps-opcao{ width:100%; text-align:left; padding:14px 16px; border-radius:10px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-size:15.5px; font-weight:600; cursor:pointer; margin-top:8px }
 .ps-resp{ max-width:640px; margin:18px auto 0 }
 @media (max-width:900px){ .ps-res{ grid-template-columns:1fr } }
 @media (max-width:640px){ .ps h1{ font-size:28px } .ps-card{ padding:16px } .ps-nota{ grid-template-columns:repeat(6,1fr) } }
@@ -315,7 +315,7 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
         {dest.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <button style={ui.botaoSecundario} onClick={() => setVerFaltam(!verFaltam)}>{verFaltam ? "Esconder" : "Ver"} quem respondeu e quem falta ({faltam.length} falta{faltam.length === 1 ? "" : "m"})</button>
-            {!p.exemplo && p.status === "publicada" && faltam.length > 0 && <button style={{ ...ui.botaoSecundario, marginLeft: 8 }} onClick={lembrar}>🔔 Lembrar quem falta</button>}
+            {!p.exemplo && p.status === "publicada" && faltam.length > 0 && <button style={{ ...ui.botaoSecundario, marginLeft: 8 }} onClick={lembrar}>Lembrar quem falta</button>}
             {aviso && <div className="ps-mini" style={{ marginTop: 8 }}>{aviso} O lembrete automático também sai 1 dia antes do prazo.</div>}
             {verFaltam && (
               <div className="ps-res" style={{ marginTop: 12 }}>

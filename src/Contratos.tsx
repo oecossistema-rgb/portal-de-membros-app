@@ -2,6 +2,7 @@
 //   Aguardando formulário -> Em revisão (abre em tela inteira: Editar -> Salvar -> Enviar) -> Aguardando assinaturas
 //   (Autentique: membro, Mennandro e testemunhas) -> Assinado (aí o membro recebe as boas-vindas do portal).
 // Os dados pessoais e os PDFs só aparecem para administradores (armazenamento privado, link temporário).
+import { confirmar } from "./confirmar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLembrar } from "./lembrar";
 import { Avatar } from "./Visao";
@@ -194,7 +195,7 @@ export function AdminContratos() {
             const tom = !v || v.previsto ? "neutro" : v.dias < 0 ? "vencido" : v.dias <= 60 ? "perto" : "ok";
             const renovar = async () => {
               const antigo = !c.texto;
-              if (!antigo && !confirm(`Gerar a renovação do contrato de ${m?.nome}?\n\nNovo contrato com os mesmos dados, sem taxa de adesão (só a mensalidade: 12x de R$ 1.835). Você revisa e envia para assinatura.`)) return;
+              if (!antigo && !(await confirmar(`Gerar a renovação do contrato de ${m?.nome}?\n\nNovo contrato com os mesmos dados, sem taxa de adesão (só a mensalidade: 12x de R$ 1.835). Você revisa e envia para assinatura.`, { ok: "Gerar renovação" }))) return;
               const r = await acao(c, { acao: "renovar", id: c.id }, r0(antigo));
               if (r.id && !r.formulario) setAberto(String(r.id));
               else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
@@ -209,7 +210,7 @@ export function AdminContratos() {
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
               ...(c.texto && principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path && principal?.[0] !== "PDF" ? [{ t: "PDF assinado", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
-              ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: () => { if (confirm(`Cancelar o contrato de ${m?.nome}?`)) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
+              ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: async () => { if (await confirmar(`Cancelar o contrato de ${m?.nome}?`, { ok: "Cancelar contrato", cancelar: "Voltar", perigo: true })) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
             ];
             return (
               <div key={c.id} role="listitem" className={`ct-linha${c.texto ? " clicavel" : ""}`} onClick={() => c.texto && setAberto(c.id)}>
@@ -244,7 +245,7 @@ export function AdminContratos() {
 
       {novo !== null && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
-          <div style={{ background: "var(--p-card)", borderRadius: 18, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Enviar formulário do contrato</h2>
             <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>Só para membro novo. Ele recebe no WhatsApp o link para preencher os dados do contrato.</p>
             <label style={ui.label}>Membro</label>
@@ -395,7 +396,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
       {/* Barra de cima (visual novo, 01/12/2026): seta de voltar, foto e nome, situação em etiqueta,
           um único botão principal e o resto das ações no menu "⋯". */}
       <div className="tc-barra">
-        <button className="tc-voltar" aria-label="Voltar para a lista de contratos" title="Voltar" onClick={() => (editando && texto !== c.texto && !confirm("Sair sem salvar as alterações?")) ? null : onFechar()}>←</button>
+        <button className="tc-voltar" aria-label="Voltar para a lista de contratos" title="Voltar" onClick={async () => { if (editando && texto !== c.texto && !(await confirmar("Sair sem salvar as alterações?", { ok: "Sair sem salvar", cancelar: "Continuar editando" }))) return; onFechar(); }}>←</button>
         <Avatar src={foto} nome={nome} tam={42} raio="50%" />
         <div style={{ flex: "1 1 200px", minWidth: 0 }}>
           <div className="tc-nome">{nome}</div>
@@ -407,8 +408,8 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
         </div>
         <div className="tc-acoes">
           {c.status === "revisao" && !editando && (
-            <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} disabled={ocupado} onClick={() => {
-              if (confirm(`Enviar o contrato de ${nome} para assinatura?\n\nVai para a Autentique e cada assinante (membro, Mennandro e testemunhas) recebe o link no WhatsApp.`))
+            <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} disabled={ocupado} onClick={async () => {
+              if (await confirmar(`Enviar o contrato de ${nome} para assinatura?\n\nVai para a Autentique e cada assinante (membro, Mennandro e testemunhas) recebe o link no WhatsApp.`, { ok: "Enviar" }))
                 onAcao(c, { acao: "enviar", id: c.id }, "Contrato enviado para assinatura.");
             }}>{ocupado ? "Enviando..." : "Enviar para assinatura"}</button>
           )}
@@ -475,9 +476,9 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           )}
           {editando ? (
             <textarea value={texto} onChange={(e) => setTexto(e.target.value)} spellCheck
-              style={{ ...ui.input, minHeight: "70vh", fontSize: 15, lineHeight: 1.6, padding: "18px 18px", borderRadius: 16, resize: "vertical" }} />
+              style={{ ...ui.input, minHeight: "70vh", fontSize: 15, lineHeight: 1.6, padding: "18px 18px", borderRadius: 10, resize: "vertical" }} />
           ) : (
-            <article style={{ background: "#fff", color: "#1a1a1a", borderRadius: 16, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(20px, 5vw, 56px)", fontSize: 14.5, lineHeight: 1.65 }}>
+            <article style={{ background: "#fff", color: "#1a1a1a", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(20px, 5vw, 56px)", fontSize: 14.5, lineHeight: 1.65 }}>
               {(() => {
                 const fimCabecalho = blocos.findIndex((x) => /^De outro lado/.test(x));
                 return blocos.map((b, i) => {
@@ -507,17 +508,17 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
 
 const CSS_LISTA = `
 .ct-barra{display:flex;gap:8px;align-items:center;margin:0 0 12px}
-.ct-busca{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--p-line);background:color-mix(in srgb,var(--p-text) 3%,transparent);color:var(--p-faint)}
+.ct-busca{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:40px;padding:0 13px;border-radius:6px;border:1px solid var(--p-line2);background:color-mix(in srgb,var(--p-text) 3%,transparent);color:var(--p-faint)}
 .ct-busca:focus-within{border-color:var(--p-line2)}
-.ct-busca input{flex:1;border:0;outline:0;background:transparent;color:var(--p-text);font:inherit;font-size:13px}
-.ct-pend{border:1px solid var(--p-line);border-radius:12px;background:var(--p-card);padding:6px 14px;margin:0 0 12px}
+.ct-busca input{flex:1;border:0;outline:0;background:transparent;color:var(--p-text);font:inherit;font-size:15px}
+.ct-pend{border:1px solid var(--p-line);border-radius:10px;background:var(--p-card);padding:6px 14px;margin:0 0 12px}
 .ct-pend-tit{font-size:12px;font-weight:500;color:var(--p-faint);padding:6px 0 4px}
 .ct-pend-tit span{margin-left:4px;color:var(--p-muted)}
 .ct-pend-item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--p-line);font-size:13px}
-.ct-lista{background:var(--p-card);border:1px solid var(--p-line);border-radius:12px;overflow:visible}
-.ct-cab,.ct-linha{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,.95fr) 200px;gap:16px;align-items:center;padding:0 14px}
-.ct-cab{height:34px;font-size:12px;font-weight:500;color:var(--p-faint);border-bottom:1px solid var(--p-line)}
-.ct-linha{min-height:56px;padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--p-line);font-size:13.5px;color:var(--p-text);transition:background .12s}
+.ct-lista{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;overflow:visible}
+.ct-cab,.ct-linha{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,.95fr) 240px;gap:16px;align-items:center;padding:0 16px}
+.ct-cab{height:38px;font-size:12.5px;font-weight:500;color:var(--p-faint);border-bottom:1px solid var(--p-line)}
+.ct-linha{min-height:64px;padding-top:10px;padding-bottom:10px;border-bottom:1px solid var(--p-line);font-size:14px;color:var(--p-text);transition:background .12s}
 .ct-linha:last-child{border-bottom:0}
 .ct-linha.clicavel{cursor:pointer} .ct-linha:hover{background:var(--p-hover)}
 .ct-quem{display:flex;align-items:center;gap:10px;min-width:0}
@@ -533,7 +534,7 @@ const CSS_LISTA = `
 .ct-vig{font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
 .ct-falta{font-size:12px;margin-top:1px} .t-vencido{color:var(--p-danger)} .t-perto{color:#E0A04A} .t-ok,.t-neutro{color:var(--p-muted)}
 .ct-acoes{display:flex;align-items:center;gap:6px;justify-content:flex-end}
-.ct-btn{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.ct-btn{height:36px;padding:0 16px;border-radius:6px;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
 .ct-btn:hover{background:var(--p-hover)}
 .ct-btn.forte{background:var(--p-accent);border-color:transparent;color:var(--p-on-accent);font-weight:600}
 .ct-btn.forte:hover{filter:brightness(1.06)}
@@ -547,9 +548,9 @@ const CSS_TC = `
 .tc-empresa{font-size:13px;color:var(--p-muted)}
 .tc-acoes{display:flex;align-items:center;gap:10px;margin-left:auto}
 .tc-mais{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:20px;line-height:1;cursor:pointer}
-.tc-menu{position:absolute;right:0;top:46px;min-width:240px;background:var(--p-card);border:1px solid var(--p-line);border-radius:14px;box-shadow:var(--p-shadow);padding:6px;z-index:5;display:flex;flex-direction:column}
+.tc-menu{position:absolute;right:0;top:46px;min-width:240px;background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;box-shadow:var(--p-shadow);padding:6px;z-index:5;display:flex;flex-direction:column}
 .tc-menu button{background:none;border:0;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px;color:var(--p-text);cursor:pointer}
 .tc-menu button:hover{background:var(--p-card2)}
-.tc-guia{font-size:14px;line-height:1.55;color:var(--p-text2);background:color-mix(in srgb,var(--p-accent) 6%,var(--p-card));border:1px solid color-mix(in srgb,var(--p-accent) 25%,transparent);border-left:4px solid var(--p-accent);border-radius:14px;padding:12px 16px;margin:0 0 14px}
+.tc-guia{font-size:14px;line-height:1.55;color:var(--p-text2);background:color-mix(in srgb,var(--p-accent) 6%,var(--p-card));border:1px solid color-mix(in srgb,var(--p-accent) 25%,transparent);border-left:4px solid var(--p-accent);border-radius:10px;padding:12px 16px;margin:0 0 14px}
 @media (max-width:640px){.tc-acoes{margin-left:0;width:100%}.tc-acoes .cta-btn{flex:1}}
 `;

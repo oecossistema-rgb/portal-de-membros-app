@@ -48,26 +48,26 @@ const CSS = `
 .wa-grid{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); gap:16px; align-items:start }
 .wa-campo{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px }
 .wa-chips{ display:flex; gap:6px; flex-wrap:wrap }
-.wa-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:980px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
+.wa-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
 .wa-chip.on{ background:var(--p-accent); color:var(--p-on-accent); border-color:transparent }
-.wa-tel{ background:#0b141a; border-radius:18px; padding:16px; min-height:180px; background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px); background-size:14px 14px }
+.wa-tel{ background:#0b141a; border-radius:10px; padding:16px; min-height:180px; background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px); background-size:14px 14px }
 .wa-bolha{ max-width:88%; background:#005c4b; color:#e9edef; border-radius:10px 0 10px 10px; padding:8px 10px 6px; margin-left:auto; font-size:14.5px; line-height:1.4; white-space:pre-wrap; word-break:break-word; box-shadow:0 1px 1px rgba(0,0,0,.3) }
 .wa-bolha.in{ background:#202c33; border-radius:0 10px 10px 10px; margin-left:0; margin-right:auto }
 .wa-bolha img{ display:block; max-width:100%; border-radius:6px; margin-bottom:6px }
 .wa-bolha small{ display:block; text-align:right; font-size:11px; color:rgba(233,237,239,.6); margin-top:2px }
-.wa-barra{ height:8px; border-radius:99px; background:var(--p-hover); overflow:hidden }
+.wa-barra{ height:8px; border-radius:6px; background:var(--p-hover); overflow:hidden }
 .wa-barra i{ display:block; height:100%; background:var(--p-accent) }
-.wa-lista{ max-height:240px; overflow:auto; border:1px solid var(--p-line); border-radius:12px; padding:6px 10px; font-size:13px }
+.wa-lista{ max-height:240px; overflow:auto; border:1px solid var(--p-line); border-radius:10px; padding:6px 10px; font-size:13px }
 .wa-lista div{ padding:4px 0; border-bottom:1px solid var(--p-line) }
 .wa-lista div:last-child{ border-bottom:0 }
-.wa-chat{ display:grid; grid-template-columns:300px minmax(0,1fr); height:min(72vh,720px); border:1px solid var(--p-line); border-radius:20px; overflow:hidden; background:var(--p-card) }
+.wa-chat{ display:grid; grid-template-columns:300px minmax(0,1fr); height:min(72vh,720px); border:1px solid var(--p-line); border-radius:10px; overflow:hidden; background:var(--p-card) }
 .wa-pessoas{ border-right:1px solid var(--p-line); overflow:auto }
 .wa-pessoa{ display:flex; gap:10px; align-items:center; padding:10px 12px; width:100%; border:0; border-bottom:1px solid var(--p-line); background:none; color:var(--p-text); text-align:left; cursor:pointer; font:inherit }
 .wa-pessoa.on{ background:var(--p-hover) }
 .wa-av{ width:40px; height:40px; border-radius:50%; flex:none; object-fit:cover; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px }
 .wa-pessoa div{ min-width:0; flex:1 } .wa-pessoa strong{ display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .wa-pessoa div span{ display:block; font-size:12.5px; color:var(--p-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.wa-nlida{ background:#25D366; color:#fff; border-radius:99px; font-size:11px; font-weight:800; padding:1px 7px }
+.wa-nlida{ background:#25D366; color:#fff; border-radius:6px; font-size:11px; font-weight:800; padding:1px 7px }
 .wa-conversa{ display:flex; flex-direction:column; min-width:0 }
 .wa-topo{ padding:12px 16px; border-bottom:1px solid var(--p-line); display:flex; gap:10px; align-items:center }
 .wa-msgs{ flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:6px; background:#0b141a; background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px); background-size:14px 14px }
@@ -241,8 +241,8 @@ function Disparos() {
             </div>
             {verLista && prev && (
               <div className="wa-lista">
-                {prev.recebem.map((m) => <div key={m.id}>✅ {m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</div>)}
-                {prev.fora.map((m, i) => <div key={i} style={{ color: "var(--p-muted)" }}>⛔ {m.nome} · {m.motivo}</div>)}
+                {prev.recebem.map((m) => <div key={m.id}>✓ {m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</div>)}
+                {prev.fora.map((m, i) => <div key={i} style={{ color: "var(--p-muted)" }}>✕ {m.nome} · {m.motivo}</div>)}
               </div>
             )}
           </div>
@@ -274,7 +274,7 @@ function Disparos() {
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <label style={{ ...ui.botaoSecundario, display: "inline-block" }}>{ocupado === "arquivo" ? "Enviando…" : midia ? "Trocar anexo" : "Imagem ou PDF"}
                 <input type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={enviarArquivo} /></label>
-              {midia && <><span style={{ fontSize: 13 }}>{midia.tipo === "imagem" ? "🖼️" : "📄"} {midia.nome}</span><button style={ui.botaoSecundario} onClick={() => setMidia(null)}>Remover</button></>}
+              {midia && <><span style={{ fontSize: 13 }}>{midia.tipo === "imagem" ? "Imagem:" : "Documento:"} {midia.nome}</span><button style={ui.botaoSecundario} onClick={() => setMidia(null)}>Remover</button></>}
             </div>
           </div>
           <div className="wa-campo">
@@ -301,7 +301,7 @@ function Disparos() {
             {(texto.trim() || midia) ? (
               <div className="wa-bolha">
                 {midia?.tipo === "imagem" && <img src={midia.url} alt="" />}
-                {midia?.tipo === "documento" && <div style={{ background: "rgba(0,0,0,.25)", borderRadius: 6, padding: "8px 10px", marginBottom: 6 }}>📄 {midia.nome}</div>}
+                {midia?.tipo === "documento" && <div style={{ background: "rgba(0,0,0,.25)", borderRadius: 6, padding: "8px 10px", marginBottom: 6 }}>Documento: {midia.nome}</div>}
                 <Formatado t={personalizar(texto, exemplo)} />
                 <small>{new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ✓✓</small>
               </div>
@@ -326,7 +326,7 @@ function Disparos() {
                   <div style={{ fontWeight: 700 }}>{d.titulo}</div>
                   <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{d.status === "agendado" && d.agendado_para ? `Agendado para ${hora(d.agendado_para)}` : `Criado em ${hora(d.criado_em)}`}{d.midia_tipo ? ` · com ${d.midia_tipo}` : ""}</div>
                 </div>
-                <span style={{ fontSize: 12, fontWeight: 800, color: "#fff", background: r.cor, borderRadius: 99, padding: "3px 10px" }}>{r.t}</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: "#fff", background: r.cor, borderRadius: 6, padding: "3px 10px" }}>{r.t}</span>
                 <div style={{ display: "flex", gap: 6 }}>
                   {d.status === "enviando" && <button style={ui.botaoPerigo} onClick={() => controlar(d.id, "parar")}>Parar</button>}
                   {d.status === "pausado" && <button style={ui.botaoSecundario} onClick={() => controlar(d.id, "retomar")}>Retomar</button>}
@@ -336,7 +336,7 @@ function Disparos() {
               </div>
               <div className="wa-barra" style={{ margin: "10px 0 6px" }}><i style={{ width: `${pct}%` }} /></div>
               <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>
-                {feitos} de {es.length} · ✓ {n(["enviado", "entregue", "lido"])} enviadas · ✓✓ {n(["entregue", "lido"])} entregues · 👁 {n(["lido"])} lidas{n(["falha"]) ? ` · ⚠️ ${n(["falha"])} falhas` : ""}{n(["pulado"]) ? ` · ${n(["pulado"])} puladas` : ""}
+                {feitos} de {es.length} · ✓ {n(["enviado", "entregue", "lido"])} enviadas · ✓✓ {n(["entregue", "lido"])} entregues · {n(["lido"])} lidas{n(["falha"]) ? ` · ${n(["falha"])} falhas` : ""}{n(["pulado"]) ? ` · ${n(["pulado"])} puladas` : ""}
               </div>
               {aberto === d.id && (
                 <div className="wa-lista" style={{ marginTop: 10 }}>
@@ -447,7 +447,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
                 {conversa.map((m) => (
                   <div key={m.id} className={`wa-bolha${m.direcao === "entrada" ? " in" : ""}`}>
                     {m.midia_url && m.midia_tipo === "imagem" && <img src={m.midia_url} alt="" />}
-                    {m.midia_url && m.midia_tipo !== "imagem" && <a href={m.midia_url} target="_blank" rel="noopener noreferrer" style={{ color: "#8fd3ff" }}>📎 {m.midia_tipo}</a>}
+                    {m.midia_url && m.midia_tipo !== "imagem" && <a href={m.midia_url} target="_blank" rel="noopener noreferrer" style={{ color: "#8fd3ff" }}>Abrir {m.midia_tipo}</a>}
                     {m.texto && <Formatado t={m.texto} />}
                     <small>{m.direcao === "saida" ? `${autor(m)} · ` : ""}{hora(m.momento)}{m.direcao === "saida" ? (m.status === "lido" ? " ✓✓ lida" : m.status === "entregue" ? " ✓✓" : " ✓") : ""}</small>
                   </div>

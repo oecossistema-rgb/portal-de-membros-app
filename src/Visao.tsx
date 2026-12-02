@@ -43,7 +43,7 @@ export const CSS_V = `
 .pv-subs{ display:none; flex-direction:column; gap:1px; margin:1px 0 6px }
 .pv-grupo.aberto .pv-subs{ display:flex }
 .pv-sub{ height:36px; padding-left:42px; font-size:14px; color:var(--p-text2) } .pv-sub.on{ color:var(--p-text); box-shadow:inset 2px 0 0 var(--p-accent) }
-.pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 26px 0 20px; border-radius:999px; border:1px solid rgba(255,255,255,.08); background:#0B0B0C; color:#FFFFFF; font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
+.pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 22px 0 18px; border-radius:8px; border:1px solid rgba(255,255,255,.08); background:#0B0B0C; color:#FFFFFF; font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
 .pv-acao-topo:hover{ box-shadow:0 6px 18px rgba(0,0,0,.28); transform:translateY(-1px) }
 .pv-acao-topo:focus-visible{ outline:2px solid var(--p-accent); outline-offset:2px }
 @media (max-width:640px){ .pv-acao-topo span{ display:none } .pv-acao-topo{ padding:9px 11px } }
@@ -63,7 +63,7 @@ export const CSS_V = `
 .pv-busca input{ flex:1; background:transparent; border:0; outline:0; color:var(--p-text); font:inherit; font-size:13px }
 .pv-kbd{ font-size:10.5px; border:1px solid var(--p-line2); border-radius:4px; padding:0 5px; color:var(--p-faint); line-height:16px }
 .pv-conteudo{ padding:28px 32px 48px; display:flex; flex-direction:column; gap:24px; max-width:1400px; width:100%; margin:0 auto }
-.pv-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:12px; box-shadow:var(--p-shadow); transition:box-shadow .2s, transform .2s }
+.pv-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); transition:box-shadow .2s, transform .2s }
 .pv-glow{ border-color:var(--p-line) }
 .pv-ops > .pv-card:hover, .op-grid > .pv-card:hover, .pv-kpi[role=button]:hover{ box-shadow:var(--p-shadow-hover); transform:translateY(-2px) }
 .pv-kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
@@ -75,8 +75,8 @@ export const CSS_V = `
 .pv-destaque-corpo{ position:relative; display:flex; gap:24px; align-items:center; flex-wrap:wrap }
 .pv-destaque-olho{ font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--p-accent-text) }
 .pv-destaque-cta{ height:44px; padding:0 20px; font-size:15px; box-shadow:0 8px 20px -8px var(--p-accent) }
-.pv-destaque-ok{ display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 18px; border-radius:12px; background:var(--p-accent-bg); color:var(--p-accent-text); font-weight:650; font-size:14.5px }
-.pv-destaque-data{ flex:0 0 auto; width:150px; text-align:center; padding:18px 10px 16px; border-radius:22px; background:var(--p-card);
+.pv-destaque-ok{ display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 18px; border-radius:6px; background:var(--p-accent-bg); color:var(--p-accent-text); font-weight:650; font-size:14.5px }
+.pv-destaque-data{ flex:0 0 auto; width:150px; text-align:center; padding:18px 10px 16px; border-radius:10px; background:var(--p-card);
   border:1px solid var(--p-line); box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 12px 28px -14px rgba(0,0,0,.35) }
 .pv-destaque-dia{ font-size:54px; font-weight:800; line-height:1; letter-spacing:-2px; color:var(--p-text) }
 .pv-destaque-mes{ font-size:14px; font-weight:700; letter-spacing:.2em; color:var(--p-accent-text); margin-top:4px }
@@ -84,15 +84,15 @@ export const CSS_V = `
 .pv-destaque-falta strong{ color:var(--p-text); font-size:15px }
 @media (max-width:640px){ .pv-destaque{ padding:22px 20px } .pv-destaque-data{ width:100%; display:flex; align-items:baseline; justify-content:center; gap:10px; padding:12px } .pv-destaque-dia{ font-size:36px } .pv-destaque-falta{ margin:0; padding:0; border:0 } }
 .pv-ops{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
-.pv-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:0 18px; border-radius:980px; border:0; background:var(--p-accent); color:var(--p-on-accent); font:inherit; font-weight:600; font-size:14px; cursor:pointer; transition:filter .15s, transform .1s }
+.pv-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 18px; border-radius:6px; border:0; background:var(--p-accent); color:var(--p-on-accent); font:inherit; font-weight:600; font-size:14.5px; cursor:pointer; transition:filter .15s, transform .1s }
 .pv-btn:hover{ filter:brightness(1.08) } .pv-btn:active{ transform:scale(.98) }
-.pv-btn2{ display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 14px; border-radius:980px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-size:13px; font-weight:500; cursor:pointer }
+.pv-btn2{ display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 16px; border-radius:6px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-size:14px; font-weight:500; cursor:pointer }
 .pv-btn2:hover{ background:var(--p-hover) }
 .pv-link{ color:var(--p-accent-text); font-size:13px; font-weight:600; background:none; border:0; cursor:pointer; font-family:inherit; display:inline-flex; gap:4px; align-items:center }
 .pv-seg{ display:flex; gap:2px; background:var(--p-hover); border:0; border-radius:10px; padding:3px }
 .pv-seg button{ border:0; background:transparent; color:var(--p-text2); font:inherit; font-size:12.5px; font-weight:500; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap }
 .pv-seg button.on{ background:var(--p-card); color:var(--p-text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04) }
-.pv-chip{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; color:var(--p-accent-text); background:var(--p-accent-bg); border:0; border-radius:980px; padding:3px 9px }
+.pv-chip{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; color:var(--p-accent-text); background:var(--p-accent-bg); border:0; border-radius:4px; padding:3px 9px }
 .pv-logo-led{ display:block; border-radius:50%; box-shadow:0 0 0 1.5px #3BA7FF, 0 0 10px 2px rgba(59,167,255,.75), 0 0 26px 6px rgba(59,167,255,.32); animation:pv-led 3.2s ease-in-out infinite }
 @keyframes pv-led{ 0%,100%{ box-shadow:0 0 0 1.5px #3BA7FF, 0 0 10px 2px rgba(59,167,255,.75), 0 0 26px 6px rgba(59,167,255,.32) } 50%{ box-shadow:0 0 0 1.5px #6CC0FF, 0 0 14px 3px rgba(59,167,255,.95), 0 0 34px 10px rgba(59,167,255,.45) } }
 @media (prefers-reduced-motion: reduce){ .pv-logo-led{ animation:none } }
@@ -111,7 +111,7 @@ export const CSS_V = `
     -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%) }
   .pv-side::-webkit-scrollbar{ display:none }
   .pv-side::after{ content:""; flex:0 0 24px }
-  .pv-side .pv-item{ flex:0 0 auto; height:auto; padding:10px 16px; border-radius:980px; border:1px solid var(--p-line2); background:var(--p-bg); color:var(--p-text); font-size:14.5px; font-weight:600 }
+  .pv-side .pv-item{ flex:0 0 auto; height:auto; padding:10px 16px; border-radius:6px; border:1px solid var(--p-line2); background:var(--p-bg); color:var(--p-text); font-size:14.5px; font-weight:600 }
   .pv-side .pv-item svg{ color:var(--p-accent-text) }
   .pv-side .pv-item.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
   .pv-side .pv-item.on svg{ color:var(--p-on-accent) }
@@ -428,7 +428,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
         </svg>
         <div style={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: -0.6, color: "var(--p-text)" }}>Olá, {primeiro}! 👋</h1>
+            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: -0.6, color: "var(--p-text)" }}>Olá, {primeiro}!</h1>
             <div style={{ fontSize: 14.5, color: "var(--p-text)", marginTop: 6 }}>Que bom ter você de volta ao Ecossistema Master Business.</div>
             <div style={{ width: 66, height: 3, borderRadius: 3, background: V.verde, marginTop: 14, boxShadow: `0 0 12px ${V.verde}` }} />
           </div>
@@ -452,7 +452,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
           <section className="pv-card" style={{ padding: 16 }}>
             {titulo("cal", "Próximos Eventos", <button className="pv-link" onClick={() => onIr("agenda")}>Ver calendário <Ic n="seta" t={13} /></button>)}
             {prox ? (() => { const d = new Date(`${prox.dataOrdenacao}T00:00:00`); return (
-              <div style={{ display: "flex", gap: 12, alignItems: "center", borderRadius: 12, border: `1px solid ${V.borda2}`, padding: 10, background: "var(--p-card2)", position: "relative" }}>
+              <div style={{ display: "flex", gap: 12, alignItems: "center", borderRadius: 10, border: `1px solid ${V.borda2}`, padding: 10, background: "var(--p-card2)", position: "relative" }}>
                 <div style={{ textAlign: "center", minWidth: 52, borderRight: `1px solid ${V.borda2}`, paddingRight: 10 }}>
                   <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1 }}>{String(d.getDate()).padStart(2, "0")}</div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: V.suave, textTransform: "uppercase", marginTop: 3 }}>{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</div>

@@ -75,7 +75,7 @@ const CSS = `
 }
 .op-card{ transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease }
 .op-card:hover{ transform:translateY(-3px); border-color:var(--p-line); box-shadow:var(--p-shadow-hover) }
-.op-mark{ border:0; background:transparent; color:${V.suave}; font:inherit; font-size:12px; font-weight:700; border-radius:8px; padding:5px 9px; cursor:pointer; display:inline-flex; gap:5px; align-items:center }
+.op-mark{ border:0; background:transparent; color:${V.suave}; font:inherit; font-size:12px; font-weight:700; border-radius:6px; padding:5px 9px; cursor:pointer; display:inline-flex; gap:5px; align-items:center }
 .op-mark:hover{ color:${V.texto}; background:var(--p-hover) }
 .op-mark.on{ color:${V.verde}; background:color-mix(in srgb, var(--p-accent) 12%, transparent) }
 `;
@@ -123,7 +123,7 @@ export function Painel({ nome, oportunidades, salvar, leitura }: { nome: string;
         <div style={{ display: "flex", justifyContent: "space-between", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
           <div>
             <div style={{ fontSize: 14, letterSpacing: 0, fontWeight: 600, color: V.verde, display: "flex", gap: 8, alignItems: "center" }}><Ic n="raio" t={15} />Oportunidades</div>
-            <h1 style={{ margin: "8px 0 6px", fontSize: 28, fontWeight: 700, letterSpacing: -0.6, color: "var(--p-text)" }}>{leitura ? `${primeiro}: ` : primeiro ? `${primeiro}, ` : ""}{ativas.length} conexões com potencial</h1>
+            <h1 style={{ margin: "8px 0 6px", fontSize: 30, fontWeight: 600, letterSpacing: -0.6, color: "var(--p-text)" }}>{leitura ? `${primeiro}: ` : primeiro ? `${primeiro}, ` : ""}{ativas.length} conexões com potencial</h1>
             <div style={{ fontSize: 14.5, color: "var(--p-text2)" }}>{leitura ? `Visão da administração: é exatamente o que ${primeiro} vê no painel dele. Só leitura.` : "Cruzamos o seu perfil com os outros membros do Ecossistema. Só você vê esta página."}</div>
             <div style={{ width: 66, height: 3, borderRadius: 3, background: V.verde, marginTop: 14, boxShadow: `0 0 12px ${V.verde}` }} />
           </div>

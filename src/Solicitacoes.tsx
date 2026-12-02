@@ -1,6 +1,7 @@
 // Solicitações de acesso em aberto: quem criou a senha e o portal não reconheceu como membro.
 // "É ele" liga o login ao perfil que já existe (sem duplicar); "Aprovar como novo" cria um cadastro;
 // em ambos a pessoa recebe o cartão no WhatsApp. Recusar só fecha o pedido.
+import { confirmar } from "./confirmar";
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -65,10 +66,10 @@ export default function Solicitacoes({ onMudou }: { onMudou?: () => void }) {
 
   async function decidir(s: Sol, acao: "aprovar" | "recusar" | "reenviar" | "vincular", membro?: Candidato) {
     const primeiro = s.nome.split(" ")[0];
-    if (acao === "vincular" && membro && !confirm(`Ligar o acesso de ${s.email} ao cadastro de ${membro.nome}? Ele entra com o perfil, resumo e oportunidades que já existem.`)) return;
-    if (acao === "recusar" && !confirm(`Recusar o acesso de ${s.nome}? Nenhuma mensagem é enviada.`)) return;
-    if (acao === "aprovar" && !confirm(`Criar um cadastro NOVO para ${s.nome}? Se ele já é membro, use "É ele" ou escolha o nome na lista, para não duplicar.`)) return;
-    if (acao === "aprovar" && !s.whatsapp &&!confirm(`${s.nome} ainda não informou o WhatsApp. Aprovar mesmo assim? Ele não vai receber o aviso, mas já consegue entrar.`)) return;
+    if (acao === "vincular" && membro && !(await confirmar(`Ligar o acesso de ${s.email} ao cadastro de ${membro.nome}? Ele entra com o perfil, resumo e oportunidades que já existem.`))) return;
+    if (acao === "recusar" && !(await confirmar(`Recusar o acesso de ${s.nome}? Nenhuma mensagem é enviada.`))) return;
+    if (acao === "aprovar" && !(await confirmar(`Criar um cadastro NOVO para ${s.nome}? Se ele já é membro, use "É ele" ou escolha o nome na lista, para não duplicar.`))) return;
+    if (acao === "aprovar" && !s.whatsapp && !(await confirmar(`${s.nome} ainda não informou o WhatsApp. Aprovar mesmo assim? Ele não vai receber o aviso, mas já consegue entrar.`))) return;
     setOcupado(s.id); setMsg(null);
     const { data, error } = await supabase.functions.invoke("decidir-acesso", { body: { id: s.id, acao, membro_id: membro?.id } });
     setOcupado(null);
@@ -107,7 +108,7 @@ export default function Solicitacoes({ onMudou }: { onMudou?: () => void }) {
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {lista.map((s) => (
-          <div key={s.id} style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", padding: "12px 14px", borderRadius: 14, background: "var(--p-card2)", border: "1px solid var(--p-line)" }}>
+          <div key={s.id} style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", padding: "12px 14px", borderRadius: 10, background: "var(--p-card2)", border: "1px solid var(--p-line)" }}>
             <div style={{ flex: "1 1 260px", minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 15, color: "var(--p-text)" }}>{s.nome}{s.empresa && <span style={{ fontWeight: 400, color: "var(--p-muted)" }}> · {s.empresa}</span>}</div>
               <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 3, overflowWrap: "anywhere" }}>
@@ -124,7 +125,7 @@ export default function Solicitacoes({ onMudou }: { onMudou?: () => void }) {
               return (
                 <div style={{ flex: "1 1 100%", display: "flex", flexDirection: "column", gap: 10 }}>
                   {sugerido && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "10px 12px", borderRadius: 12, background: "var(--p-accent-bg)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "10px 12px", borderRadius: 10, background: "var(--p-accent-bg)" }}>
                       <span style={{ flex: "1 1 200px", fontSize: 14, color: "var(--p-text)" }}>
                         Parece ser <strong>{sugerido.nome}</strong>{sugerido.empresa ? ` · ${sugerido.empresa}` : ""}, já cadastrado.
                       </span>

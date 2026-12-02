@@ -414,7 +414,8 @@ async function auditarDatas(aplicar: boolean, limite = 3): Promise<Reg[]> {
       if (!L) { out.push({ id: k.id, resultado: "sem_documento" }); continue; }
       const ini = dataOk(L.vigencia_inicio) || dataOk(L.data_documento);
       if (!ini) { out.push({ id: k.id, resultado: "sem_data_no_documento", obs: L.observacao || null }); continue; }
-      const fim = dataOk(L.vigencia_fim) || somaMeses(ini, Number(L.prazo_meses) || 12);
+      const fimDoc = dataOk(L.vigencia_fim);
+      const fim = fimDoc && fimDoc > ini ? fimDoc : somaMeses(ini, Number(L.prazo_meses) || 12); // fim igual/antes do início = leitura errada
       if (ini === k.vigencia_inicio && fim === k.vigencia_fim) { out.push({ id: k.id, resultado: "ok", inicio: ini, fim }); continue; }
       if (!aplicar) { out.push({ id: k.id, resultado: "divergente", antes: { inicio: k.vigencia_inicio, fim: k.vigencia_fim }, depois: { inicio: ini, fim }, data_documento: L.data_documento || null, obs: L.observacao || null }); continue; }
       await db.from("contratos").update({

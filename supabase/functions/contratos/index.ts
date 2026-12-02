@@ -12,6 +12,8 @@
 //   { acao: "verificar", id }              -> consulta as assinaturas agora
 //   { acao: "renovar", id }                -> renovação: mesma estrutura, sem a entrada, só a mensalidade (contrato antigo sem dados: começa pelo formulário)
 //   { acao: "cancelar", id }               -> cancela (e tira o documento da Autentique, se já tiver ido)
+//   { acao: "auditar_datas", aplicar? }    -> lê o PDF assinado de cada contrato antigo e acerta a vigência pela data escrita no documento
+//   Renovar contrato antigo (sem dados do formulário): a IA lê o PDF assinado, preenche os dados e a renovação já nasce "Em revisão".
 // Banco (cabeçalho x-portal-interno):
 //   { varredura: true }                    -> a cada 10 min: confere assinaturas e reenvia ao Google Forms o que faltou
 //   { acao: "importar_modelo", id }        -> monta o texto-modelo a partir de um contrato padrão já assinado na Autentique
@@ -202,7 +204,7 @@ export function gerarTextoRenovacao(modelo: string, d: Dados): string {
   const c51 = "5.1. A remuneração pelo acesso ao ECOSSISTEMA na modalidade EXCLUSIVE, em renovação, se dará através do pagamento do valor total de R$ 22.020,00 (vinte e dois mil e vinte reais), sem taxa de adesão, nos termos do item 6.8.";
   const bloco = [
     "6.1. Por se tratar de renovação de contrato, o PARTICIPANTE fica desobrigado do pagamento da taxa de adesão, nos termos do item 6.8.",
-    `6.2. O valor total de R$ 22.020,00 (vinte e dois mil e vinte reais) poderá ser pago em até 12 parcelas iguais e sucessivas no valor de R$ 1.835,00 (um mil oitocentos e trinta e cinco reais), por boleto${dia ? `, com vencimento no dia ${dia} de cada mês` : ""}.`,
+    `6.2. O valor total de R$ 22.020,00 (vinte e dois mil e vinte reais) poderá ser pago em até 12 parcelas iguais e sucessivas no valor de R$ 1.835,00 (um mil oitocentos e trinta e cinco reais), por boleto, com vencimento no dia ${dia || "____"} de cada mês.`,
     "6.3. A renovação mantém o ingresso de até 2 (dois) PARTICIPANTES, desde que sejam sócios da mesma empresa ou casal.",
     "6.4. Embora a renovação permita duas cadeiras, o valor deste contrato deverá ser pago individualmente por cada PARTICIPANTE, nos termos desta cláusula.",
   ].join("\n\n");
@@ -313,6 +315,7 @@ async function espelharGoogle(d: Dados): Promise<{ ok: boolean; erro?: string }>
 }
 
 // ---------- validação do formulário ----------
+const CAMPOS_DOC = ["nome", "whatsapp", "email", "nacionalidade", "estado_civil", "profissao", "rg", "orgao_emissor", "documento", "endereco", "cidade", "estado", "cep"];
 const CAMPOS: (keyof Participante)[] = ["nome", "whatsapp", "email", "nacionalidade", "estado_civil", "profissao", "rg", "orgao_emissor", "documento", "endereco", "cidade", "estado", "cep"];
 function validar(bruto: Reg, renovacao = false): { dados?: Dados; erro?: string } {
   const ps = Array.isArray(bruto?.participantes) ? bruto.participantes : [];
@@ -335,6 +338,90 @@ function validar(bruto: Reg, renovacao = false): { dados?: Dados; erro?: string 
   const comDia = pg === "boleto" || pg === "renovacao";
   if (comDia && !["05", "10", "15"].includes(dia)) return { erro: "escolha a melhor data do boleto" };
   return { dados: { participantes, pagamento: pg as Dados["pagamento"], ...(comDia ? { dia_boleto: dia } : {}) } };
+}
+
+// ---------- leitura do documento assinado (01/12/2026) ----------
+// Lê o PDF assinado (ou o original da Autentique) e tira, com IA: participantes e as datas escritas no contrato.
+// O resultado fica guardado em contratos.documento_lido (não lê de novo à toa).
+const FERRAMENTA_DOC = {
+  name: "contrato_lido",
+  description: "Dados do contrato de adesão ao Ecossistema Master Business, tirados do texto do documento.",
+  input_schema: {
+    type: "object",
+    properties: {
+      participantes: { type: "array", items: { type: "object", properties: Object.fromEntries(CAMPOS_DOC.map((c) => [c, { type: "string" }])) } },
+      data_documento: { type: "string", description: "Data escrita no contrato (local e data, ao final), AAAA-MM-DD. Vazio se não houver." },
+      vigencia_inicio: { type: "string", description: "Início da vigência escrito no contrato, AAAA-MM-DD. Vazio se não estiver escrito." },
+      vigencia_fim: { type: "string", description: "Fim da vigência escrito no contrato, AAAA-MM-DD. Vazio se não estiver escrito." },
+      prazo_meses: { type: "number", description: "Prazo do contrato em meses, se escrito (ex.: 12)." },
+      observacao: { type: "string", description: "Algo que chame atenção (ex.: data rasurada, dois documentos). Pode ficar vazio." },
+    },
+    required: ["participantes", "data_documento"],
+  },
+};
+async function pdfDoContrato(k: Reg): Promise<Uint8Array | null> {
+  if (k.assinado_path) {
+    const { data } = await db.storage.from("contratos").download(k.assinado_path);
+    if (data) return new Uint8Array(await data.arrayBuffer());
+  }
+  if (k.autentique_id) {
+    const { document: d } = await gql("query($id: UUID!) { document(id: $id) { files { original } } }", { id: k.autentique_id });
+    if (d?.files?.original) return new Uint8Array(await (await fetch(d.files.original)).arrayBuffer());
+  }
+  return null;
+}
+async function lerDocumento(k: Reg, forcar = false): Promise<Reg | null> {
+  if (k.documento_lido && !forcar) return k.documento_lido;
+  const pdf = await pdfDoContrato(k);
+  if (!pdf) return null;
+  const { text } = await extractText(await getDocumentProxy(pdf), { mergePages: true });
+  const texto = String(text || "").slice(0, 60000);
+  if (texto.length < 200) return null;
+  const chave = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!chave) throw new Error("ANTHROPIC_API_KEY não configurada");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 2000, tools: [FERRAMENTA_DOC], tool_choice: { type: "tool", name: "contrato_lido" },
+      system: "Você lê contratos assinados. Copie os dados exatamente como estão escritos no documento; não invente. Datas no formato AAAA-MM-DD. Ignore as datas do registro de assinaturas eletrônicas (página de log da Autentique): use só as datas escritas no corpo do contrato.",
+      messages: [{ role: "user", content: `Texto do contrato:\n\n${texto}` }],
+    }),
+  });
+  if (!r.ok) throw new Error(`ia_${r.status}`);
+  const j = await r.json();
+  try {
+    const u = j?.usage || {};
+    await db.from("portal_uso_ia").insert({ funcao: "contratos-leitura", modelo: j?.model || "", entrada: u.input_tokens || 0, saida: u.output_tokens || 0, cache_leitura: 0, cache_escrita: 0 });
+  } catch { /* */ }
+  const t = (j.content || []).find((c: Reg) => c.type === "tool_use");
+  if (!t) return null;
+  const lido = { ...t.input, lido_em: new Date().toISOString() };
+  await db.from("contratos").update({ documento_lido: lido }).eq("id", k.id);
+  return lido;
+}
+const dataOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null;
+const somaMeses = (iso: string, n: number) => { const [a, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(a, m - 1 + n, d)); return x.toISOString().slice(0, 10); };
+async function auditarDatas(aplicar: boolean): Promise<Reg[]> {
+  const { data: lista } = await db.from("contratos").select("*").eq("status", "assinado").is("texto", null);
+  const out: Reg[] = [];
+  for (const k of lista || []) {
+    try {
+      const L = await lerDocumento(k);
+      if (!L) { out.push({ id: k.id, resultado: "sem_documento" }); continue; }
+      const ini = dataOk(L.vigencia_inicio) || dataOk(L.data_documento);
+      if (!ini) { out.push({ id: k.id, resultado: "sem_data_no_documento", obs: L.observacao || null }); continue; }
+      const fim = dataOk(L.vigencia_fim) || somaMeses(ini, Number(L.prazo_meses) || 12);
+      if (ini === k.vigencia_inicio && fim === k.vigencia_fim) { out.push({ id: k.id, resultado: "ok", inicio: ini, fim }); continue; }
+      if (!aplicar) { out.push({ id: k.id, resultado: "divergente", antes: { inicio: k.vigencia_inicio, fim: k.vigencia_fim }, depois: { inicio: ini, fim }, data_documento: L.data_documento || null, obs: L.observacao || null }); continue; }
+      await db.from("contratos").update({
+        vigencia_inicio: ini, vigencia_fim: fim,
+        documento_lido: { ...L, vigencia_anterior: { inicio: k.vigencia_inicio, fim: k.vigencia_fim }, corrigido_em: new Date().toISOString() },
+      }).eq("id", k.id);
+      out.push({ id: k.id, resultado: "corrigido", antes: { inicio: k.vigencia_inicio, fim: k.vigencia_fim }, depois: { inicio: ini, fim }, obs: L.observacao || null });
+    } catch (e) { out.push({ id: k.id, resultado: "erro", erro: e instanceof Error ? e.message : String(e) }); }
+  }
+  return out;
 }
 
 // ---------- ações ----------
@@ -659,6 +746,13 @@ Deno.serve(async (req) => {
     const admin = porBanco ? null : await souAdmin(req);
     if (!admin && !porBanco) return resp(401, { erro: "somente administradores" });
 
+    if (c.acao === "auditar_datas") return resp(200, { ok: true, relatorio: await auditarDatas(!!c.aplicar) });
+    if (c.acao === "ler_documento") {
+      const { data: kk } = await db.from("contratos").select("*").eq("id", c.id).single();
+      if (!kk) return resp(404, { erro: "contrato não encontrado" });
+      return resp(200, { ok: true, lido: await lerDocumento(kk, !!c.forcar) });
+    }
+
     if (c.acao === "convidar") {
       const m = c.membro_id ? await membro(c.membro_id) : null;
       if (!m) return resp(404, { erro: "membro não encontrado" });
@@ -702,10 +796,38 @@ Deno.serve(async (req) => {
     }
     if (c.acao === "renovar") {
       if (k.status !== "assinado") return resp(409, { erro: "só dá para renovar um contrato assinado" });
-      const { data: ja } = await db.from("contratos").select("id").eq("renovacao_de", k.id).neq("status", "cancelado").limit(1).maybeSingle();
-      if (ja) return resp(409, { erro: "esse contrato já tem uma renovação" });
+      const { data: ja } = await db.from("contratos").select("id, status").eq("renovacao_de", k.id).neq("status", "cancelado").limit(1).maybeSingle();
+      // Renovação antiga parada no formulário (de contrato sem dados): troca pela versão lida do documento.
+      if (ja && ja.status === "aguardando_formulario" && !k.dados) await db.from("contratos").update({ status: "cancelado" }).eq("id", ja.id);
+      else if (ja) return resp(409, { erro: "esse contrato já tem uma renovação" });
       if (!k.dados) {
-        // Contrato antigo (trazido da Autentique, sem os dados do formulário): a renovação começa pelo formulário.
+        // Contrato antigo (trazido da Autentique): a IA lê o PDF assinado e a renovação já nasce "Em revisão",
+        // com os dados do documento. A equipe confere, edita o que faltar e envia (01/12/2026).
+        try {
+          const L = await lerDocumento(k);
+          const ps = (Array.isArray(L?.participantes) ? L!.participantes : []).filter((p: Reg) => p?.nome).slice(0, 2);
+          if (ps.length) {
+            const m = await membro(k.membro_id);
+            const participantes: Participante[] = ps.map((p: Reg, i: number) => {
+              const x = {} as Participante;
+              for (const c of CAMPOS) x[c] = String(p?.[c] ?? "").trim().slice(0, 300);
+              if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
+              if (i === 0 && !x.email && m?.email) x.email = m.email;
+              // O que o documento não trouxe fica "____": o portal não deixa enviar antes de a equipe preencher.
+              for (const c of CAMPOS) if (!x[c]) x[c] = "____";
+              return x;
+            });
+            const dadosRenov: Dados = { participantes, pagamento: "renovacao" };
+            const { data: n, error } = await db.from("contratos").insert({
+              membro_id: k.membro_id, status: "revisao", origem: "renovacao", renovacao_de: k.id, dados: dadosRenov, socio: participantes.length > 1 || k.socio,
+              texto: gerarTextoRenovacao(await modelo(), dadosRenov), formulario_respondido_em: new Date().toISOString(),
+              google_enviado_em: new Date().toISOString(), criado_por: admin,
+            }).select("id").single();
+            if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar a renovação" });
+            return resp(200, { ok: true, id: n.id, lido: true });
+          }
+        } catch (e) { console.error("leitura do contrato", e); }
+        // Sem documento legível: a renovação começa pelo formulário (como antes).
         // Nada é enviado agora: a equipe clica em "Enviar link" quando quiser. O acesso do membro não muda.
         const { data: n, error } = await db.from("contratos").insert({
           membro_id: k.membro_id, status: "aguardando_formulario", origem: "renovacao", renovacao_de: k.id, socio: k.socio, criado_por: admin,

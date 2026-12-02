@@ -14,6 +14,7 @@ type Contrato = {
   arquivo_path: string | null; assinado_path: string | null; enviado_em: string | null; assinado_em: string | null;
   formulario_enviado_em: string | null; formulario_respondido_em: string | null; whatsapp_erro: string | null;
   vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null;
+  documento_lido?: { corrigido_em?: string; data_documento?: string } | null;
   assinaturas: Assinatura[] | null; autentique_id: string | null; autentique_teste: boolean; verificado_em: string | null; criado_em: string; atualizado_em: string;
 };
 async function abrirPdfAssinado(caminho: string) {
@@ -64,6 +65,7 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
     <div style={{ marginTop: 6, padding: "7px 10px", borderRadius: 10, border: `1.5px solid ${v.cor}`, background: `color-mix(in srgb, ${v.cor} 10%, transparent)`, color: v.cor, fontSize: 12.5, lineHeight: 1.5, fontWeight: 600 }}>
       <div>Início: <b>{v.inicio}</b> · Fim: <b>{v.fim}</b></div>
       <div>Faltam <b>{v.falta}</b></div>
+      {c.documento_lido?.corrigido_em && <div style={{ fontWeight: 500, fontSize: 11.5 }}>Datas pelo que está escrito no contrato</div>}
     </div>
   );
   if (!grande) return (
@@ -93,6 +95,8 @@ async function chamar(corpo: Record<string, unknown>): Promise<{ ok?: boolean; e
   }
   return data;
 }
+
+const r0 = (antigo: boolean) => antigo ? "Renovação montada a partir do contrato assinado. Confira, edite o que faltar e envie." : "Renovação gerada. Revise e envie para assinatura.";
 
 export function AdminContratos() {
   const [membros, setMembros] = useState<Membro[]>([]);
@@ -175,7 +179,9 @@ export function AdminContratos() {
         const feitas = ass.filter((a) => a.assinado_em).length;
         const renovacao = contratos.find((x) => x.renovacao_de === c.id && x.status !== "cancelado");
         const v = c.status === "assinado" ? vigencia(c) : null;
-        const podeRenovar = !!v && !v.previsto && v.dias <= 60 && !renovacao; // vencido ou faltando 60 dias ou menos
+        // Renovação de contrato antigo parada no formulário: dá para gerar de novo, já pelo documento (01/12/2026).
+        const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
+        const podeRenovar = !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada); // vencido ou faltando 60 dias ou menos
         return (
           <div key={c.id} style={{ ...ui.cartao, padding: "12px 16px", display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", cursor: c.texto ? "pointer" : "default" }}
             onClick={() => c.texto && setAberto(c.id)}>
@@ -207,13 +213,12 @@ export function AdminContratos() {
                 <button className="cta-btn" style={{ ...ui.botao, padding: "8px 16px", fontSize: 13 }} disabled={ocupado === c.id} onClick={async () => {
                   const antigo = !c.texto;
                   if (!confirm(antigo
-                    ? `Gerar a renovação do contrato de ${m?.nome}?\n\nEste contrato veio da Autentique, sem os dados do formulário. A renovação começa pelo formulário: depois você clica em "Enviar link" para o membro confirmar os dados. Nada é enviado agora.`
+                    ? `Gerar a renovação do contrato de ${m?.nome}?\n\nO portal lê o contrato assinado, puxa os dados do membro e abre a renovação para você revisar e editar (o que não estiver no documento fica em ____ para preencher). Nada é enviado agora.`
                     : `Gerar a renovação do contrato de ${m?.nome}?\n\nNovo contrato com os mesmos dados, sem taxa de adesão (só a mensalidade: 12x de R$ 1.835). Você revisa e envia para assinatura.`)) return;
-                  const r = await acao(c, { acao: "renovar", id: c.id }, antigo
-                    ? "Renovação criada. Clique em \"Enviar link\" quando quiser que o membro confirme os dados."
-                    : "Renovação gerada. Revise e envie para assinatura.");
+                  const r = await acao(c, { acao: "renovar", id: c.id }, r0(antigo));
                   if (r.id && !r.formulario) setAberto(String(r.id));
-                }}>{ocupado === c.id ? "Gerando..." : "Renovar contrato"}</button>
+                  else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
+                }}>{ocupado === c.id ? "Lendo o contrato..." : "Revisar e renovar"}</button>
               )}
               {!c.texto && c.assinado_path && <button style={ui.botaoSecundario} onClick={() => abrirPdfAssinado(c.assinado_path!)}>PDF assinado</button>}
               {c.texto && <button className={c.status === "revisao" ? "cta-btn" : undefined} style={c.status === "revisao" ? { ...ui.botao, padding: "8px 16px", fontSize: 13 } : ui.botaoSecundario} onClick={() => setAberto(c.id)}>{c.status === "revisao" ? "Revisar" : "Abrir"}</button>}

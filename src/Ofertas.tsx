@@ -132,6 +132,18 @@ function SugestoesDoGrupo({ onMudou }: { onMudou: () => void }) {
     if (!r?.ok) { setErro(r?.erro || "Não foi possível agora."); return; }
     await carregar(); if (aprovar) onMudou();
   }
+  async function trocarImagem(s: Sugerida, arq: File | undefined) {
+    if (!arq) return;
+    setErro("");
+    const ext = (arq.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    const caminho = `ofertas-grupo/${s.id}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("fotos-membros").upload(caminho, arq, { contentType: arq.type || "image/jpeg", upsert: true });
+    if (error) { setErro("Não foi possível enviar a imagem."); return; }
+    const url = supabase.storage.from("fotos-membros").getPublicUrl(caminho).data.publicUrl;
+    const { data } = await supabase.rpc("imagem_oferta_sugerida", { p_id: s.id, p_url: url });
+    if (!(data as { ok?: boolean } | null)?.ok) { setErro("Não foi possível salvar a imagem."); return; }
+    setLista((l) => l.map((x) => x.id === s.id ? { ...x, imagem_url: url } : x));
+  }
   if (!lista.length) return null;
   const campo = (s: Sugerida, k: "titulo" | "descricao" | "preco" | "condicao_membro", rot: string, area = false) => {
     const v = String((ed[s.id]?.[k] ?? s[k]) || "");
@@ -152,7 +164,15 @@ function SugestoesDoGrupo({ onMudou }: { onMudou: () => void }) {
             <span style={{ color: "var(--p-muted)", fontSize: 12.5, marginLeft: "auto" }}>postado em {new Date(s.momento).toLocaleDateString("pt-BR")}</span>
           </div>
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-            {s.imagem_url && <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 10, border: "1px solid var(--p-line)" }} />}
+            <div style={{ width: 140, flex: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+              {s.imagem_url
+                ? <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 10, border: "1px solid var(--p-line)" }} />
+                : <div style={{ width: 140, height: 140, borderRadius: 10, border: "1px dashed var(--p-line2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, color: "var(--p-muted)", textAlign: "center", padding: 10 }}>Sem imagem</div>}
+              <label style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13, cursor: "pointer" }}>
+                {s.imagem_url ? "Trocar imagem" : "Adicionar imagem"}
+                <input type="file" accept="image/*" aria-label={`Imagem da oferta ${s.titulo || ""}`} data-sugerida={s.id} style={{ display: "none" }} onChange={(e) => { trocarImagem(s, e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+            </div>
             <div style={{ flex: "1 1 320px", minWidth: 0 }}>
               {campo(s, "titulo", "Título")}
               {campo(s, "descricao", "Descrição", true)}

@@ -388,7 +388,7 @@ async function lerDocumento(k: Reg, forcar = false): Promise<Reg | null> {
       messages: [{ role: "user", content: `Texto do contrato:\n\n${texto}` }],
     }),
   });
-  if (!r.ok) throw new Error(`ia_${r.status}`);
+  if (!r.ok) throw new Error(`ia_${r.status}: ${(await r.text()).slice(0, 300)}`);
   const j = await r.json();
   try {
     const u = j?.usage || {};
@@ -402,11 +402,14 @@ async function lerDocumento(k: Reg, forcar = false): Promise<Reg | null> {
 }
 const dataOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null;
 const somaMeses = (iso: string, n: number) => { const [a, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(a, m - 1 + n, d)); return x.toISOString().slice(0, 10); };
-async function auditarDatas(aplicar: boolean): Promise<Reg[]> {
+async function auditarDatas(aplicar: boolean, limite = 3): Promise<Reg[]> {
+  let novas = 0; // leituras novas por chamada (cada PDF pesa; o resto fica para a próxima chamada)
   const { data: lista } = await db.from("contratos").select("*").eq("status", "assinado").is("texto", null);
   const out: Reg[] = [];
   for (const k of lista || []) {
     try {
+      if (!k.documento_lido && novas >= limite) { out.push({ id: k.id, resultado: "pendente" }); continue; }
+      if (!k.documento_lido) novas++;
       const L = await lerDocumento(k);
       if (!L) { out.push({ id: k.id, resultado: "sem_documento" }); continue; }
       const ini = dataOk(L.vigencia_inicio) || dataOk(L.data_documento);
@@ -746,7 +749,7 @@ Deno.serve(async (req) => {
     const admin = porBanco ? null : await souAdmin(req);
     if (!admin && !porBanco) return resp(401, { erro: "somente administradores" });
 
-    if (c.acao === "auditar_datas") return resp(200, { ok: true, relatorio: await auditarDatas(!!c.aplicar) });
+    if (c.acao === "auditar_datas") return resp(200, { ok: true, relatorio: await auditarDatas(!!c.aplicar, Number(c.limite) || 3) });
     if (c.acao === "ler_documento") {
       const { data: kk } = await db.from("contratos").select("*").eq("id", c.id).single();
       if (!kk) return resp(404, { erro: "contrato não encontrado" });

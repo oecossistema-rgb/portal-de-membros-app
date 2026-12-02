@@ -85,30 +85,32 @@ function dataCurta(iso: string) {
 
 export type AbaAdmin = Aba;
 // Menu da Administração (visual novo, aprovado em 01/12/2026): os 12 botões viraram grupos com submenu na barra lateral.
-export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto" | "cal" | "play" | "engrenagem"; itens: { aba: Aba; titulo: string; descricao: string }[] }[] = [
-  { grupo: "Painel", icone: "grafico", itens: [
+export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto" | "cal" | "play" | "engrenagem" | "foguete"; itens: { aba: Aba; titulo: string; descricao: string }[] }[] = [
+  { grupo: "Visão geral", icone: "grafico", itens: [
     { aba: "visao", titulo: "Visão geral", descricao: "O que precisa da equipe hoje: acessos pendentes, contratos, mensagens e números do portal." },
-    { aba: "sistema", titulo: "Saúde do sistema", descricao: "Rotinas automáticas, integrações e erros encontrados pelo vigia, com o que fazer em cada caso." },
   ] },
-  { grupo: "Membros", icone: "pessoas", itens: [
-    { aba: "membros", titulo: "Membros", descricao: "Quem tem acesso ao portal, perfis, onboarding e oportunidades de cada membro." },
+  { grupo: "Gestão de membros", icone: "pessoas", itens: [
+    { aba: "membros", titulo: "Cadastro de membros", descricao: "Quem tem acesso ao portal, perfis, onboarding e oportunidades de cada membro." },
     { aba: "contratos", titulo: "Contratos", descricao: "Formulário, revisão, assinatura, vigência e renovação dos contratos dos membros." },
     { aba: "acompanhamento", titulo: "Carteiras e reuniões", descricao: "Carteira de cada mentor, reuniões, resumos do Zoom e o termômetro de cada membro." },
   ] },
-  { grupo: "Relacionamento", icone: "aperto", itens: [
+  { grupo: "Comunicação", icone: "aperto", itens: [
     { aba: "whatsapp", titulo: "WhatsApp", descricao: "Conversas com os membros e disparos pelo WhatsApp do Ecossistema." },
     { aba: "pesquisas", titulo: "Pesquisas", descricao: "Criar, publicar e acompanhar as respostas das pesquisas com os membros." },
+  ] },
+  { grupo: "Indicações e Cashback", icone: "foguete", itens: [
     { aba: "indicacoes", titulo: "Indicações e Cashback", descricao: "Indicações dos membros, ligação com o Kommo, pagamentos da Greenn e saldos de cashback." },
   ] },
-  { grupo: "Eventos", icone: "cal", itens: [
+  { grupo: "Agenda e presenças", icone: "cal", itens: [
     { aba: "eventos", titulo: "Eventos", descricao: "Agenda de encontros do Ecossistema: datas, locais, vagas e textos." },
     { aba: "presencas", titulo: "Presenças", descricao: "Quem confirmou presença em cada evento." },
   ] },
-  { grupo: "Conteúdo", icone: "play", itens: [
-    { aba: "conteudo", titulo: "Conteúdo", descricao: "Vídeos, podcasts, galeria e materiais que os membros veem no portal." },
+  { grupo: "Conteúdo do portal", icone: "play", itens: [
+    { aba: "conteudo", titulo: "Conteúdo do portal", descricao: "Vídeos, podcasts, galeria e materiais que os membros veem no portal." },
   ] },
   { grupo: "Configurações", icone: "engrenagem", itens: [
     { aba: "acessos", titulo: "Acessos da equipe", descricao: "Setores, permissões de cada pessoa da equipe e registro de atividades." },
+    { aba: "sistema", titulo: "Saúde do sistema", descricao: "Rotinas automáticas, integrações e erros encontrados pelo vigia, com o que fazer em cada caso." },
   ] },
 ];
 export const ABAS_ADMIN = MENU_ADMIN.flatMap((g) => g.itens.map((i) => i.aba));

@@ -32,7 +32,11 @@ export const CSS_V = `
 .pv-seta{ display:inline-flex; transition:transform .2s; color:var(--p-muted) } .pv-grupo.aberto .pv-seta{ transform:rotate(180deg) }
 .pv-subs{ display:none; flex-direction:column; gap:2px; margin:0 0 4px 21px; padding-left:10px; border-left:1px solid var(--p-line2) }
 .pv-grupo.aberto .pv-subs{ display:flex }
-.pv-sub{ padding:7px 10px; font-size:13.5px }
+.pv-sub{ padding:7px 12px; font-size:13.5px }
+.pv-modo{ display:flex; background:var(--p-card2); border:1px solid var(--p-line); border-radius:12px; padding:3px; margin:0 2px 14px }
+.pv-modo button{ flex:1; border:0; background:none; font:inherit; font-size:13.5px; font-weight:600; color:var(--p-muted); padding:8px 6px; border-radius:9px; cursor:pointer; display:inline-flex; justify-content:center; align-items:center; gap:6px }
+.pv-modo button.on{ background:var(--p-card); color:var(--p-text); box-shadow:0 1px 3px rgba(0,0,0,.12) }
+.pv-modo-n{ background:var(--p-danger); color:#fff; border-radius:100px; font-size:10.5px; font-weight:700; padding:0 6px }
 .pv-secao{ font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--p-muted); padding:18px 12px 6px; border-top:1px solid var(--p-line); margin-top:10px }
 .pv-main{ min-width:0; display:flex; flex-direction:column }
 .pv-top{ height:60px; display:flex; align-items:center; gap:18px; padding:0 32px; border-bottom:1px solid var(--p-line); background:var(--p-top); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); position:sticky; top:0; z-index:20 }
@@ -163,8 +167,11 @@ export type ItemMenu = { id: string; titulo: string; icone: IconeV; badge?: numb
 // "secao": rótulo pequeno antes do grupo (ex.: EQUIPE), separando a área da equipe da área do membro.
 export type GrupoMenu = { titulo: string; icone: IconeV; itens: ItemMenu[]; secao?: string; chave?: string };
 
-export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, children }: {
-  itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null;
+// "modo": quem é da equipe troca a barra lateral entre o portal do membro e a área da equipe (01/12/2026),
+// para os dois menus não se misturarem (nomes repetidos como Membros, Eventos e Conteúdo).
+export type ModoMenu = { atual: "portal" | "equipe"; onTrocar: (m: "portal" | "equipe") => void; avisoEquipe?: number };
+export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, modo, children }: {
+  itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null; modo?: ModoMenu;
   onSair: () => void; busca?: string; onBusca?: (t: string) => void; children: ReactNode;
 }) {
   const [menuUser, setMenuUser] = useState(false);
@@ -188,12 +195,20 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
           <div className="pv-marca"><div className="pv-marca1">Ecossistema</div><div className="pv-marca2">Master Business</div></div>
           <div style={{ fontSize: 9, color: V.suave, marginTop: 5 }}>Conectando Negócios • Multiplicando Resultados</div>
         </div>
+        {modo && (
+          <div className="pv-modo" role="tablist" aria-label="Área">
+            <button role="tab" aria-selected={modo.atual === "portal"} className={modo.atual === "portal" ? "on" : ""} onClick={() => modo.onTrocar("portal")}>Portal</button>
+            <button role="tab" aria-selected={modo.atual === "equipe"} className={modo.atual === "equipe" ? "on" : ""} onClick={() => modo.onTrocar("equipe")}>
+              Equipe{!!modo.avisoEquipe && modo.atual !== "equipe" && <span className="pv-modo-n">{modo.avisoEquipe}</span>}
+            </button>
+          </div>
+        )}
         {itens.map((g, gi) => {
           const visiveis = g.itens.filter((i) => i.pronto !== false);
           if (!visiveis.length) return null;
           const botao = (it: ItemMenu, sub: boolean) => (
             <button key={it.id} className={`pv-item${sub ? " pv-sub" : ""}${ativo === it.id ? " on" : ""}`} onClick={() => onIr(it.id)}>
-              <Ic n={it.icone} t={sub ? 16 : 18} />
+              {!sub && <Ic n={it.icone} t={18} />}
               <span style={{ flex: 1 }}>{it.titulo}</span>
               {!!it.badge && <span style={{ background: it.badgeCor || V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{it.badge}</span>}
             </button>

@@ -1,6 +1,6 @@
 import { PainelMembro, OportunidadesDoMembro } from "./Painel";
 import { Agenda, type Galeria } from "./Agenda";
-import { PortalShell, VisaoGeral } from "./Visao";
+import { PortalShell, VisaoGeral, type GrupoMenu } from "./Visao";
 import { Indicacoes, indicacoesLiberada } from "./Indicacoes";
 import { PedirAjuda, pedirAjudaLiberada } from "./PedirAjuda";
 import { Pesquisas, temPesquisas } from "./Pesquisas";
@@ -1008,7 +1008,12 @@ function PortalConteudo({ membro, onSair }) {
   }
   return (
     <PortalShell
-      itens={([
+      modo={membro.isAdmin && !verComo ? {
+        atual: secao === "admin" ? "equipe" : "portal",
+        avisoEquipe: contagens.problemas + contagens.naoLidas + solicitacoesAbertas,
+        onTrocar: (m) => { if (m === "equipe") mudarSecao("admin"); else mudarSecao(membro.equipe ? "agenda" : "visao"); },
+      } : undefined}
+      itens={(membro.isAdmin && !verComo && secao === "admin" ? [] : [
         // Menu agrupado (Fase 2 · Etapa 2). As abas novas entram nos grupos conforme ficam prontas.
         ...(membro.equipe && !verComo ? [] : [{ titulo: "Início", icone: "casa" as const, itens: [{ id: "visao", titulo: "Visão Geral", icone: "casa" as const }] }]),
         { titulo: "Conexões", icone: "rede" as const, itens: [
@@ -1031,9 +1036,10 @@ function PortalConteudo({ membro, onSair }) {
           { id: "cultura", titulo: "Cultura", icone: "escudo" as const },
           { id: "regras", titulo: "Regras do Grupo", icone: "info" as const },
         ] },
-        // Área da equipe: grupos com submenu, separados da área do membro pelo rótulo EQUIPE.
-        ...(membro.isAdmin && !verComo ? MENU_ADMIN.map((g, i) => ({
-          titulo: g.grupo, chave: `admin-${g.grupo}`, icone: g.icone, ...(i === 0 ? { secao: "Equipe" } : {}),
+      ] as GrupoMenu[]).concat(
+        // Área da equipe (botão "Equipe" no alto da barra): só os grupos da equipe, sem misturar com o menu do membro.
+        membro.isAdmin && !verComo && secao === "admin" ? MENU_ADMIN.map((g) => ({
+          titulo: g.grupo, chave: `admin-${g.grupo}`, icone: g.icone,
           itens: [
             ...g.itens.map((it) => ({
               id: `admin:${it.aba}`, titulo: it.titulo, icone: g.icone,
@@ -1041,8 +1047,7 @@ function PortalConteudo({ membro, onSair }) {
             })),
             ...(g.grupo === "Configurações" ? [{ id: "vercomo", titulo: "Ver como membro", icone: "olho" as const }] : []),
           ],
-        })) : []),
-      ])}
+        })) : [])}
       ativo={secao === "admin" ? `admin:${adminAba}` : secao}
       onIr={(id) => { if (id === "vercomo") { setEscolhendo(true); return; } if (id.startsWith("admin:")) { mudarSecao("admin", id.slice(6) as AbaAdmin); return; } if (secoesValidas.includes(id as Secao)) mudarSecao(id as Secao); }}
       nome={verComo ? verComo.nome : membro.nome}

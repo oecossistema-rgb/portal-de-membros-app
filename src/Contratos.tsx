@@ -507,7 +507,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
 }
 
 const CSS_LISTA = `
-.ct-barra{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.ct-barra{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
 .ct-busca{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:40px;padding:0 13px;border-radius:6px;border:1px solid var(--p-line2);background:color-mix(in srgb,var(--p-text) 3%,transparent);color:var(--p-faint)}
 .ct-busca:focus-within{border-color:var(--p-line2)}
 .ct-busca input{flex:1;border:0;outline:0;background:transparent;color:var(--p-text);font:inherit;font-size:15px}

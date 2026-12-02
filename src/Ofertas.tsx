@@ -354,8 +354,7 @@ export function Ofertas({ admin, somenteVer }: { admin: boolean; somenteVer?: bo
         : visiveis.length === 0 ? (
           <div className="of-vazio">
             <h3>{lista.length === 0 ? "Nenhuma oferta publicada ainda" : "Nada encontrado"}</h3>
-            <div>{lista.length === 0 ? "Seja o primeiro a mostrar o que a sua empresa oferece aos membros." : "Tente outra busca ou outro filtro."}</div>
-            {lista.length === 0 && podeCriar && <button style={{ ...ui.botao, marginTop: 16 }} onClick={abrirNova}>+ Publicar minha oferta</button>}
+            <div>{lista.length === 0 ? podeCriar ? "Seja o primeiro: use \"+ Nova oferta\" para mostrar o que a sua empresa oferece aos membros." : "Seja o primeiro a mostrar o que a sua empresa oferece aos membros." : "Tente outra busca ou outro filtro."}</div>
           </div>
         ) : (
           <div className="of-grade">

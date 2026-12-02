@@ -106,18 +106,18 @@ export const CSS_V = `
   .pv{ grid-template-columns:1fr; grid-template-rows:auto 1fr } .pv-side{ position:static; height:auto; flex-direction:row; overflow-x:auto; padding:10px }
   .pv-side > div:not(.pv-logo):not(.pv-promo){ display:contents !important } .pv-side .pv-logo, .pv-side .pv-promo, .pv-kbd{ display:none !important } .pv-side{ flex-wrap:nowrap; gap:4px } .pv-grafico{ grid-template-columns:1fr !important }
   .pv-side .pv-logo, .pv-side .pv-promo{ display:none } .pv-item{ width:auto; white-space:nowrap }
-  /* Menu do celular: no topo, em destaque (botões visíveis, aba atual em verde cheio). */
-  .pv-side{ gap:8px !important; padding:12px 14px !important; border-right:0; border-bottom:1px solid var(--p-line); background:var(--p-card); box-shadow:0 6px 18px -14px rgba(0,0,0,.35); scrollbar-width:none;
+  /* Menu do celular: no topo, como abas (traço embaixo da aba atual), no padrão novo. */
+  .pv-side{ gap:2px !important; padding:4px 10px 0 !important; border-right:0; border-bottom:1px solid var(--p-line); background:var(--p-card); box-shadow:0 6px 18px -14px rgba(0,0,0,.35); scrollbar-width:none;
     -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%) }
   .pv-side::-webkit-scrollbar{ display:none }
   .pv-side::after{ content:""; flex:0 0 24px }
-  .pv-side .pv-item{ flex:0 0 auto; height:auto; padding:10px 16px; border-radius:6px; border:1px solid var(--p-line2); background:var(--p-bg); color:var(--p-text); font-size:14.5px; font-weight:600 }
-  .pv-side .pv-item svg{ color:var(--p-accent-text) }
-  .pv-side .pv-item.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
-  .pv-side .pv-item.on svg{ color:var(--p-on-accent) }
+  .pv-side .pv-item{ flex:0 0 auto; height:auto; padding:13px 12px 12px; border-radius:0; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--p-muted); font-size:14.5px; font-weight:600; box-shadow:none !important }
+  .pv-side .pv-item svg{ color:var(--p-muted) }
+  .pv-side .pv-item.on{ background:transparent; border-bottom-color:var(--p-accent); color:var(--p-text) }
+  .pv-side .pv-item.on svg{ color:var(--p-accent-text) }
   .pv-side .pv-item.off{ display:none }
   .pv-side .pv-grupo, .pv-side .pv-subs{ display:contents !important } .pv-side .pv-grupo-tit, .pv-side .pv-secao{ display:none !important }
-  .pv-side .pv-sub{ padding:10px 16px; font-size:14.5px }
+  .pv-side .pv-sub{ padding:13px 12px 12px; font-size:14.5px }
   .pv-kpis{ grid-template-columns:repeat(2,1fr) } .pv-ops{ grid-template-columns:1fr } .pv-top{ padding:0 14px } .pv-conteudo{ padding:18px 14px 28px }
   .pv-quem-txt{ display:none !important }
   .pv-busca{ min-width:0; flex:1 1 auto } .pv-busca input{ min-width:0; width:100% } .pv-kbd{ display:none !important } .pv-top{ gap:10px } .pv-seg{ max-width:100%; overflow-x:auto } .pv-meio > *, .pv > * { min-width:0 }

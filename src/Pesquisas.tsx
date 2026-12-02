@@ -1,6 +1,7 @@
 // Pesquisas integradas (Fase 2 · Etapa 8 — 29/11/2026).
 // Equipe (Administração › Pesquisas): criar (modelos prontos), escolher o público, publicar, ver resultados, exportar.
 // Membro (Conteúdo › Pesquisas): responde uma pergunta por tela, pensado para o celular.
+import { Cabecalho } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
 import { pegarPedido } from "./Sino";
 import { supabase } from "./supabase";
@@ -373,7 +374,7 @@ export function Pesquisas({ somenteVer = false }: { somenteVer?: boolean }) {
   return (
     <div className="ps">
       <style>{CSS}</style>
-      <div className="ps-topo"><div><div style={ui.heroEyebrow}>Conteúdo</div><h1>Pesquisas</h1><p>Sua opinião ajuda a montar os próximos encontros e a melhorar o Ecossistema. Leva menos de um minuto.</p></div></div>
+      <Cabecalho caminho={["Portal", "Conteúdo"]} titulo="Pesquisas" descricao="Sua opinião ajuda a montar os próximos encontros e a melhorar o Ecossistema. Leva menos de um minuto." />
       <div className="ps-lista">
         {pend.length === 0 && <div style={ui.aviso}>Nenhuma pesquisa esperando sua resposta. Obrigado!</div>}
         {pend.map((p) => (

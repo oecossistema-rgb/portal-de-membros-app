@@ -3,10 +3,10 @@ import type { CSSProperties } from "react";
 // Estilos compartilhados das telas (visual estilo Apple, claro/escuro conforme o tema).
 const CARD = "var(--p-card)";
 export const ui: Record<string, CSSProperties> = {
-  hero: { background: "transparent", padding: "0 0 6px" },
+  hero: { background: "transparent", padding: "0 0 18px", marginBottom: 18, borderBottom: "1px solid var(--p-line)" },
   heroInner: { maxWidth: "none", margin: 0, padding: 0 },
   heroEyebrow: { fontSize: 12.5, letterSpacing: 0, textTransform: "none", color: "var(--p-faint)", fontWeight: 500, marginBottom: 6 },
-  heroTitle: { fontSize: 30, lineHeight: 1.15, fontWeight: 600, color: "var(--p-text)", margin: "0 0 8px", letterSpacing: "-0.022em" },
+  heroTitle: { fontSize: 30, lineHeight: 1.15, fontWeight: 600, color: "var(--p-text)", margin: "0 0 6px", letterSpacing: "-0.022em" },
   heroSub: { fontSize: 14.5, lineHeight: 1.55, color: "var(--p-muted)", maxWidth: 680, margin: 0 },
   lista: { maxWidth: 980, margin: "12px 0 0", padding: "0 0 24px" },
   largo: { maxWidth: "none", margin: 0, padding: "0 0 24px" },

@@ -3,7 +3,7 @@
 // Equipe (Administração › Indicações): todas as indicações, mudar o status e anotar; dados-modelo marcados "Exemplo".
 import { AdminCashback, MeuCashback, REGRAS_RESUMO } from "./Cashback";
 import { useLembrar } from "./lembrar";
-import { Abas } from "./Cabecalho";
+import { Cabecalho, Abas } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -130,14 +130,9 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
   return (
     <div className="in">
       <style>{CSS}</style>
-      <div className="in-topo">
-        <div>
-          <div style={ui.heroEyebrow}>Programa de indicações</div>
-          <h1>Indicações</h1>
-          <p>Conhece um empresário que tem tudo a ver com o Ecossistema? Indique aqui. A equipe faz o contato e você acompanha cada passo.</p>
-        </div>
-        {!somenteVer && <button style={ui.botao} onClick={() => { setMsg(""); setOk(""); setForm({ nome: "", whatsapp: "", empresa: "", motivo: "", sabe: false }); }}>Indicar alguém</button>}
-      </div>
+      <Cabecalho caminho={["Portal", "Negócios"]} titulo="Indicações"
+        descricao="Conhece um empresário que tem tudo a ver com o Ecossistema? Indique aqui. A equipe faz o contato e você acompanha cada passo."
+        acao={!somenteVer && <button style={ui.botao} onClick={() => { setMsg(""); setOk(""); setForm({ nome: "", whatsapp: "", empresa: "", motivo: "", sabe: false }); }}>Indicar alguém</button>} />
       {ok && <div style={{ ...ui.ok, marginTop: 14 }}>{ok}</div>}
 
       <div className="in-grade">

@@ -1,5 +1,6 @@
 // Aba "Ofertas": cada membro divulga os próprios produtos e serviços para os outros membros.
 // Até ser liberada (portal_config 'ofertas'), só administradores veem a aba. Limite de 5 ofertas por membro.
+import { Cabecalho } from "./Cabecalho";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { pegarPedido } from "./Sino";
 import { supabase } from "./supabase";
@@ -340,15 +341,10 @@ export function Ofertas({ admin, somenteVer }: { admin: boolean; somenteVer?: bo
   return (
     <div className="of">
       <style>{CSS}</style>
-      <div className="of-topo">
-        <div>
-          <div style={ui.heroEyebrow}>Produtos e serviços dos membros</div>
-          <h1>Ofertas</h1>
-          <p>O que cada empresa do Ecossistema oferece, com condições especiais para quem é membro. Fale direto com o dono pelo WhatsApp.</p>
-        </div>
-        {podeCriar && <button style={ui.botao} onClick={abrirNova}>+ Nova oferta</button>}
-        {!somenteVer && !admin && meuId && minhas.length >= LIMITE && <span style={{ fontSize: 13, color: "var(--p-muted)" }}>Você já tem {LIMITE} ofertas (o máximo).</span>}
-      </div>
+      <Cabecalho caminho={["Portal", "Negócios"]} titulo="Ofertas"
+        descricao="O que cada empresa do Ecossistema oferece, com condições especiais para quem é membro. Fale direto com o dono pelo WhatsApp."
+        acao={<>{podeCriar && <button style={ui.botao} onClick={abrirNova}>+ Nova oferta</button>}
+          {!somenteVer && !admin && meuId && minhas.length >= LIMITE && <span style={{ fontSize: 13, color: "var(--p-muted)" }}>Você já tem {LIMITE} ofertas (o máximo).</span>}</>} />
 
       {admin && !somenteVer && <SugestoesDoGrupo onMudou={() => carregar()} />}
       {admin && !somenteVer && !liberada && (

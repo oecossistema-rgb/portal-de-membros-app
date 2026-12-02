@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Cabecalho } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { CartaoResumo } from "./ResumoPerfil";
 import type { Resumo } from "./ResumoPerfil";
@@ -114,19 +115,9 @@ export default function Membros({ busca: buscaTopo = "", admin = false }: { busc
 
   return (
     <div style={styles.page}>
-      <div style={styles.topo}>
-        <div>
-          <div style={styles.eyebrow}>Ecossistema Master Business</div>
-          <h1 style={styles.titulo}>Membros</h1>
-          <p style={styles.subtitulo}>
-            Conecte-se com empresários e profissionais do Ecossistema.
-          </p>
-        </div>
-
-        <div style={styles.contador}>
-          {busca.trim() ? membrosFiltrados.length : membros.length} membros
-        </div>
-      </div>
+      <Cabecalho caminho={["Portal"]} titulo="Membros"
+        descricao="Conecte-se com empresários e profissionais do Ecossistema."
+        acao={<span style={{ fontSize: 13.5, color: "var(--p-muted)", fontVariantNumeric: "tabular-nums" }}>{busca.trim() ? membrosFiltrados.length : membros.length} membros</span>} />
 
       <input
         value={busca}

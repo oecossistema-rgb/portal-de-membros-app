@@ -737,19 +737,19 @@ function TelaEntrada({ onEsqueci }) {
 function SecaoEntregas() {
  const [aberto,setAberto]=useState<string|null>("imersoes");
  const grupos=[["Entregas da metodologia",ENTREGAVEIS.filter(e=>e.grupo==="metodologia")],["Benefícios exclusivos para membros",ENTREGAVEIS.filter(e=>e.grupo==="beneficio")]] as const;
- return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Metodologia</div><h1 style={S.heroTitle}>Nossas entregas,<br/>uma jornada completa.</h1><p style={S.heroSub}>Cada entrega atua em um momento diferente do desenvolvimento da sua empresa. Juntas, formam um sistema completo de crescimento empresarial — estratégia, inteligência coletiva, conexões e execução.</p></div></section>
+ return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Portal › Ecossistema</div><h1 style={S.heroTitle}>Nossas entregas</h1><p style={S.heroSub}>Cada entrega atua em um momento diferente do desenvolvimento da sua empresa. Juntas, formam um sistema completo de crescimento empresarial — estratégia, inteligência coletiva, conexões e execução.</p></div></section>
  <main style={S.lista}>{grupos.map(([nome,itens],g)=><div key={nome}><div style={{...S.grupoLabel,marginTop:g?32:0}}>{nome}</div>{itens.map(item=>{const open=aberto===item.id;return <article key={item.id} style={S.entregaCard}><button style={S.entregaHead} onClick={()=>setAberto(open?null:item.id)}><span style={S.entregaNumero}>{item.numero}</span><span style={S.entregaHeadTexto}><span style={S.entregaTitulo}>{item.titulo}</span><span style={S.entregaResumo}>{item.resumo}</span></span><span style={S.entregaSeta}>{open?"⌃":"⌄"}</span></button>{open&&<div style={S.entregaCorpo}><p style={S.entregaDescricao}>{item.descricao}</p><div style={S.entregaTopicosTitulo}>Na prática</div><ul style={S.entregaLista}>{item.topicos.map((t,i)=><li key={i} style={S.entregaItem}>{t}</li>)}</ul><div style={S.entregaObjetivo}><span style={S.entregaObjetivoLabel}>Objetivo</span>{item.objetivo}</div></div>}</article>})}</div>)}<div style={S.fecho}>Conectando pessoas. Transformando negócios.</div></main></>;
 }
 
 function SecaoCultura() {
  const [aberto,setAberto]=useState<string|null>("01");
- return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Manual de Cultura</div><h1 style={S.heroTitle}>Nosso pacto cultural.<br/>Como pensamos e agimos.</h1><p style={S.heroSub}>Mais que uma referência escrita, um pacto que define como pensamos, como agimos e como crescemos em conjunto.</p></div></section>
+ return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Portal › Ecossistema</div><h1 style={S.heroTitle}>Nosso pacto cultural</h1><p style={S.heroSub}>Mais que uma referência escrita, um pacto que define como pensamos, como agimos e como crescemos em conjunto.</p></div></section>
  <main style={S.lista}><div style={S.blocoTexto}>{CULTURA.introducao.map((p,i)=><p key={i} style={S.paragrafo}>{p}</p>)}</div><div className="vmv-grid" style={S.vmvGrid}><div style={S.vmvCard}><div style={S.vmvLabel}>Visão</div><p style={S.vmvTexto}>{CULTURA.visao}</p></div><div style={S.vmvCard}><div style={S.vmvLabel}>Missão</div><p style={S.vmvTexto}>{CULTURA.missao}</p></div></div><div style={S.vmvCard}><div style={S.vmvLabel}>Valores</div><div style={S.valoresRow}>{CULTURA.valores.map(v=><span key={v} style={S.valorChip}>{v}</span>)}</div></div><div style={{...S.grupoLabel,marginTop:36}}>Os 10 Mandamentos</div>{MANDAMENTOS.map(m=>{const open=aberto===m.numero;return <article key={m.numero} style={S.entregaCard}><button style={S.entregaHead} onClick={()=>setAberto(open?null:m.numero)}><span style={S.entregaNumero}>{m.numero}</span><span style={S.entregaHeadTexto}><span style={S.entregaTitulo}>{m.titulo}</span><span style={S.entregaResumo}>{m.sintese}</span></span><span style={S.entregaSeta}>{open?"⌃":"⌄"}</span></button>{open&&<div style={S.entregaCorpo}>{m.texto.map((p,i)=><p key={i} style={S.entregaDescricao}>{p}</p>)}<div style={S.mandamentoFrase}>“{m.frase}”</div></div>}</article>})}</main></>;
 }
 
 function SecaoRegras() {
  const tons:any={permitido:{b:"var(--p-accent)",bg:"color-mix(in srgb, var(--p-accent) 12%, transparent)",c:"var(--p-accent)",r:"Recomendado"},evitar:{b:"var(--p-danger)",bg:"color-mix(in srgb, var(--p-danger) 12%, transparent)",c:"var(--p-danger)",r:"Não permitido"},info:{b:"var(--p-faint)",bg:"rgba(255,255,255,.06)",c:"var(--p-text2)",r:"Importante"}};
- return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Grupo de WhatsApp</div><h1 style={S.heroTitle}>Regras de convivência.<br/>Um ambiente de alto nível.</h1><p style={S.heroSub}>Diretrizes para mantermos um ambiente produtivo, organizado e rico em conexões, trocas e oportunidades para todos.</p></div></section><main style={S.lista}><div style={S.blocoTexto}>{REGRAS_GRUPO.intro.map((p,i)=><p key={i} style={S.paragrafo}>{p}</p>)}</div>{REGRAS_GRUPO.blocos.map((x:any,i)=>{const t=tons[x.tom];return <article key={i} style={{...S.regraCard,borderLeft:`4px solid ${t.b}`}}><div style={S.regraHead}><span style={S.regraTitulo}>{x.titulo}</span><span style={{...S.regraChip,background:t.bg,color:t.c}}>{t.r}</span></div><p style={S.regraTexto}>{x.texto}</p>{x.itens&&<ul style={S.entregaLista}>{x.itens.map((v:string,j:number)=><li key={j} style={S.entregaItem}>{v}</li>)}</ul>}</article>})}</main></>;
+ return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Portal › Ecossistema</div><h1 style={S.heroTitle}>Regras de convivência</h1><p style={S.heroSub}>Diretrizes para mantermos um ambiente produtivo, organizado e rico em conexões, trocas e oportunidades para todos.</p></div></section><main style={S.lista}><div style={S.blocoTexto}>{REGRAS_GRUPO.intro.map((p,i)=><p key={i} style={S.paragrafo}>{p}</p>)}</div>{REGRAS_GRUPO.blocos.map((x:any,i)=>{const t=tons[x.tom];return <article key={i} style={{...S.regraCard,borderLeft:`4px solid ${t.b}`}}><div style={S.regraHead}><span style={S.regraTitulo}>{x.titulo}</span><span style={{...S.regraChip,background:t.bg,color:t.c}}>{t.r}</span></div><p style={S.regraTexto}>{x.texto}</p>{x.itens&&<ul style={S.entregaLista}>{x.itens.map((v:string,j:number)=><li key={j} style={S.entregaItem}>{v}</li>)}</ul>}</article>})}</main></>;
 }
 
 type MembroVisto = { id: string; nome: string; foto: string | null; authUserId: string | null };
@@ -1273,17 +1273,14 @@ const S = {
     cursor: "pointer", textAlign: "center", padding: 4,
   },
 
-  hero: { background: "transparent", padding: "0 0 6px" },
+  hero: { background: "transparent", padding: "0 0 18px", marginBottom: 18, borderBottom: "1px solid var(--p-line)" },
   heroInner: { maxWidth: "none", margin: 0, padding: 0 },
-  heroEyebrow: {
-    fontSize: 12, letterSpacing: 3, textTransform: "uppercase",
-    color: "var(--p-accent)", fontWeight: 700, marginBottom: 10,
-  },
+  heroEyebrow: { fontSize: 12.5, fontWeight: 500, color: "var(--p-faint)", marginBottom: 6 },
   heroTitle: {
     fontSize: 30, lineHeight: 1.15, fontWeight: 600, color: "var(--p-text)",
-    margin: "0 0 16px", letterSpacing: -0.5,
+    margin: "0 0 6px", letterSpacing: "-0.022em",
   },
-  heroSub: { fontSize: 15, lineHeight: 1.6, color: "var(--p-muted)", maxWidth: 760, margin: 0 },
+  heroSub: { fontSize: 14.5, lineHeight: 1.5, color: "var(--p-muted)", maxWidth: 680, margin: 0 },
 
   filtroBar: {
     maxWidth: 880, margin: "-28px auto 0", padding: "0 24px 8px",

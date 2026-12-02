@@ -628,8 +628,8 @@ export function MinhasReunioes() {
     <div className="ac">
       <style>{CSS}</style>
       <section style={ui.hero}><div style={ui.heroInner}>
-        <div style={ui.heroEyebrow}>Agenda</div>
-        <h1 style={ui.heroTitle}>Minhas reuniões.</h1>
+        <div style={ui.heroEyebrow}>Portal › Agenda</div>
+        <h1 style={ui.heroTitle}>Minhas reuniões</h1>
         <p style={ui.heroSub}>Suas reuniões de acompanhamento com o que ficou decidido, os próximos passos e os seus compromissos.</p>
       </div></section>
       <div className="ac-card" style={{ marginTop: 16 }}>
@@ -676,8 +676,8 @@ export function MinhaJornada() {
     <div className="ac">
       <style>{CSS}</style>
       <section style={ui.hero}><div style={ui.heroInner}>
-        <div style={ui.heroEyebrow}>Eu</div>
-        <h1 style={ui.heroTitle}>Minha jornada.</h1>
+        <div style={ui.heroEyebrow}>Portal › Meu espaço</div>
+        <h1 style={ui.heroTitle}>Minha jornada</h1>
         <p style={ui.heroSub}>Tudo o que você construiu no Ecossistema, do primeiro dia até hoje.</p>
       </div></section>
       {!j ? <div style={ui.aviso}>Carregando…</div> : <>

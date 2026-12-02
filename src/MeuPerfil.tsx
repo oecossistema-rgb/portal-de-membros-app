@@ -114,13 +114,13 @@ export default function MeuPerfil({ userId, equipe = false }: { userId: string; 
     <>
       <section style={ui.hero}>
         <div style={ui.heroInner}>
-          <div style={ui.heroEyebrow}>Meu perfil</div>
+          <div style={ui.heroEyebrow}>Portal › Meu Perfil</div>
           {equipe ? (<>
-            <h1 style={ui.heroTitle}>Seu perfil de equipe.</h1>
+            <h1 style={ui.heroTitle}>Meu perfil</h1>
             <p style={ui.heroSub}>Sua foto e seu nome aparecem no topo do portal. Como equipe, você não aparece na lista de membros.</p>
           </>) : (<>
-            <h1 style={ui.heroTitle}>Como os outros membros<br />vão te encontrar.</h1>
-            <p style={ui.heroSub}>Mantenha seus dados atualizados para gerar mais conexões dentro do Ecossistema.</p>
+            <h1 style={ui.heroTitle}>Meu perfil</h1>
+            <p style={ui.heroSub}>É assim que os outros membros vão te encontrar. Mantenha seus dados atualizados para gerar mais conexões dentro do Ecossistema.</p>
           </>)}
         </div>
       </section>

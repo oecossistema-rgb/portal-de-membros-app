@@ -252,7 +252,7 @@ export function ConteudoMembro() {
       <style>{CSS}</style>
       <section style={ui.hero}>
         <div style={ui.heroInner}>
-          <div style={ui.heroEyebrow}>Conteúdo</div>
+          <div style={ui.heroEyebrow}>Portal › Conteúdo</div>
           <h1 style={ui.heroTitle}>{textos.titulo || TEXTOS_PADRAO.titulo}</h1>
           <p style={ui.heroSub}>{textos.subtitulo || TEXTOS_PADRAO.subtitulo}</p>
         </div>

@@ -1,5 +1,6 @@
 // Pedir Ajuda (Fase 2 · Etapa 7 — 29/11/2026). Substitui "Soluções Compatíveis": o membro pede ajuda à comunidade.
 // O nome pode ficar fora da LISTA PÚBLICA; quem clica "Posso ajudar" sempre sabe quem pediu e abre a conversa no WhatsApp.
+import { Cabecalho } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
 import { pegarPedido } from "./Sino";
 import { supabase } from "./supabase";
@@ -141,14 +142,9 @@ export function PedirAjuda({ equipe = false, admin = false, somenteVer = false }
   return (
     <div className="pa">
       <style>{CSS}</style>
-      <div className="pa-topo">
-        <div>
-          <div style={ui.heroEyebrow}>Conexões</div>
-          <h1>Pedir Ajuda</h1>
-          <p>Travou em algum desafio? Peça ajuda aos outros membros. Quem já passou por isso se oferece e vocês conversam direto.</p>
-        </div>
-        {!somenteVer && !equipe && <button style={ui.botao} onClick={() => { setMsg(""); setOk(""); setForm({ texto: "", tema: "outro", mostrar: true }); }}>Pedir ajuda</button>}
-      </div>
+      <Cabecalho caminho={["Portal", "Conexões"]} titulo="Pedir Ajuda"
+        descricao="Travou em algum desafio? Peça ajuda aos outros membros. Quem já passou por isso se oferece e vocês conversam direto."
+        acao={!somenteVer && !equipe && <button style={ui.botao} onClick={() => { setMsg(""); setOk(""); setForm({ texto: "", tema: "outro", mostrar: true }); }}>Pedir ajuda</button>} />
       {admin && !somenteVer && !liberada && (
         <div style={{ ...ui.cartao, marginTop: 14, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
           <span style={{ fontSize: 14, color: "var(--p-text2)" }}>Visível só para a equipe. Pedidos marcados "Exemplo" são dados-modelo e somem no primeiro pedido real.</span>

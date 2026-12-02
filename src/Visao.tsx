@@ -42,8 +42,9 @@ export const CSS_V = `
 .pv-subs{ display:none; flex-direction:column; gap:1px; margin:1px 0 6px }
 .pv-grupo.aberto .pv-subs{ display:flex }
 .pv-sub{ padding-left:35px; font-size:13px; color:var(--p-muted) } .pv-sub.on{ color:var(--p-text) }
-.pv-acao-topo{ display:inline-flex; align-items:center; gap:7px; height:30px; background:var(--p-accent); color:var(--p-on-accent); border:0; border-radius:7px; padding:0 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; flex:none; box-shadow:0 0 0 1px color-mix(in srgb, var(--p-accent) 60%, black) inset, 0 1px 0 rgba(255,255,255,.18) inset }
-.pv-acao-topo:hover{ filter:brightness(1.06) }
+.pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 26px 0 20px; border-radius:999px; border:1px solid rgba(255,255,255,.08); background:#0B0B0C; color:#FFFFFF; font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
+.pv-acao-topo:hover{ box-shadow:0 6px 18px rgba(0,0,0,.28); transform:translateY(-1px) }
+.pv-acao-topo:focus-visible{ outline:2px solid var(--p-accent); outline-offset:2px }
 @media (max-width:640px){ .pv-acao-topo span{ display:none } .pv-acao-topo{ padding:9px 11px } }
 .pv-modo{ display:flex; background:color-mix(in srgb, var(--p-text) 5%, transparent); border-radius:8px; padding:2px; margin:0 0 12px }
 .pv-modo button{ flex:1; height:26px; border:0; background:none; font:inherit; font-size:12.5px; font-weight:500; color:var(--p-muted); border-radius:6px; cursor:pointer; display:inline-flex; justify-content:center; align-items:center; gap:6px }
@@ -261,7 +262,10 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
             <input placeholder="Buscar empresas, membros, oportunidades..." value={busca || ""} onChange={(e) => onBusca?.(e.target.value)} />
             <span className="pv-kbd">Ctrl + K</span>
           </label>
-          {acaoTopo && <button className="pv-acao-topo" onClick={acaoTopo.onClick}><Ic n="cal" t={16} /><span>{acaoTopo.rotulo}</span></button>}
+          {acaoTopo && <button className="pv-acao-topo" onClick={acaoTopo.onClick}>
+            {/* Ícone de videochamada colorido (no formato da referência do Rodrigo, 02/12/2026), sem logo de outra marca */}
+            <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><defs><linearGradient id="cam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4FA3FF" /><stop offset="1" stopColor="#1F6FEB" /></linearGradient></defs><rect x="0" y="1" width="15" height="14" rx="3.5" fill="url(#cam)" /><path d="M16 6.2 20.7 3.2c.6-.4 1.3 0 1.3.7v8.2c0 .7-.7 1.1-1.3.7L16 9.8z" fill="#3FB37F" /></svg>
+            <span>{acaoTopo.rotulo}</span></button>}
           <button className="pv-tema" title={tema === "escuro" ? "Usar tema claro" : "Usar tema escuro"} aria-label="Trocar tema claro/escuro" onClick={() => setTema(trocarTema())}><Ic n={tema === "escuro" ? "sol" : "lua"} t={17} /></button>
           <Sino onIr={onIr} cor={V.texto} />
           <div className="pv-quem" style={{ position: "relative" }}>

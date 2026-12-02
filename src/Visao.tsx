@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Bell, BriefcaseBusiness, CalendarDays, ChartNoAxesColumn, Check, ChevronDown, CircleHelp, Eye, Handshake, House, Info, LayoutGrid, LogOut, MapPin, Moon, Network, Play, Rocket, Search, Settings, ShieldCheck, Star, Sun, Tag, User, Users, Wrench, Zap, type LucideIcon } from "lucide-react";
 import { Sino, pedirAbrir } from "./Sino";
 import type { CSSProperties, ReactNode } from "react";
 import { supabase } from "./supabase";
@@ -123,39 +124,16 @@ export const CSS_V = `
 }`;
 
 export type IconeV = "casa" | "aperto" | "pessoas" | "rede" | "cal" | "dados" | "ferramenta" | "eu" | "engrenagem" | "ajuda" | "sino" | "busca" | "grafico" | "raio" | "estrela" | "pino" | "maleta" | "info" | "foguete" | "seta" | "check" | "escudo" | "play" | "seta-baixo" | "tag" | "sair" | "sol" | "lua" | "olho";
+// Ícones (02/12/2026): família profissional Lucide, todos na mesma grade e espessura (como no Linear).
+const ICONES: Record<IconeV, LucideIcon> = {
+  casa: House, aperto: Handshake, pessoas: Users, rede: Network, cal: CalendarDays, dados: LayoutGrid, ferramenta: Wrench, eu: User,
+  olho: Eye, engrenagem: Settings, ajuda: CircleHelp, sino: Bell, busca: Search, grafico: ChartNoAxesColumn, raio: Zap, estrela: Star,
+  pino: MapPin, maleta: BriefcaseBusiness, info: Info, foguete: Rocket, seta: ArrowRight, check: Check, escudo: ShieldCheck, play: Play,
+  "seta-baixo": ChevronDown, tag: Tag, sair: LogOut, sol: Sun, lua: Moon,
+};
 export function Ic({ n, t = 18 }: { n: IconeV; t?: number }) {
-  const p: Record<IconeV, ReactNode> = {
-    casa: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>,
-    aperto: <><path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /><path d="M3 4h8" /></>,
-    pessoas: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.6" /><path d="M16 14.2c2.9.3 5 2.6 5 5.8" /></>,
-    rede: <><circle cx="6" cy="6" r="2.4" /><circle cx="18" cy="7" r="2.4" /><circle cx="9" cy="18" r="2.4" /><circle cx="18" cy="17" r="2" /><path d="M8 7.5l1 8M8.2 5.6l7.4.9M11.3 17.6l4.7-.4M17.8 9.4l.1 5.6" /></>,
-    cal: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
-    dados: <><rect x="3" y="4" width="8" height="7" rx="1.5" /><rect x="13" y="4" width="8" height="4" rx="1.5" /><rect x="13" y="10" width="8" height="10" rx="1.5" /><rect x="3" y="13" width="8" height="7" rx="1.5" /></>,
-    ferramenta: <><circle cx="8" cy="8" r="3" /><circle cx="16" cy="16" r="3" /><path d="M10.5 10.5l3 3M14 5h5v5M5 14v5h5" /></>,
-    eu: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></>,
-    olho: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
-    engrenagem: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></>,
-    ajuda: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .3c0 1.7-2.5 2.2-2.5 4M12 17.5v.01" /></>,
-    sino: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
-    busca: <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>,
-    grafico: <><path d="M4 20V13M9.5 20V8M15 20v-5M20.5 20V4" /></>,
-    raio: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
-    estrela: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />,
-    pino: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
-    maleta: <><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M9 7V5h6v2M3 12h18" /></>,
-    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></>,
-    foguete: <><path d="M5 19c1-3 2-4 4-5l1 1c-1 2-2 3-5 4z" /><path d="M10 14l-1-1c2-6 6-9 12-10-1 6-4 10-10 12z" /><circle cx="15" cy="9" r="1.6" /></>,
-    seta: <path d="M5 12h14M13 6l6 6-6 6" />,
-    check: <path d="M5 12l4 4 10-10" />,
-    escudo: <><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
-    play: <path d="M8 5l11 7-11 7z" />,
-    "seta-baixo": <path d="M6 9l6 6 6-6" />,
-    sol: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
-    lua: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
-    tag: <><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
-    sair: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
-  };
-  return <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p[n]}</svg>;
+  const C = ICONES[n] || Info;
+  return <C size={t} strokeWidth={1.6} absoluteStrokeWidth={false} aria-hidden="true" />;
 }
 
 // Marca "M" verde (reprodução da referência).
@@ -217,7 +195,7 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
           <div className="pv-modo" role="tablist" aria-label="Área">
             <button role="tab" aria-selected={modo.atual === "portal"} className={modo.atual === "portal" ? "on" : ""} onClick={() => modo.onTrocar("portal")}>Portal</button>
             <button role="tab" aria-selected={modo.atual === "equipe"} className={modo.atual === "equipe" ? "on" : ""} onClick={() => modo.onTrocar("equipe")}>
-              Equipe{!!modo.avisoEquipe && modo.atual !== "equipe" && <span className="pv-modo-n">{modo.avisoEquipe}</span>}
+              Equipe{!!modo.avisoEquipe && modo.atual !== "equipe" && <span className="pv-modo-n" title={`${modo.avisoEquipe} pendência(s) na área da equipe`} />}
             </button>
           </div>
         )}

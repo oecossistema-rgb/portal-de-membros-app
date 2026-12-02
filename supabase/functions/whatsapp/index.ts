@@ -49,6 +49,14 @@ async function zapi(rota: string, corpo: Reg): Promise<{ ok: boolean; id?: strin
     return r.ok ? { ok: true, id: j.messageId || j.zaapId || j.id } : { ok: false, erro: `Z-API ${r.status}` };
   } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
 }
+async function zapiGet(rota: string, tratar: (j: unknown) => unknown): Promise<Reg> {
+  const inst = Deno.env.get("ZAPI_INSTANCE_ID"), tok = Deno.env.get("ZAPI_TOKEN"), cli = Deno.env.get("ZAPI_CLIENT_TOKEN");
+  if (!inst || !tok || !cli) return { erro: "credenciais da Z-API não configuradas" };
+  const r = await fetch(`https://api.z-api.io/instances/${inst}/token/${tok}/${rota}`, { headers: { "Client-Token": cli } });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) return { erro: `Z-API ${r.status}`, detalhe: JSON.stringify(j).slice(0, 300) };
+  return { ok: true, dados: tratar(j) };
+}
 // Texto, imagem (com legenda) ou documento (com legenda).
 async function enviar(telefone: string, texto: string, midia?: { url?: string | null; tipo?: string | null; nome?: string | null }) {
   const phone = telefoneZapi(telefone);
@@ -283,6 +291,9 @@ Deno.serve(async (req) => {
       if (c.oferta_nova) return resp(200, await ofertaNova(String(c.oferta_nova)));
       if (c.pedido_ajuda) return resp(200, await pedidoAjuda(String(c.pedido_ajuda)));
       if (c.aviso_claude) return resp(200, await avisoClaude(String(c.aviso_claude)));
+      // Leitura (só leitura) da Z-API para montar as ofertas a partir do grupo dos membros (02/12/2026).
+      if (c.ler === "grupos") return resp(200, await zapiGet("chats?page=1&pageSize=200", (j) => (Array.isArray(j) ? j : []).filter((x: Reg) => x.isGroup).map((x: Reg) => ({ id: x.phone, nome: x.name, ultima: x.lastMessageTime }))));
+      if (c.ler === "mensagens" && /^[0-9-]+(-group)?$/.test(String(c.grupo || ""))) return resp(200, await zapiGet(`chat-messages/${c.grupo}?amount=${Math.min(Number(c.quantidade) || 500, 1000)}`, (j) => j));
       return resp(400, { erro: "pedido inválido" });
     }
     // ---- administradores ----

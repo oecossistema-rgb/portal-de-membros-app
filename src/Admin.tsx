@@ -17,7 +17,7 @@ import { PainelAdmin } from "./PainelAdmin";
 import { VisaoGeralAdmin } from "./VisaoGeralAdmin";
 import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
-import { Abas, Cabecalho } from "./Cabecalho";
+import { Abas, Cabecalho, MaisAcoes } from "./Cabecalho";
 
 type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento";
 
@@ -313,20 +313,16 @@ function AdminMembros() {
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
         <input style={{ ...ui.input, flex: "1 1 260px" }} placeholder="Buscar por nome, e-mail ou empresa..." value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setEditando({ ...MEMBRO_VAZIO }); }}>+ Novo membro</button>
-        <button style={ui.botaoSecundario} onClick={gerarPendentes} disabled={!!gerandoLote}>{gerandoLote || "Gerar resumos pendentes (IA)"}</button>
-        <button style={ui.botaoSecundario} onClick={gerarOportunidades} disabled={!!gerandoLote}>{gerandoLote ? "Aguarde..." : "Gerar oportunidades (IA)"}</button>
-        <button style={ui.botaoSecundario} onClick={baixarPlanilha} disabled={baixando}>{baixando ? "Gerando planilha..." : "Baixar planilha (Excel)"}</button>
+        <MaisAcoes itens={[
+          { t: gerandoLote || "Gerar resumos pendentes (IA)", f: gerarPendentes, desligado: !!gerandoLote },
+          { t: gerandoLote ? "Aguarde..." : "Gerar oportunidades (IA)", f: gerarOportunidades, desligado: !!gerandoLote },
+          { t: baixando ? "Gerando planilha..." : "Baixar planilha (Excel)", f: baixarPlanilha, desligado: baixando },
+        ]} />
       </div>
       {aAprovar > 0 && <div style={{ ...ui.aviso, textAlign: "left", padding: "12px 16px", marginBottom: 12, borderColor: "var(--p-line)", background: "rgba(242,193,78,.08)" }}>
         <strong>{aAprovar}</strong> resumo(s) aguardando sua aprovação. Abra o membro em "Onboarding" para revisar.
       </div>}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-        {chips.map(([id, r, n]) => (
-          <button key={id} onClick={() => setFiltro(id)} style={{ ...ui.botaoSecundario, borderRadius: 100, padding: "6px 14px", ...(filtro === id ? { background: "color-mix(in srgb, var(--p-accent) 12%, transparent)", borderColor: "var(--p-accent)" } : {}) }}>
-            {r} <span style={{ color: "var(--p-accent)" }}>({n})</span>
-          </button>
-        ))}
-      </div>
+      <Abas itens={chips} ativa={filtro} onTrocar={setFiltro} />
 
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
       {carregando ? <div style={ui.aviso}>Carregando...</div> : visiveis.length === 0 ? <div style={ui.aviso}>Nenhum membro nesta lista.</div> : (
@@ -354,10 +350,12 @@ function AdminMembros() {
                 </div>
               )}
             </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button style={ui.botaoSecundario} onClick={() => { setAbaOnb("resumo"); setVendoOnboarding(m); }}>Onboarding</button>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando({ ...m }); }}>Editar</button>
-              <button style={ui.botaoPerigo} onClick={() => excluir(m)}>Excluir</button>
+              <MaisAcoes itens={[
+                { t: "Onboarding e resumo do perfil", f: () => { setAbaOnb("resumo"); setVendoOnboarding(m); } },
+                { t: "Excluir membro", f: () => excluir(m), perigo: true },
+              ]} />
             </div>
           </div>
         ))

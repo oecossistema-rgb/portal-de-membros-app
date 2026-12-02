@@ -4,7 +4,7 @@
 // Os dados pessoais e os PDFs só aparecem para administradores (armazenamento privado, link temporário).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "./Visao";
-import { Etiqueta } from "./Cabecalho";
+import { Abas, Etiqueta } from "./Cabecalho";
 import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
 import { supabase } from "./supabase";
@@ -151,15 +151,8 @@ export function AdminContratos() {
 
   return (
     <main style={ui.largo}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 14 }}>
-        {(["aguardando_formulario", "revisao", "enviado", "assinado"] as const).map((s) => (
-          <button key={s} onClick={() => setFiltro(filtro === s ? "todos" : s)}
-            style={{ ...ui.cartao, marginBottom: 0, padding: "14px 16px", textAlign: "left", cursor: "pointer", outline: filtro === s ? "2px solid var(--p-accent)" : "none" }}>
-            <div style={{ fontSize: 26, fontWeight: 750, color: ROTULO[s].cor }}>{contagem[s] || 0}</div>
-            <div style={{ fontSize: 13, color: "var(--p-muted)" }}>{ROTULO[s].t}</div>
-          </button>
-        ))}
-      </div>
+      <Abas itens={[["todos", "Todos", contratos.filter((x) => x.status !== "cancelado").length], ...(["revisao", "enviado", "aguardando_formulario", "assinado"] as const).map((st) => [st, ROTULO[st].t, contagem[st] || 0] as const)]}
+        ativa={filtro} onTrocar={(f) => setFiltro(f as Status | "todos")} />
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
         <input style={{ ...ui.input, flex: "1 1 260px" }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setNovo(""); }}>+ Enviar formulário do contrato</button>

@@ -33,6 +33,7 @@ export const CSS_V = `
 .pv-subs{ display:none; flex-direction:column; gap:2px; margin:0 0 4px 21px; padding-left:10px; border-left:1px solid var(--p-line2) }
 .pv-grupo.aberto .pv-subs{ display:flex }
 .pv-sub{ padding:7px 10px; font-size:13.5px }
+.pv-secao{ font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--p-muted); padding:18px 12px 6px; border-top:1px solid var(--p-line); margin-top:10px }
 .pv-main{ min-width:0; display:flex; flex-direction:column }
 .pv-top{ height:60px; display:flex; align-items:center; gap:18px; padding:0 32px; border-bottom:1px solid var(--p-line); background:var(--p-top); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); position:sticky; top:0; z-index:20 }
 .pv-busca{ flex:0 1 460px; margin:0 auto; display:flex; align-items:center; gap:10px; height:36px; border-radius:10px; background:var(--p-hover); border:1px solid transparent; padding:0 12px; color:var(--p-muted); transition:border-color .15s, background .15s }
@@ -93,7 +94,7 @@ export const CSS_V = `
   .pv-side .pv-item.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
   .pv-side .pv-item.on svg{ color:var(--p-on-accent) }
   .pv-side .pv-item.off{ display:none }
-  .pv-side .pv-grupo, .pv-side .pv-subs{ display:contents !important } .pv-side .pv-grupo-tit{ display:none !important }
+  .pv-side .pv-grupo, .pv-side .pv-subs{ display:contents !important } .pv-side .pv-grupo-tit, .pv-side .pv-secao{ display:none !important }
   .pv-side .pv-sub{ padding:10px 16px; font-size:14.5px }
   .pv-kpis{ grid-template-columns:repeat(2,1fr) } .pv-ops{ grid-template-columns:1fr } .pv-top{ padding:0 14px } .pv-conteudo{ padding:18px 14px 28px }
   .pv-quem-txt{ display:none !important }
@@ -157,9 +158,10 @@ export function Avatar({ src, nome, tam = 54, raio = 12 }: { src?: string | null
   return <span style={{ ...base, background: "var(--p-accent-bg)", color: "var(--p-accent-text)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(tam * 0.4), fontWeight: 600 }}>{(nome || "?").trim().charAt(0).toUpperCase()}</span>;
 }
 
-export type ItemMenu = { id: string; titulo: string; icone: IconeV; badge?: number; pronto?: boolean };
+export type ItemMenu = { id: string; titulo: string; icone: IconeV; badge?: number; badgeCor?: string; pronto?: boolean };
 // Menu agrupado (Fase 2 · Etapa 2, 28/11/2026): grupos com submenu. Grupo de um item só vira item direto.
-export type GrupoMenu = { titulo: string; icone: IconeV; itens: ItemMenu[] };
+// "secao": rótulo pequeno antes do grupo (ex.: EQUIPE), separando a área da equipe da área do membro.
+export type GrupoMenu = { titulo: string; icone: IconeV; itens: ItemMenu[]; secao?: string; chave?: string };
 
 export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, children }: {
   itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null;
@@ -168,7 +170,7 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
   const [menuUser, setMenuUser] = useState(false);
   // Grupos abertos: o grupo da página atual abre sozinho; os outros abrem e fecham no clique.
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
-  const grupoAtivo = itens.find((g) => g.itens.some((i) => i.id === ativo))?.titulo;
+  const grupoAtivo = (() => { const g = itens.find((g) => g.itens.some((i) => i.id === ativo)); return g ? (g.chave || g.titulo) : undefined; })();
   useEffect(() => { if (grupoAtivo) setAbertos((a) => a.has(grupoAtivo) ? a : new Set(a).add(grupoAtivo)); }, [grupoAtivo]);
   const alternar = (t: string) => setAbertos((a) => { const n = new Set(a); if (n.has(t)) n.delete(t); else n.add(t); return n; });
   const [tema, setTema] = useState<Tema>(() => temaAtual());
@@ -193,15 +195,18 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
             <button key={it.id} className={`pv-item${sub ? " pv-sub" : ""}${ativo === it.id ? " on" : ""}`} onClick={() => onIr(it.id)}>
               <Ic n={it.icone} t={sub ? 16 : 18} />
               <span style={{ flex: 1 }}>{it.titulo}</span>
-              {!!it.badge && <span style={{ background: V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{it.badge}</span>}
+              {!!it.badge && <span style={{ background: it.badgeCor || V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{it.badge}</span>}
             </button>
           );
-          if (visiveis.length === 1) return <div key={gi} className="pv-grupo">{botao(visiveis[0], false)}</div>;
-          const aberto = abertos.has(g.titulo);
+          const rotulo = g.secao ? <div className="pv-secao">{g.secao}</div> : null;
+          const chave = g.chave || g.titulo;
+          if (visiveis.length === 1) return <div key={gi} className="pv-grupo">{rotulo}{botao(visiveis[0], false)}</div>;
+          const aberto = abertos.has(chave);
           const badge = visiveis.reduce((s, i) => s + (i.badge || 0), 0);
           return (
             <div key={gi} className={`pv-grupo${aberto ? " aberto" : ""}`}>
-              <button className={`pv-item pv-grupo-tit${grupoAtivo === g.titulo ? " dentro" : ""}`} aria-expanded={aberto} onClick={() => alternar(g.titulo)}>
+              {rotulo}
+              <button className={`pv-item pv-grupo-tit${grupoAtivo === chave ? " dentro" : ""}`} aria-expanded={aberto} onClick={() => alternar(chave)}>
                 <Ic n={g.icone} />
                 <span style={{ flex: 1 }}>{g.titulo}</span>
                 {!aberto && badge > 0 && <span style={{ background: V.verde, color: "var(--p-on-accent)", borderRadius: 100, fontSize: 10.5, fontWeight: 700, padding: "1px 7px" }}>{badge}</span>}

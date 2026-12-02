@@ -12,7 +12,7 @@ import { useState, useMemo, useEffect, type ReactNode, type ChangeEvent, type In
 import { supabase } from "./supabase";
 import Membros from "./Membros";
 import MeuPerfil from "./MeuPerfil";
-import Admin from "./Admin";
+import Admin, { ABAS_ADMIN, MENU_ADMIN, useContagensAdmin, type AbaAdmin } from "./Admin";
 import { contarSolicitacoes } from "./Solicitacoes";
 import Onboarding from "./Onboarding";
 import ContratoPendente from "./ContratoPendente";
@@ -873,11 +873,16 @@ function PortalConteudo({ membro, onSair }) {
   const [avisoEvento, setAvisoEvento] = useState("");
   const [secao, setSecao] = useState<Secao>(secoesValidas.includes(hashInicial) ? hashInicial : (membro.equipe ? "admin" : "visao"));
 
-  const mudarSecao = (novaSecao: Secao) => {
+  // Administração com submenu na barra lateral (visual novo, 01/12/2026): #admin/<aba>.
+  const abaDoHash = window.location.hash.replace("#", "").split("/");
+  const [adminAba, setAdminAba] = useState<AbaAdmin>(abaDoHash[0] === "admin" && ABAS_ADMIN.includes(abaDoHash[1] as AbaAdmin) ? abaDoHash[1] as AbaAdmin : "visao");
+  const mudarSecao = (novaSecao: Secao, aba?: AbaAdmin) => {
     setSecao(novaSecao);
-    window.location.hash = novaSecao;
+    if (novaSecao === "admin") { const a = aba || adminAba; setAdminAba(a); window.location.hash = `admin/${a}`; }
+    else window.location.hash = novaSecao;
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const contagens = useContagensAdmin(!!membro.isAdmin && !verComo, `${secao}/${adminAba}`);
   useEffect(() => {
     async function carregarConfirmacoes() {
       const { data: authData, error: authError } =
@@ -1026,13 +1031,20 @@ function PortalConteudo({ membro, onSair }) {
           { id: "cultura", titulo: "Cultura", icone: "escudo" as const },
           { id: "regras", titulo: "Regras do Grupo", icone: "info" as const },
         ] },
-        ...(membro.isAdmin && !verComo ? [{ titulo: "Equipe", icone: "engrenagem" as const, itens: [
-          { id: "admin", titulo: "Administração", icone: "engrenagem" as const, badge: solicitacoesAbertas },
-          { id: "vercomo", titulo: "Ver como membro", icone: "olho" as const },
-        ] }] : []),
+        // Área da equipe: grupos com submenu, separados da área do membro pelo rótulo EQUIPE.
+        ...(membro.isAdmin && !verComo ? MENU_ADMIN.map((g, i) => ({
+          titulo: g.grupo, chave: `admin-${g.grupo}`, icone: g.icone, ...(i === 0 ? { secao: "Equipe" } : {}),
+          itens: [
+            ...g.itens.map((it) => ({
+              id: `admin:${it.aba}`, titulo: it.titulo, icone: g.icone,
+              ...(it.aba === "visao" ? { badge: solicitacoesAbertas } : it.aba === "whatsapp" ? { badge: contagens.naoLidas, badgeCor: "#25D366" } : it.aba === "sistema" ? { badge: contagens.problemas, badgeCor: "var(--p-danger)" } : {}),
+            })),
+            ...(g.grupo === "Configurações" ? [{ id: "vercomo", titulo: "Ver como membro", icone: "olho" as const }] : []),
+          ],
+        })) : []),
       ])}
-      ativo={secao}
-      onIr={(id) => { if (id === "vercomo") { setEscolhendo(true); return; } if (secoesValidas.includes(id as Secao)) mudarSecao(id as Secao); }}
+      ativo={secao === "admin" ? `admin:${adminAba}` : secao}
+      onIr={(id) => { if (id === "vercomo") { setEscolhendo(true); return; } if (id.startsWith("admin:")) { mudarSecao("admin", id.slice(6) as AbaAdmin); return; } if (secoesValidas.includes(id as Secao)) mudarSecao(id as Secao); }}
       nome={verComo ? verComo.nome : membro.nome}
       papel={verComo ? "Membro Master" : membro.equipe ? "Equipe Ecossistema" : membro.isAdmin ? "Membro Master · Admin" : "Membro Master"}
       foto={verComo ? verComo.foto : membro.foto}
@@ -1073,7 +1085,7 @@ function PortalConteudo({ membro, onSair }) {
       {secao === "membros" && <Membros busca={buscaGeral} admin={membro.isAdmin && !verComo} />}
       {secao === "painel" && (verComo ? <OportunidadesDoMembro key={verComo.id} membroId={verComo.id} nome={verComo.nome} /> : <PainelMembro userId={membro.userId} nome={membro.nome} />)}
       {secao === "perfil" && !verComo && <MeuPerfil userId={membro.userId} equipe={membro.equipe} />}
-      {secao === "admin" && membro.isAdmin && !verComo && <Admin onSolicitacoes={atualizarSolicitacoes} onVerComo={() => setEscolhendo(true)} />}
+      {secao === "admin" && membro.isAdmin && !verComo && <Admin aba={adminAba} onAba={(a) => mudarSecao("admin", a)} onSolicitacoes={atualizarSolicitacoes} />}
       {escolhendo && <EscolherMembro onFechar={() => setEscolhendo(false)} onEscolher={(m) => { setVerComo(m); setEscolhendo(false); mudarSecao("visao"); }} />}
       {secao === "entregas" && <SecaoEntregas />}
       {secao === "cultura" && <SecaoCultura />}

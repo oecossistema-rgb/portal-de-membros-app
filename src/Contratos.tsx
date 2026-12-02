@@ -3,6 +3,8 @@
 //   (Autentique: membro, Mennandro e testemunhas) -> Assinado (aí o membro recebe as boas-vindas do portal).
 // Os dados pessoais e os PDFs só aparecem para administradores (armazenamento privado, link temporário).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Avatar } from "./Visao";
+import { Etiqueta } from "./Cabecalho";
 import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
 import { supabase } from "./supabase";
@@ -10,7 +12,7 @@ import { ui } from "./ui";
 
 type Status = "aguardando_formulario" | "revisao" | "rascunho" | "enviado" | "assinado" | "cancelado";
 type Assinatura = { nome: string; email?: string | null; papel: string; link: string | null; assinado_em: string | null; recusado_em: string | null; avisado: boolean; aviso?: string | null };
-type Contrato = {
+export type Contrato = {
   id: string; membro_id: string; status: Status; token: string; texto: string | null; socio: boolean;
   arquivo_path: string | null; assinado_path: string | null; enviado_em: string | null; assinado_em: string | null;
   formulario_enviado_em: string | null; formulario_respondido_em: string | null; whatsapp_erro: string | null;
@@ -257,7 +259,7 @@ export function AdminContratos() {
       )}
 
       {contratoAberto && (
-        <TelaContrato c={contratoAberto} nome={membro(contratoAberto.membro_id)?.nome || "Membro"} msg={msg} ocupado={ocupado === contratoAberto.id}
+        <TelaContrato c={contratoAberto} nome={membro(contratoAberto.membro_id)?.nome || "Membro"} foto={membro(contratoAberto.membro_id)?.foto_url} empresa={membro(contratoAberto.membro_id)?.empresa} msg={msg} ocupado={ocupado === contratoAberto.id}
           onFechar={() => { setAberto(null); setMsg(null); }} onAcao={acao} onCopiar={copiar} onSalvo={carregar} setMsg={setMsg} />
       )}
       {/* Todo aviso (erro ou sucesso) aparece fixo no rodapé, à vista mesmo com a tela rolada. */}
@@ -345,14 +347,20 @@ function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Pro
   );
 }
 
-function TelaContrato({ c, nome, msg, ocupado, onFechar, onAcao, onCopiar, onSalvo, setMsg }: {
-  c: Contrato; nome: string; msg: { tipo: "ok" | "erro"; texto: string } | null; ocupado: boolean;
+export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, onAcao, onCopiar, onSalvo, setMsg }: {
+  c: Contrato; nome: string; foto?: string | null; empresa?: string | null; msg: { tipo: "ok" | "erro"; texto: string } | null; ocupado: boolean;
   onFechar: () => void; onAcao: (c: Contrato, corpo: Record<string, unknown>, ok: string) => Promise<unknown>;
   onCopiar: (t: string) => void; onSalvo: () => Promise<void>; setMsg: (m: { tipo: "ok" | "erro"; texto: string } | null) => void;
 }) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(c.texto || "");
   const [salvando, setSalvando] = useState(false);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { // fecha o menu "⋯" ao clicar fora
+    if (!menu) return;
+    const f = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".tc-menu, .tc-mais")) setMenu(false); };
+    document.addEventListener("click", f); return () => document.removeEventListener("click", f);
+  }, [menu]);
   useEffect(() => { if (!editando) setTexto(c.texto || ""); }, [c.texto, editando]);
   useEffect(() => {
     const b = document.body, antes = b.style.overflow; b.style.overflow = "hidden";
@@ -378,36 +386,57 @@ function TelaContrato({ c, nome, msg, ocupado, onFechar, onAcao, onCopiar, onSal
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "var(--p-bg)", display: "flex", flexDirection: "column" }} role="dialog" aria-modal="true" aria-label={`Contrato de ${nome}`}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid var(--p-line)", background: "var(--p-card)", flexWrap: "wrap" }}>
-        <button style={ui.botaoSecundario} onClick={() => (editando && texto !== c.texto && !confirm("Sair sem salvar as alterações?")) ? null : onFechar()}>← Voltar</button>
+      <style>{CSS_TC}</style>
+      {/* Barra de cima (visual novo, 01/12/2026): seta de voltar, foto e nome, situação em etiqueta,
+          um único botão principal e o resto das ações no menu "⋯". */}
+      <div className="tc-barra">
+        <button className="tc-voltar" aria-label="Voltar para a lista de contratos" title="Voltar" onClick={() => (editando && texto !== c.texto && !confirm("Sair sem salvar as alterações?")) ? null : onFechar()}>←</button>
+        <Avatar src={foto} nome={nome} tam={42} raio="50%" />
         <div style={{ flex: "1 1 200px", minWidth: 0 }}>
-          <div style={{ fontWeight: 700, color: "var(--p-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Contrato · {nome}</div>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: ROTULO[c.status].cor }}>{ROTULO[c.status].t}</div>
+          <div className="tc-nome">{nome}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
+            <Etiqueta cor={ROTULO[c.status].cor}>{ROTULO[c.status].t}</Etiqueta>
+            {c.renovacao_de && <Etiqueta cor="var(--p-accent-text)">Renovação</Etiqueta>}
+            {empresa && <span className="tc-empresa">{empresa}</span>}
+          </div>
         </div>
-        {c.status === "revisao" && !editando && <>
-          <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando(true); }}>Editar</button>
-          <button className="cta-btn" style={{ ...ui.botao, padding: "9px 18px", fontSize: 14 }} disabled={ocupado} onClick={() => {
-            if (confirm(`Enviar o contrato de ${nome} para assinatura?\n\nVai para a Autentique e cada assinante (membro, Mennandro e testemunhas) recebe o link no WhatsApp.`))
-              onAcao(c, { acao: "enviar", id: c.id }, "Contrato enviado para assinatura.");
-          }}>{ocupado ? "Enviando..." : "Enviar para assinatura"}</button>
-        </>}
-        {editando && <>
-          <button style={ui.botaoSecundario} onClick={() => { setTexto(c.texto || ""); setEditando(false); }}>Descartar</button>
-          <button className="cta-btn" style={{ ...ui.botao, padding: "9px 18px", fontSize: 14 }} disabled={salvando} onClick={salvar}>{salvando ? "Salvando..." : "Salvar"}</button>
-        </>}
-        {c.status === "enviado" && <>
-          <button style={ui.botaoSecundario} disabled={ocupado} onClick={() => onAcao(c, { acao: "verificar", id: c.id }, "Assinaturas atualizadas.")}>Atualizar</button>
-          <button style={ui.botaoSecundario} disabled={ocupado} onClick={() => onAcao(c, { acao: "reenviar_assinatura", id: c.id }, "Links reenviados no WhatsApp para quem ainda não assinou.")}>Reenviar links</button>
-        </>}
-        {c.autentique_id && (c.status === "enviado" || c.status === "assinado") && (
-          // Abre o documento no painel da Autentique (login da conta do Ecossistema) para conferir as assinaturas lá.
-          <a style={{ ...ui.botaoSecundario, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
-            href={`https://painel.autentique.com.br/documentos/${c.autentique_id}`} target="_blank" rel="noopener noreferrer">
-            Verificar assinaturas ↗
-          </a>
-        )}
-        {c.arquivo_path && c.status !== "revisao" &&<button style={ui.botaoSecundario} onClick={() => abrirPdf(c.arquivo_path!)}>PDF enviado</button>}
-        {c.assinado_path && <button className="cta-btn" style={{ ...ui.botao, padding: "9px 18px", fontSize: 14 }} onClick={() => abrirPdf(c.assinado_path!)}>PDF assinado</button>}
+        <div className="tc-acoes">
+          {c.status === "revisao" && !editando && (
+            <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} disabled={ocupado} onClick={() => {
+              if (confirm(`Enviar o contrato de ${nome} para assinatura?\n\nVai para a Autentique e cada assinante (membro, Mennandro e testemunhas) recebe o link no WhatsApp.`))
+                onAcao(c, { acao: "enviar", id: c.id }, "Contrato enviado para assinatura.");
+            }}>{ocupado ? "Enviando..." : "Enviar para assinatura"}</button>
+          )}
+          {editando && <>
+            <button style={ui.botaoSecundario} onClick={() => { setTexto(c.texto || ""); setEditando(false); }}>Descartar</button>
+            <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} disabled={salvando} onClick={salvar}>{salvando ? "Salvando..." : "Salvar texto"}</button>
+          </>}
+          {c.status === "enviado" && (
+            <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} disabled={ocupado} onClick={() => onAcao(c, { acao: "verificar", id: c.id }, "Assinaturas atualizadas.")}>{ocupado ? "Atualizando..." : "Atualizar assinaturas"}</button>
+          )}
+          {c.status === "assinado" && c.assinado_path && (
+            <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} onClick={() => abrirPdf(c.assinado_path!)}>PDF assinado</button>
+          )}
+          {!editando && (() => {
+            const extras: [string, () => void][] = [
+              ...(c.status === "revisao" ? [["Editar texto do contrato", () => { setMsg(null); setEditando(true); setMenu(false); }] as [string, () => void]] : []),
+              ...(c.status === "enviado" ? [["Reenviar links de assinatura", () => { setMenu(false); onAcao(c, { acao: "reenviar_assinatura", id: c.id }, "Links reenviados no WhatsApp para quem ainda não assinou."); }] as [string, () => void]] : []),
+              ...(c.autentique_id && (c.status === "enviado" || c.status === "assinado") ? [["Verificar na Autentique ↗", () => { setMenu(false); window.open(`https://painel.autentique.com.br/documentos/${c.autentique_id}`, "_blank", "noopener"); }] as [string, () => void]] : []),
+              ...(c.arquivo_path && c.status !== "revisao" ? [["PDF enviado", () => { setMenu(false); abrirPdf(c.arquivo_path!); }] as [string, () => void]] : []),
+            ];
+            if (!extras.length) return null;
+            return (
+              <div style={{ position: "relative" }}>
+                <button className="tc-mais" aria-label="Mais ações" aria-expanded={menu} onClick={() => setMenu(!menu)}>⋯</button>
+                {menu && (
+                  <div className="tc-menu" role="menu">
+                    {extras.map(([t, f]) => <button key={t} role="menuitem" onClick={f}>{t}</button>)}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "18px 16px 40px" }}>
@@ -432,14 +461,11 @@ function TelaContrato({ c, nome, msg, ocupado, onFechar, onAcao, onCopiar, onSal
             </div>
           )}
           {c.status === "revisao" && !editando && c.dados && <DadosContrato key={`${c.id}-${c.atualizado_em}`} c={c} onSalvo={onSalvo} setMsg={setMsg} />}
-          {c.status === "revisao" && !editando && c.renovacao_de && (
-            <div style={{ ...ui.aviso, margin: "0 0 12px" }}>
-              <b>Renovação (sem taxa de adesão).</b> Ajuste os dados no quadro acima e clique em <b>Gerar contrato</b>. Para mudar uma cláusula, use <b>Editar</b> no texto. O portal só deixa enviar quando não houver mais nenhum <b style={{ color: "#C62828" }}>____</b>.
-            </div>
-          )}
           {c.status === "revisao" && !editando && (
-            <div style={{ fontSize: 13.5, color: "var(--p-muted)", margin: "0 0 12px" }}>
-              Confira o contrato. O que está <b style={{ color: "#C62828" }}>em vermelho</b> muda de um membro para outro (dados do membro, valores e data): revise com atenção. Se precisar mudar algo, clique em <b>Editar</b>. Depois é só <b>Enviar para assinatura</b>.
+            <div className="tc-guia">
+              <b>{c.renovacao_de ? "Renovação, sem taxa de adesão." : "Contrato em revisão."}</b>{" "}
+              Confira os dados acima e o texto abaixo; o que está <b style={{ color: "#C62828" }}>em vermelho</b> muda de um membro para outro.
+              Para mudar uma cláusula, use <b>⋯ › Editar texto do contrato</b>. O envio só libera quando não houver nenhum <b style={{ color: "#C62828" }}>____</b>.
             </div>
           )}
           {editando ? (
@@ -473,3 +499,18 @@ function TelaContrato({ c, nome, msg, ocupado, onFechar, onAcao, onCopiar, onSal
     </div>
   );
 }
+
+const CSS_TC = `
+.tc-barra{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);border-bottom:1px solid var(--p-line);background:var(--p-card);box-shadow:0 6px 18px -14px rgba(0,0,0,.35);flex-wrap:wrap}
+.tc-voltar{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
+.tc-voltar:hover,.tc-mais:hover{background:var(--p-card2)}
+.tc-nome{font-size:19px;font-weight:750;letter-spacing:-.015em;color:var(--p-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-empresa{font-size:13px;color:var(--p-muted)}
+.tc-acoes{display:flex;align-items:center;gap:10px;margin-left:auto}
+.tc-mais{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:20px;line-height:1;cursor:pointer}
+.tc-menu{position:absolute;right:0;top:46px;min-width:240px;background:var(--p-card);border:1px solid var(--p-line);border-radius:14px;box-shadow:var(--p-shadow);padding:6px;z-index:5;display:flex;flex-direction:column}
+.tc-menu button{background:none;border:0;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px;color:var(--p-text);cursor:pointer}
+.tc-menu button:hover{background:var(--p-card2)}
+.tc-guia{font-size:14px;line-height:1.55;color:var(--p-text2);background:color-mix(in srgb,var(--p-accent) 6%,var(--p-card));border:1px solid color-mix(in srgb,var(--p-accent) 25%,transparent);border-left:4px solid var(--p-accent);border-radius:14px;padding:12px 16px;margin:0 0 14px}
+@media (max-width:640px){.tc-acoes{margin-left:0;width:100%}.tc-acoes .cta-btn{flex:1}}
+`;

@@ -17,6 +17,7 @@ import { PainelAdmin } from "./PainelAdmin";
 import { VisaoGeralAdmin } from "./VisaoGeralAdmin";
 import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
+import { Cabecalho } from "./Cabecalho";
 
 type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento";
 
@@ -82,33 +83,58 @@ function dataCurta(iso: string) {
   return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export default function Admin({ onSolicitacoes, onVerComo }: { onSolicitacoes?: () => void; onVerComo?: () => void } = {}) {
-  const [aba, setAba] = useState<Aba>("visao");
-  // Quantos problemas abertos o vigia encontrou (bolinha vermelha na aba Saúde do sistema).
+export type AbaAdmin = Aba;
+// Menu da Administração (visual novo, aprovado em 01/12/2026): os 12 botões viraram grupos com submenu na barra lateral.
+export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto" | "cal" | "play" | "engrenagem"; itens: { aba: Aba; titulo: string; descricao: string }[] }[] = [
+  { grupo: "Painel", icone: "grafico", itens: [
+    { aba: "visao", titulo: "Visão geral", descricao: "O que precisa da equipe hoje: acessos pendentes, contratos, mensagens e números do portal." },
+    { aba: "sistema", titulo: "Saúde do sistema", descricao: "Rotinas automáticas, integrações e erros encontrados pelo vigia, com o que fazer em cada caso." },
+  ] },
+  { grupo: "Membros", icone: "pessoas", itens: [
+    { aba: "membros", titulo: "Membros", descricao: "Quem tem acesso ao portal, perfis, onboarding e oportunidades de cada membro." },
+    { aba: "contratos", titulo: "Contratos", descricao: "Formulário, revisão, assinatura, vigência e renovação dos contratos dos membros." },
+    { aba: "acompanhamento", titulo: "Carteiras e reuniões", descricao: "Carteira de cada mentor, reuniões, resumos do Zoom e o termômetro de cada membro." },
+  ] },
+  { grupo: "Relacionamento", icone: "aperto", itens: [
+    { aba: "whatsapp", titulo: "WhatsApp", descricao: "Conversas com os membros e disparos pelo WhatsApp do Ecossistema." },
+    { aba: "pesquisas", titulo: "Pesquisas", descricao: "Criar, publicar e acompanhar as respostas das pesquisas com os membros." },
+    { aba: "indicacoes", titulo: "Indicações e Cashback", descricao: "Indicações dos membros, ligação com o Kommo, pagamentos da Greenn e saldos de cashback." },
+  ] },
+  { grupo: "Eventos", icone: "cal", itens: [
+    { aba: "eventos", titulo: "Eventos", descricao: "Agenda de encontros do Ecossistema: datas, locais, vagas e textos." },
+    { aba: "presencas", titulo: "Presenças", descricao: "Quem confirmou presença em cada evento." },
+  ] },
+  { grupo: "Conteúdo", icone: "play", itens: [
+    { aba: "conteudo", titulo: "Conteúdo", descricao: "Vídeos, podcasts, galeria e materiais que os membros veem no portal." },
+  ] },
+  { grupo: "Configurações", icone: "engrenagem", itens: [
+    { aba: "acessos", titulo: "Acessos da equipe", descricao: "Setores, permissões de cada pessoa da equipe e registro de atividades." },
+  ] },
+];
+export const ABAS_ADMIN = MENU_ADMIN.flatMap((g) => g.itens.map((i) => i.aba));
+
+// Números que aparecem no menu: mensagens não lidas (WhatsApp) e problemas abertos (Saúde do sistema).
+export function useContagensAdmin(ativo: boolean, gatilho: unknown) {
   const [problemas, setProblemas] = useState(0);
+  const [naoLidas, setNaoLidas] = useState(0);
   useEffect(() => {
+    if (!ativo) return;
     supabase.from("portal_alertas").select("chave", { count: "exact", head: true }).is("resolvido_em", null).then(({ count }) => setProblemas(count || 0));
     supabase.from("wa_mensagens").select("id", { count: "exact", head: true }).eq("direcao", "entrada").eq("lida", false).then(({ count }) => setNaoLidas(count || 0));
-  }, [aba]);
-  const [naoLidas, setNaoLidas] = useState(0); // mensagens de membros ainda não vistas (aba WhatsApp)
+  }, [ativo, gatilho]);
+  return { problemas, naoLidas };
+}
+
+export default function Admin({ aba, onAba, onSolicitacoes }: { aba: Aba; onAba: (a: Aba) => void; onSolicitacoes?: () => void }) {
+  const g = MENU_ADMIN.find((x) => x.itens.some((i) => i.aba === aba)) || MENU_ADMIN[0];
+  const item = g.itens.find((i) => i.aba === aba) || g.itens[0];
+  const caminho = g.itens.length > 1 ? ["Equipe", g.grupo, item.titulo] : ["Equipe", item.titulo];
   return (
     <>
-      <section style={ui.hero}>
-        <div style={ui.heroInner}>
-          <div style={ui.heroEyebrow}>Administração</div>
-          <h1 style={ui.heroTitle}>Painel do administrador.</h1>
-          <p style={ui.heroSub}>Gerencie quem tem acesso ao portal, a agenda de eventos, as presenças, o conteúdo e os contratos.</p>
-          {onVerComo && <button style={{ ...ui.botaoSecundario, marginTop: 12 }} onClick={onVerComo}>👁 Ver como membro</button>}
-        </div>
-      </section>
-      <Solicitacoes onMudou={onSolicitacoes} />
-      <div style={{ margin: "14px 0 16px", display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {([["visao", "Visão geral"], ["membros", "Membros"], ["acompanhamento", "Carteiras e reuniões"], ["eventos", "Eventos"], ["presencas", "Presenças"], ["conteudo", "Conteúdo"], ["contratos", "Contratos"], ["indicacoes", "Indicações"], ["pesquisas", "Pesquisas"], ["whatsapp", "WhatsApp"], ["sistema", "Saúde do sistema"], ["acessos", "Acessos da equipe"]] as [Aba, string][]).map(([id, r]) => (
-          <button key={id} onClick={() => setAba(id)} style={{ ...ui.botaoSecundario, borderRadius: 100, padding: "9px 18px", ...(aba === id ? { background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)", color: "var(--p-on-accent)", borderColor: "transparent" } : {}) }}>{r}{id === "whatsapp" && naoLidas > 0 && <span style={{ marginLeft: 6, background: "#25D366", color: "#fff", borderRadius: 99, padding: "0 7px", fontSize: 12, fontWeight: 700 }}>{naoLidas}</span>}{id === "sistema" && problemas > 0 && <span style={{ marginLeft: 6, background: "var(--p-danger)", color: "#fff", borderRadius: 99, padding: "0 7px", fontSize: 12, fontWeight: 700 }}>{problemas}</span>}</button>
-        ))}
-      </div>
-      {aba === "visao" && <VisaoGeralAdmin onIr={setAba} />}
-      {aba === "sistema" && <PainelAdmin onIr={setAba} />}
+      <Cabecalho caminho={caminho} titulo={item.titulo} descricao={item.descricao} />
+      {aba === "visao" && <Solicitacoes onMudou={onSolicitacoes} />}
+      {aba === "visao" && <VisaoGeralAdmin onIr={onAba} />}
+      {aba === "sistema" && <PainelAdmin onIr={onAba} />}
       {aba === "membros" && <AdminMembros />}
       {aba === "eventos" && <AdminEventos />}
       {aba === "presencas" && <AdminPresencas />}
@@ -116,7 +142,7 @@ export default function Admin({ onSolicitacoes, onVerComo }: { onSolicitacoes?: 
       {aba === "contratos" && <AdminContratos />}
       {aba === "indicacoes" && <AdminIndicacoes />}
       {aba === "pesquisas" && <AdminPesquisas />}
-      {aba === "whatsapp" && <AdminWhatsApp onVerPerfil={(id) => { pedirAbrir(`membros/${id}`); setAba("membros"); }} />}
+      {aba === "whatsapp" && <AdminWhatsApp onVerPerfil={(id) => { pedirAbrir(`membros/${id}`); onAba("membros"); }} />}
       {aba === "acessos" && <AdminAcessos />}
       {aba === "acompanhamento" && <AdminAcompanhamento />}
     </>

@@ -99,6 +99,7 @@ const listaTexto = (v: string) => v.split("\n").map((x) => x.replace(/^[-•*\s]
 /* ======================================================================================= */
 export function AdminAcompanhamento({ admin = true }: { admin?: boolean }) {
   const [aba, setAba] = useLembrar<"carteiras" | "reunioes" | "mentores">("acomp-aba", "carteiras");
+  useEffect(() => { const f = () => setAba("reunioes"); window.addEventListener("portal:agendar", f); return () => window.removeEventListener("portal:agendar", f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [mentores, setMentores] = useState<Mentor[]>([]);
   const [ficha, setFicha] = useLembrar<string | null>("acomp-ficha", null);
@@ -213,6 +214,10 @@ function Reunioes({ mentores, linhas, onFicha }: { mentores: Mentor[]; linhas: L
   const [nova, setNova] = useState(false);
   const [agendar, setAgendar] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
+  useEffect(() => { // botão "Agendar reunião" do topo abre o agendamento direto
+    const abrir = () => { try { if (sessionStorage.getItem("portal-lembrar:acomp-agendar") === "true") { sessionStorage.removeItem("portal-lembrar:acomp-agendar"); setAgendar(true); } } catch { /* */ } };
+    abrir(); window.addEventListener("portal:agendar", abrir); return () => window.removeEventListener("portal:agendar", abrir);
+  }, []);
   const nomes = useMemo(() => Object.fromEntries(linhas.map((l) => [l.id, l])), [linhas]);
   const nomeMentor = (id: string | null) => mentores.find((m) => m.membro_id === id)?.membros?.nome || "Mentor não definido";
   async function carregar() {
@@ -605,6 +610,13 @@ export function MinhasReunioes() {
     if (!r?.ok) alert(r?.erro || "Não foi possível desmarcar.");
     carregar();
   }
+  // Botão "Agendar reunião" do topo: rola até o agendamento (ou até a reunião já marcada).
+  useEffect(() => {
+    const ir = () => { let pedir = false; try { pedir = sessionStorage.getItem("portal-lembrar:abrir-agendar") === "true"; sessionStorage.removeItem("portal-lembrar:abrir-agendar"); } catch { /* */ }
+      if (pedir) window.setTimeout(() => document.getElementById("agendar-reuniao")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); };
+    if (d) ir();
+    window.addEventListener("portal:agendar", ir); return () => window.removeEventListener("portal:agendar", ir);
+  }, [d]);
   if (!d) return <div style={ui.aviso}>Carregando…</div>;
   const proxima = d.reunioes.filter((r) => r.status === "agendada" && r.quando > new Date().toISOString()).sort((a, b) => a.quando.localeCompare(b.quando))[0];
   const feitas = d.reunioes.filter((r) => r.status === "realizada");
@@ -630,7 +642,7 @@ export function MinhasReunioes() {
           {waMentor && <a style={{ ...ui.botaoSecundario, textDecoration: "none" }} href={waMentor} target="_blank" rel="noreferrer">Marcar pelo WhatsApp</a>}
         </div> : <div className="ac-mini" style={{ fontSize: 14.5 }}>Seu mentor aparece aqui depois da primeira reunião de acompanhamento. Você já pode agendar abaixo.</div>}
       </div>
-      <Agendar mentorFixo={d.mentor ? { id: d.mentor.id, nome: d.mentor.nome } : null} temMarcada={!!proxima} onFeito={carregar} />
+      <div id="agendar-reuniao"><Agendar mentorFixo={d.mentor ? { id: d.mentor.id, nome: d.mentor.nome } : null} temMarcada={!!proxima} onFeito={carregar} /></div>
       {pendentes.length > 0 && <div className="ac-card">
         <h2 style={{ fontSize: 18 }}>Seus compromissos em aberto</h2>
         {pendentes.map((k) => <div key={k.id} className="ac-comp">

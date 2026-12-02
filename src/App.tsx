@@ -1018,6 +1018,10 @@ function PortalConteudo({ membro, onSair }) {
         avisoEquipe: contagens.problemas + contagens.naoLidas + solicitacoesAbertas,
         onTrocar: (m) => { if (m === "equipe") mudarSecao("admin"); else mudarSecao("visao"); },
       } : undefined}
+      acaoTopo={verComo ? undefined
+        : verReunioes ? { rotulo: "Agendar reunião", onClick: () => { try { sessionStorage.setItem("portal-lembrar:abrir-agendar", "true"); } catch { /* */ } mudarSecao("reunioes"); window.dispatchEvent(new Event("portal:agendar")); } }
+        : membro.isAdmin ? { rotulo: "Agendar reunião", onClick: () => { try { sessionStorage.setItem("portal-lembrar:acomp-aba", JSON.stringify("reunioes")); sessionStorage.setItem("portal-lembrar:acomp-agendar", "true"); } catch { /* */ } mudarSecao("admin", "acompanhamento"); window.dispatchEvent(new Event("portal:agendar")); } }
+        : undefined}
       itens={(membro.isAdmin && !verComo && secao === "admin" ? [] : [
         // Menu do portal no mesmo padrão do menu da equipe (02/12/2026): Visão geral e Membros como itens diretos,
         // os outros em grupos curtos. Um grupo aberto por vez.

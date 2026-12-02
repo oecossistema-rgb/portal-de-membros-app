@@ -33,6 +33,9 @@ export const CSS_V = `
 .pv-subs{ display:none; flex-direction:column; gap:2px; margin:0 0 4px 21px; padding-left:10px; border-left:1px solid var(--p-line2) }
 .pv-grupo.aberto .pv-subs{ display:flex }
 .pv-sub{ padding:7px 12px; font-size:13.5px }
+.pv-acao-topo{ display:inline-flex; align-items:center; gap:8px; background:var(--p-text); color:var(--p-bg); border:0; border-radius:999px; padding:9px 18px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap; flex:none }
+.pv-acao-topo:hover{ opacity:.88 }
+@media (max-width:640px){ .pv-acao-topo span{ display:none } .pv-acao-topo{ padding:9px 11px } }
 .pv-modo{ display:flex; background:var(--p-card2); border:1px solid var(--p-line); border-radius:12px; padding:3px; margin:0 2px 14px }
 .pv-modo button{ flex:1; border:0; background:none; font:inherit; font-size:13.5px; font-weight:600; color:var(--p-muted); padding:8px 6px; border-radius:9px; cursor:pointer; display:inline-flex; justify-content:center; align-items:center; gap:6px }
 .pv-modo button.on{ background:var(--p-card); color:var(--p-text); box-shadow:0 1px 3px rgba(0,0,0,.12) }
@@ -170,8 +173,9 @@ export type GrupoMenu = { titulo: string; icone: IconeV; itens: ItemMenu[]; seca
 // "modo": quem é da equipe troca a barra lateral entre o portal do membro e a área da equipe (01/12/2026),
 // para os dois menus não se misturarem (nomes repetidos como Membros, Eventos e Conteúdo).
 export type ModoMenu = { atual: "portal" | "equipe"; onTrocar: (m: "portal" | "equipe") => void; avisoEquipe?: number };
-export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, modo, children }: {
-  itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null; modo?: ModoMenu;
+// "acaoTopo": botão de destaque no topo, visível em todas as telas (ex.: "Agendar reunião", 02/12/2026).
+export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, modo, acaoTopo, children }: {
+  itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null; modo?: ModoMenu; acaoTopo?: { rotulo: string; onClick: () => void };
   onSair: () => void; busca?: string; onBusca?: (t: string) => void; children: ReactNode;
 }) {
   const [menuUser, setMenuUser] = useState(false);
@@ -247,6 +251,7 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
             <input placeholder="Buscar empresas, membros, oportunidades..." value={busca || ""} onChange={(e) => onBusca?.(e.target.value)} />
             <span className="pv-kbd">Ctrl + K</span>
           </label>
+          {acaoTopo && <button className="pv-acao-topo" onClick={acaoTopo.onClick}><Ic n="cal" t={16} /><span>{acaoTopo.rotulo}</span></button>}
           <button className="pv-tema" title={tema === "escuro" ? "Usar tema claro" : "Usar tema escuro"} aria-label="Trocar tema claro/escuro" onClick={() => setTema(trocarTema())}><Ic n={tema === "escuro" ? "sol" : "lua"} t={17} /></button>
           <Sino onIr={onIr} cor={V.texto} />
           <div className="pv-quem" style={{ position: "relative" }}>

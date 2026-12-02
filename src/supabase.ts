@@ -1,7 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+// Sem as variáveis (ex.: versões de teste do Vercel), usa o endereço e a chave PÚBLICA do projeto.
+// A chave publishable é feita para ficar no navegador: o acesso aos dados é protegido pelas regras (RLS) do banco.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://tpsujbvwpqptrzeqcgcb.supabase.co";
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_5LHCRLXwtqV3EvhsPxY0YA_C2hd2zmV";
 
 export const supabase = createClient(supabaseUrl, supabaseKey);
 

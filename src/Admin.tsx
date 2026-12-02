@@ -484,6 +484,7 @@ function AdminEventos() {
       hora_fim: editando.hora_fim || null,
       video_url: editando.video_url?.trim() || null,
       video_previa_url: editando.video_previa_url?.trim() || null,
+      ...(editando.galeria !== undefined ? { galeria: galeriaParaSalvar(editando.galeria) } : {}),
     };
     const { error } = editando.id
       ? await supabase.from("eventos").update(dados).eq("id", editando.id)
@@ -619,6 +620,7 @@ function AdminEventos() {
           <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "0 0 12px", lineHeight: 1.45 }}>
             Arquivo até 50 MB. Para o card ficar leve, o ideal é um trecho de 10 a 20 segundos, sem som.
           </div>
+          <EditorGaleria galeria={editando.galeria} onChange={(g) => setEditando({ ...editando, galeria: g })} />
           <Caixa marcado={!!editando.inscricoes_abertas} onChange={(v) => setEditando({ ...editando, inscricoes_abertas: v })} texto="Inscrições abertas (membros podem confirmar presença)" />
           <Caixa marcado={!!editando.ativo} onChange={(v) => setEditando({ ...editando, ativo: v })} texto="Visível na agenda" />
           {msg?.tipo === "erro" && <div style={ui.erro}>{msg.texto}</div>}
@@ -754,5 +756,46 @@ function Caixa({ marcado, onChange, texto }: { marcado: boolean; onChange: (v: b
       <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--p-accent)" }} />
       {texto}
     </label>
+  );
+}
+
+
+// ===== Galeria do evento: dias + pastas do Google Drive (fotógrafo/videomaker) =====
+type GaleriaEd = NonNullable<Evento["galeria"]>;
+type DiaEd = { titulo: string; pastas: { nome: string; id: string }[] };
+const idDaPasta = (t: string) => { const m = t.match(/folders\/([A-Za-z0-9_-]{10,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{10,})/); return m ? m[1] : t.trim(); };
+function galeriaParaSalvar(g: GaleriaEd | null | undefined) {
+  if (!g) return null;
+  const dias = ((g.dias || []) as DiaEd[]).map((d) => ({ titulo: d.titulo.trim(), pastas: d.pastas.filter((p) => p.id.trim()).map((p) => ({ nome: p.nome.trim() || "Fotos", id: idDaPasta(p.id) })) })).filter((d) => d.titulo && d.pastas.length);
+  return dias.length ? { ...g, dias } : null;
+}
+function EditorGaleria({ galeria, onChange }: { galeria: GaleriaEd | null | undefined; onChange: (g: GaleriaEd | null) => void }) {
+  const dias = ((galeria?.dias || []) as DiaEd[]);
+  const set = (d: DiaEd[]) => onChange({ ...(galeria || {}), dias: d });
+  const mudaDia = (i: number, f: (d: DiaEd) => DiaEd) => set(dias.map((d, j) => j === i ? f(d) : d));
+  return (
+    <div style={{ border: "1px solid var(--p-line)", borderRadius: 10, padding: "14px 14px 6px", margin: "4px 0 14px" }}>
+      <div style={{ fontWeight: 600, fontSize: 14.5 }}>Galeria de fotos e vídeos</div>
+      <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "2px 0 12px", lineHeight: 1.45 }}>
+        Um bloco por dia do evento. Em cada dia, cole o link da pasta do Google Drive de cada fotógrafo ou videomaker (a pasta precisa estar compartilhada por link). Depois de salvar, use "Atualizar galeria" na lista para o portal ler as fotos.
+      </div>
+      {dias.map((d, i) => (
+        <div key={i} style={{ borderTop: i ? "1px solid var(--p-line)" : 0, paddingTop: i ? 12 : 0, marginBottom: 12 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+            <input aria-label="Nome do dia" style={{ ...ui.input, flex: 1 }} placeholder="Ex.: Dia 1 · Quinta" value={d.titulo} onChange={(e) => mudaDia(i, (x) => ({ ...x, titulo: e.target.value }))} />
+            <button type="button" style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13 }} onClick={() => set(dias.filter((_, j) => j !== i))}>Remover dia</button>
+          </div>
+          {d.pastas.map((p, k) => (
+            <div key={k} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6, flexWrap: "wrap" }}>
+              <input aria-label="Quem fotografou" style={{ ...ui.input, flex: "1 1 140px" }} placeholder="Fotógrafo ou videomaker" value={p.nome} onChange={(e) => mudaDia(i, (x) => ({ ...x, pastas: x.pastas.map((q, m) => m === k ? { ...q, nome: e.target.value } : q) }))} />
+              <input aria-label="Link da pasta do Drive" style={{ ...ui.input, flex: "2 1 220px" }} placeholder="https://drive.google.com/drive/folders/…" value={p.id} onChange={(e) => mudaDia(i, (x) => ({ ...x, pastas: x.pastas.map((q, m) => m === k ? { ...q, id: e.target.value } : q) }))} />
+              <button type="button" aria-label="Remover pasta" style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13 }} onClick={() => mudaDia(i, (x) => ({ ...x, pastas: x.pastas.filter((_, m) => m !== k) }))}>Remover</button>
+            </div>
+          ))}
+          <button type="button" style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13 }} onClick={() => mudaDia(i, (x) => ({ ...x, pastas: [...x.pastas, { nome: "", id: "" }] }))}>+ Pasta do Drive</button>
+        </div>
+      ))}
+      <button type="button" style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13, marginBottom: 8 }} onClick={() => set([...dias, { titulo: `Dia ${dias.length + 1}`, pastas: [{ nome: "", id: "" }] }])}>+ Dia</button>
+    </div>
   );
 }

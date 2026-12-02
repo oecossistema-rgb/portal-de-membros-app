@@ -209,7 +209,15 @@ export function gerarTextoRenovacao(modelo: string, d: Dados): string {
     "6.3. A renovação mantém o ingresso de até 2 (dois) PARTICIPANTES, desde que sejam sócios da mesma empresa ou casal.",
     "6.4. Embora a renovação permita duas cadeiras, o valor deste contrato deverá ser pago individualmente por cada PARTICIPANTE, nos termos desta cláusula.",
   ].join("\n\n");
-  const corpo = modelo.replace("{{CLAUSULA_5_1}}", c51).replace("{{PAGAMENTO}}", bloco).replace("{{DATA}}", dataExtenso());
+  // Renovação não tem entrada: as cláusulas que falam da taxa de adesão como cobrança saem ou viram a versão de renovação (01/12/2026).
+  const corpo = modelo.replace("{{CLAUSULA_5_1}}", c51).replace("{{PAGAMENTO}}", bloco).replace("{{DATA}}", dataExtenso())
+    .split("\n\n").map((p) => {
+      if (/^5\.2\.\s/.test(p) && /taxa de adesão/i.test(p)) return "5.2. Por se tratar de renovação, não há cobrança de taxa de adesão.";
+      if (/^7\.1\.\s/.test(p) && /taxa de adesão/i.test(p)) return "7.1. A inadimplência da primeira parcela em até 5 (cinco) dias após o seu vencimento impedirá a continuidade do membro no Ecossistema.";
+      if (/^11\.2\.\s/.test(p) && /taxa de adesão/i.test(p)) return "11.2. A categoria EXCLUSIVE garante ao participante acesso total a todos os eventos, reuniões e encontros da CONTRATADA e, em renovação, é remunerada pelo valor de R$ 22.020,00 (vinte e dois mil e vinte reais), sem taxa de adesão, nos termos do item 6.8.";
+      if (/^8\.4\.\s/.test(p)) return p.replace(/devolução da taxa de adesão ou /i, "");
+      return p;
+    }).join("\n\n");
   return `${cabecalho(d.participantes)}\n\n${corpo}`;
 }
 

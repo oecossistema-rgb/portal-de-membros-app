@@ -6,6 +6,7 @@
 // Administradores (login):
 //   { acao: "convidar", membro_id, socio? } -> cria o contrato e envia no WhatsApp o link do formulário
 //   { acao: "reenviar_link", id }          -> manda o link do formulário de novo
+//   { acao: "salvar_dados", id, dados }   -> equipe edita os dados (campos do formulário) e o texto é gerado de novo
 //   { acao: "regerar", id }                -> refaz o texto a partir do modelo (descarta edições)
 //   { acao: "enviar", id, teste? }         -> PDF + Autentique; cada assinante recebe o link pelo WhatsApp
 //   { acao: "reenviar_assinatura", id }    -> manda de novo os links de assinatura de quem ainda não assinou
@@ -777,6 +778,15 @@ Deno.serve(async (req) => {
       if (k.status !== "aguardando_formulario") return resp(409, { erro: "o formulário já foi respondido" });
       const w = await enviarConvite(k);
       return resp(200, { ok: w.ok, erro: w.erro, link: linkFormulario(k.token) });
+    }
+    if (c.acao === "salvar_dados") {
+      // Equipe edita os dados do contrato em revisão (mesmos campos do formulário do membro) e o portal gera o texto de novo.
+      if (k.status !== "revisao") return resp(409, { erro: "só dá para editar um contrato em revisão" });
+      const v = validar(c.dados, !!k.renovacao_de);
+      if (!v.dados) return resp(400, { erro: v.erro });
+      const texto = k.renovacao_de ? gerarTextoRenovacao(await modelo(), v.dados) : gerarTexto(await modelo(), v.dados);
+      await db.from("contratos").update({ dados: v.dados, socio: v.dados.participantes.length > 1, texto }).eq("id", k.id);
+      return resp(200, { ok: true });
     }
     if (c.acao === "regerar") {
       if (!k.dados || k.status !== "revisao") return resp(409, { erro: "só dá para refazer um contrato em revisão" });

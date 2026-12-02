@@ -3,6 +3,7 @@
 //   (Autentique: membro, Mennandro e testemunhas) -> Assinado (aí o membro recebe as boas-vindas do portal).
 // Os dados pessoais e os PDFs só aparecem para administradores (armazenamento privado, link temporário).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -15,6 +16,7 @@ type Contrato = {
   formulario_enviado_em: string | null; formulario_respondido_em: string | null; whatsapp_erro: string | null;
   vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null;
   documento_lido?: { corrigido_em?: string; data_documento?: string } | null;
+  dados?: { participantes: P[]; pagamento: string; dia_boleto?: string } | null;
   assinaturas: Assinatura[] | null; autentique_id: string | null; autentique_teste: boolean; verificado_em: string | null; criado_em: string; atualizado_em: string;
 };
 async function abrirPdfAssinado(caminho: string) {
@@ -32,7 +34,7 @@ const ROTULO: Record<Status, { t: string; cor: string }> = {
   cancelado: { t: "Cancelado", cor: "var(--p-danger)" },
 };
 const PORTAL = "https://portal.oecossistemabusiness.com";
-const dataBR = (iso: string | null, hora = false) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", ...(hora ? { hour: "2-digit", minute: "2-digit" } : {}) }) : "");
+const dataBR = (iso: string | null, hora = false) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", ...(hora ? { hour: "2-digit", minute: "2-digit" } : {}) }) : "");
 
 // Vigência: 12 meses contados da assinatura do MEMBRO (o banco grava início/fim quando ele assina). Antes disso, previsão se assinar hoje.
 const MESES_VIGENCIA = 12;
@@ -199,7 +201,9 @@ export function AdminContratos() {
                 {c.status === "aguardando_formulario" && (c.whatsapp_erro ? `WhatsApp não enviado: ${c.whatsapp_erro}` : c.formulario_enviado_em ? `link enviado em ${dataBR(c.formulario_enviado_em)}` : "")}
                 {c.status === "revisao" && c.formulario_respondido_em && `preenchido em ${dataBR(c.formulario_respondido_em)}`}
                 {c.status === "enviado" && c.enviado_em && `enviado em ${dataBR(c.enviado_em)}`}
-                {c.status === "assinado" && c.assinado_em && `em ${dataBR(c.assinado_em)}`}
+                {c.status === "assinado" && (c.documento_lido?.data_documento
+                  ? <>contrato de {dataBR(c.documento_lido.data_documento)}<div style={{ fontSize: 11.5 }}>assinatura eletrônica em {dataBR(c.assinado_em)}</div></>
+                  : c.vigencia_inicio ? `contrato de ${dataBR(c.vigencia_inicio)}` : c.assinado_em && `em ${dataBR(c.assinado_em)}`)}
               </div>
               {(c.status === "enviado" || c.status === "assinado") && <Vigencia c={c} />}
               {renovacao && <div style={{ fontSize: 12, fontWeight: 600, color: "var(--p-accent-text)", marginTop: 4 }}>Renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
@@ -212,7 +216,7 @@ export function AdminContratos() {
               {podeRenovar && (
                 <button className="cta-btn" style={{ ...ui.botao, padding: "8px 16px", fontSize: 13 }} disabled={ocupado === c.id} onClick={async () => {
                   const antigo = !c.texto;
-                  if (!confirm(antigo
+                  if (!antigo && !confirm(antigo
                     ? `Gerar a renovação do contrato de ${m?.nome}?\n\nO portal lê o contrato assinado, puxa os dados do membro e abre a renovação para você revisar e editar (o que não estiver no documento fica em ____ para preencher). Nada é enviado agora.`
                     : `Gerar a renovação do contrato de ${m?.nome}?\n\nNovo contrato com os mesmos dados, sem taxa de adesão (só a mensalidade: 12x de R$ 1.835). Você revisa e envia para assinatura.`)) return;
                   const r = await acao(c, { acao: "renovar", id: c.id }, r0(antigo));
@@ -263,6 +267,84 @@ export function AdminContratos() {
 }
 
 // Tela inteira do contrato: ler, Editar -> Salvar, Enviar para assinatura, acompanhar as assinaturas.
+// Dados do contrato em revisão: os mesmos campos do formulário do membro, já preenchidos (na renovação de contrato antigo,
+// com o que o portal leu do PDF assinado). "Gerar contrato" refaz o texto com os dados novos.
+function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Promise<void>; setMsg: (m: { tipo: "ok" | "erro"; texto: string } | null) => void }) {
+  const limpa = (p?: Partial<P>): P => { const x = { ...VAZIO }; for (const [k] of CAMPOS_FORM) { const v = String(p?.[k] ?? ""); x[k] = v.replace(/_{3,}/g, "").trim() ? v : ""; } return x; };
+  const ps = c.dados?.participantes || [];
+  const [p1, setP1] = useState<P>(limpa(ps[0]));
+  const [p2, setP2] = useState<P>(limpa(ps[1]));
+  const [socio, setSocio] = useState(ps.length > 1);
+  const renov = !!c.renovacao_de;
+  const [pagamento, setPagamento] = useState(c.dados?.pagamento || (renov ? "renovacao" : ""));
+  const [dia, setDia] = useState(c.dados?.dia_boleto || "");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const faltando = [p1, ...(socio ? [p2] : [])].some((p) => CAMPOS_FORM.some(([k]) => !p[k].trim())) || ((pagamento === "boleto" || pagamento === "renovacao") && !dia);
+  const [aberto, setAberto] = useState(faltando);
+
+  async function gerar() {
+    setErro("");
+    const pessoas = socio ? [p1, p2] : [p1];
+    for (const [i, p] of pessoas.entries()) {
+      const falta = CAMPOS_FORM.find(([k]) => !p[k].trim());
+      if (falta) { setErro(`Preencha "${falta[1]}"${socio ? ` do ${i + 1}º participante` : ""}.`); return; }
+    }
+    if (!pagamento) { setErro("Escolha a forma de pagamento."); return; }
+    if ((pagamento === "boleto" || pagamento === "renovacao") && !dia) { setErro("Escolha o dia do boleto."); return; }
+    setSalvando(true);
+    const r = await chamar({ acao: "salvar_dados", id: c.id, dados: { participantes: pessoas, pagamento, dia_boleto: dia || undefined } });
+    setSalvando(false);
+    if (r.erro) { setErro(r.erro); return; }
+    setAberto(false);
+    setMsg({ tipo: "ok", texto: "Contrato gerado com os dados. Confira o texto abaixo e envie para assinatura." });
+    await onSalvo();
+  }
+
+  if (!aberto) return (
+    <div style={{ ...ui.cartao, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ flex: "1 1 220px", fontSize: 14 }}><b>Dados do contrato</b> · {(c.dados?.participantes || []).map((p) => p.nome).join(" e ")}{c.dados?.dia_boleto ? ` · boleto dia ${c.dados.dia_boleto}` : ""}</div>
+      <button style={ui.botaoSecundario} onClick={() => setAberto(true)}>Editar dados</button>
+    </div>
+  );
+  return (
+    <div style={{ ...ui.cartao, padding: "18px 16px" }}>
+      <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>Dados do contrato{renov ? " · renovação" : ""}</div>
+      <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>
+        {renov ? "Preenchido com o que estava no contrato assinado. Confira, complete o que faltar e clique em Gerar contrato." : "Confira e ajuste os dados. Ao gerar, o texto do contrato é refeito."}
+      </div>
+      <Pessoa p={p1} onChange={setP1} titulo={socio ? "1º participante" : undefined} />
+      <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, cursor: "pointer", margin: "0 0 12px" }}>
+        <input type="checkbox" checked={socio} onChange={(e) => setSocio(e.target.checked)} style={{ width: 20, height: 20 }} /> Com sócio(a)
+      </label>
+      {socio && <Pessoa p={p2} onChange={setP2} titulo="2º participante" />}
+      <div style={{ ...ui.cartao, padding: "16px 18px" }}>
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>Forma de pagamento</div>
+        {(renov ? PAG_RENOV : PAG_NOVO).map(([v, t]) => (
+          <label key={v} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", cursor: "pointer" }}>
+            <input type="radio" name={`pg-${c.id}`} checked={pagamento === v} onChange={() => setPagamento(v)} style={{ width: 18, height: 18 }} /> {t}
+          </label>
+        ))}
+        {(pagamento === "boleto" || pagamento === "renovacao") && (
+          <div style={{ marginTop: 8 }}>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>Dia do boleto</div>
+            {["05", "10", "15"].map((d) => (
+              <label key={d} style={{ display: "inline-flex", alignItems: "center", gap: 8, marginRight: 18, cursor: "pointer" }}>
+                <input type="radio" name={`dia-${c.id}`} checked={dia === d} onChange={() => setDia(d)} style={{ width: 18, height: 18 }} /> Dia {d}
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+      {erro && <div style={ui.erro}>{erro}</div>}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <button className="cta-btn" style={{ ...ui.botao, padding: "11px 20px" }} disabled={salvando} onClick={gerar}>{salvando ? "Gerando..." : "Gerar contrato"}</button>
+        {!faltando && <button style={ui.botaoSecundario} onClick={() => setAberto(false)}>Fechar</button>}
+      </div>
+    </div>
+  );
+}
+
 function TelaContrato({ c, nome, msg, ocupado, onFechar, onAcao, onCopiar, onSalvo, setMsg }: {
   c: Contrato; nome: string; msg: { tipo: "ok" | "erro"; texto: string } | null; ocupado: boolean;
   onFechar: () => void; onAcao: (c: Contrato, corpo: Record<string, unknown>, ok: string) => Promise<unknown>;
@@ -349,9 +431,10 @@ function TelaContrato({ c, nome, msg, ocupado, onFechar, onAcao, onCopiar, onSal
               {c.verificado_em && <div style={{ fontSize: 12, color: "var(--p-muted)", marginTop: 6 }}>Conferido na Autentique em {dataBR(c.verificado_em, true)}. O portal confere sozinho a cada 10 minutos.</div>}
             </div>
           )}
+          {c.status === "revisao" && !editando && c.dados && <DadosContrato key={`${c.id}-${c.atualizado_em}`} c={c} onSalvo={onSalvo} setMsg={setMsg} />}
           {c.status === "revisao" && !editando && c.renovacao_de && (
             <div style={{ ...ui.aviso, margin: "0 0 12px" }}>
-              <b>Renovação (sem taxa de adesão).</b> Clique em <b>Editar</b> e troque cada <b style={{ color: "#C62828" }}>____</b> pelos valores combinados (cláusulas 5.1 e 6.2), e o que mais tiver mudado (endereço, estado civil etc.). O portal só deixa enviar quando não houver mais nenhum ____.
+              <b>Renovação (sem taxa de adesão).</b> Ajuste os dados no quadro acima e clique em <b>Gerar contrato</b>. Para mudar uma cláusula, use <b>Editar</b> no texto. O portal só deixa enviar quando não houver mais nenhum <b style={{ color: "#C62828" }}>____</b>.
             </div>
           )}
           {c.status === "revisao" && !editando && (

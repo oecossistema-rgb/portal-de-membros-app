@@ -5,20 +5,20 @@ import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
-type P = { nome: string; whatsapp: string; email: string; nacionalidade: string; estado_civil: string; profissao: string; rg: string; orgao_emissor: string; documento: string; endereco: string; cidade: string; estado: string; cep: string };
-const VAZIO: P = { nome: "", whatsapp: "", email: "", nacionalidade: "Brasileira", estado_civil: "", profissao: "", rg: "", orgao_emissor: "", documento: "", endereco: "", cidade: "", estado: "", cep: "" };
-const CAMPOS: [keyof P, string, string?][] = [
+export type P = { nome: string; whatsapp: string; email: string; nacionalidade: string; estado_civil: string; profissao: string; rg: string; orgao_emissor: string; documento: string; endereco: string; cidade: string; estado: string; cep: string };
+export const VAZIO: P = { nome: "", whatsapp: "", email: "", nacionalidade: "Brasileira", estado_civil: "", profissao: "", rg: "", orgao_emissor: "", documento: "", endereco: "", cidade: "", estado: "", cep: "" };
+export const CAMPOS: [keyof P, string, string?][] = [
   ["nome", "Nome completo"], ["whatsapp", "Telefone/WhatsApp", "tel"], ["email", "E-mail", "email"], ["nacionalidade", "Nacionalidade"],
   ["estado_civil", "Estado civil"], ["profissao", "Profissão"], ["rg", "RG"], ["orgao_emissor", "Órgão emissor do RG (ex.: SSP-BA)"],
   ["documento", "CPF ou CNPJ"], ["endereco", "Endereço (rua, número, bairro)"], ["cidade", "Cidade"], ["estado", "Estado"], ["cep", "CEP"],
 ];
-const PAGAMENTOS: [string, string][] = [
+export const PAGAMENTOS: [string, string][] = [
   ["avista", "R$ 28.000 à vista"],
   ["cartao", "12x de R$ 3.084,45 (cartão de crédito)"],
   ["boleto", "R$ 8.000 (adesão) + 12x de R$ 1.835,00 (boleto)"],
 ];
 // Renovação: sem taxa de adesão, só a mensalidade.
-const PAGAMENTOS_RENOVACAO: [string, string][] = [["renovacao", "12x de R$ 1.835,00 (mensalidade no boleto, sem taxa de adesão)"]];
+export const PAGAMENTOS_RENOVACAO: [string, string][] = [["renovacao", "12x de R$ 1.835,00 (mensalidade no boleto, sem taxa de adesão)"]];
 
 async function chamar(corpo: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("contratos", { body: corpo });
@@ -28,7 +28,7 @@ async function chamar(corpo: Record<string, unknown>) {
   return data;
 }
 
-function Pessoa({ p, onChange, titulo }: { p: P; onChange: (p: P) => void; titulo?: string }) {
+export function Pessoa({ p, onChange, titulo }: { p: P; onChange: (p: P) => void; titulo?: string }) {
   return (
     <div style={{ ...ui.cartao, padding: "20px 18px" }}>
       {titulo && <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12 }}>{titulo}</div>}

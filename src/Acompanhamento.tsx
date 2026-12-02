@@ -437,10 +437,70 @@ function Mentores({ mentores, linhas, admin, onMudou }: { mentores: Mentor[]; li
             <div><label style={ui.label}>E-mail no Zoom (para reconhecer as reuniões)</label><input style={ui.input} placeholder="nome@…" value={ed[m.membro_id]?.email || ""} disabled={!admin} onChange={(e) => setEd({ ...ed, [m.membro_id]: { ...ed[m.membro_id], email: e.target.value } })} /></div>
           </div>
           {admin && <button style={{ ...ui.botaoSecundario, marginTop: 10 }} onClick={() => salvar(m.membro_id)}>Salvar</button>}
+          <HorariosMentor mentorId={m.membro_id} admin={admin} />
         </div>
       );
     })}
   </>;
+}
+
+const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+type Horario = { dia_semana: number; hora_inicio: string; hora_fim: string; duracao_min: number; modelo?: boolean };
+
+// Horários de atendimento do mentor: é deles que saem os horários livres que o membro vê ao agendar.
+function HorariosMentor({ mentorId, admin }: { mentorId: string; admin: boolean }) {
+  const [lista, setLista] = useState<Horario[]>([]);
+  const [orig, setOrig] = useState("");
+  const [msg, setMsg] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function carregar() {
+    const { data } = await supabase.from("mentor_horarios").select("dia_semana, hora_inicio, hora_fim, duracao_min, modelo").eq("mentor_id", mentorId).order("dia_semana").order("hora_inicio");
+    const l = ((data as Horario[]) || []).map((h) => ({ ...h, hora_inicio: h.hora_inicio.slice(0, 5), hora_fim: h.hora_fim.slice(0, 5) }));
+    setLista(l); setOrig(JSON.stringify(l));
+  }
+  useEffect(() => { carregar(); }, [mentorId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mudar = (i: number, k: keyof Horario, v: string | number) => setLista((l) => l.map((h, j) => j === i ? { ...h, [k]: v } : h));
+  const mudou = JSON.stringify(lista) !== orig;
+  const modelo = lista.some((h) => h.modelo);
+  async function salvar() {
+    setMsg("");
+    for (const h of lista) if (!h.hora_inicio || !h.hora_fim || h.hora_fim <= h.hora_inicio) { setMsg(`Confira o horário de ${DIAS_SEMANA[h.dia_semana]}: o fim precisa ser depois do início.`); return; }
+    setSalvando(true);
+    const { error: e1 } = await supabase.from("mentor_horarios").delete().eq("mentor_id", mentorId);
+    const { error: e2 } = e1 ? { error: e1 } : lista.length ? await supabase.from("mentor_horarios").insert(lista.map((h) => ({ mentor_id: mentorId, dia_semana: h.dia_semana, hora_inicio: h.hora_inicio, hora_fim: h.hora_fim, duracao_min: h.duracao_min, modelo: false }))) : { error: null };
+    setSalvando(false);
+    if (e1 || e2) { setMsg("Não foi possível salvar agora."); return; }
+    setMsg("Horários salvos. O membro já vê os novos horários ao agendar."); carregar();
+  }
+  return (
+    <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--p-line)" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ fontWeight: 600, fontSize: 14.5 }}>Horários de atendimento</div>
+        {modelo && <span style={{ fontSize: 12.5, color: "var(--p-muted)" }}>horários de exemplo: confira e salve os de verdade</span>}
+      </div>
+      <div style={{ fontSize: 13, color: "var(--p-muted)", margin: "2px 0 10px" }}>É daqui que saem os horários livres que o membro vê ao agendar a reunião.</div>
+      {lista.length === 0 && <div style={{ fontSize: 13.5, color: "var(--p-muted)", marginBottom: 8 }}>Nenhum horário cadastrado: o membro não consegue agendar com este mentor.</div>}
+      {lista.map((h, i) => (
+        <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+          <select aria-label="Dia da semana" style={{ ...ui.input, width: 140 }} value={h.dia_semana} disabled={!admin} onChange={(e) => mudar(i, "dia_semana", Number(e.target.value))}>
+            {DIAS_SEMANA.map((d, n) => <option key={n} value={n}>{d}</option>)}
+          </select>
+          <input aria-label="Começa" type="time" style={{ ...ui.input, width: 120 }} value={h.hora_inicio} disabled={!admin} onChange={(e) => mudar(i, "hora_inicio", e.target.value)} />
+          <span style={{ color: "var(--p-muted)", fontSize: 13.5 }}>às</span>
+          <input aria-label="Termina" type="time" style={{ ...ui.input, width: 120 }} value={h.hora_fim} disabled={!admin} onChange={(e) => mudar(i, "hora_fim", e.target.value)} />
+          <select aria-label="Duração de cada reunião" style={{ ...ui.input, width: 150 }} value={h.duracao_min} disabled={!admin} onChange={(e) => mudar(i, "duracao_min", Number(e.target.value))}>
+            {[30, 45, 60, 90].map((d) => <option key={d} value={d}>reuniões de {d} min</option>)}
+          </select>
+          {admin && <button style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13 }} onClick={() => setLista((l) => l.filter((_, j) => j !== i))}>Remover</button>}
+        </div>
+      ))}
+      {admin && <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+        <button style={{ ...ui.botaoSecundario, minHeight: 32, fontSize: 13 }} onClick={() => setLista((l) => [...l, { dia_semana: 1, hora_inicio: "09:00", hora_fim: "12:00", duracao_min: 60 }])}>+ Adicionar horário</button>
+        <button style={ui.botao} disabled={!mudou || salvando} onClick={salvar}>{salvando ? "Salvando…" : "Salvar horários"}</button>
+      </div>}
+      {msg && <div style={{ ...(msg.startsWith("Horários salvos") ? ui.ok : ui.erro), marginTop: 10 }}>{msg}</div>}
+    </div>
+  );
 }
 
 function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linha: Linha | null; mentores: Mentor[]; onFechar: () => void }) {

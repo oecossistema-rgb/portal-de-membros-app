@@ -120,7 +120,7 @@ function SugestoesDoGrupo({ onMudou }: { onMudou: () => void }) {
   const [verOriginal, setVerOriginal] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   async function carregar() {
-    const { data } = await supabase.from("ofertas_sugeridas").select("id,membro_id,momento,texto_original,imagem_url,tipo,titulo,descricao,preco,condicao_membro,link,membro:membros(nome,empresa)").eq("status", "nova").order("momento", { ascending: false });
+    const { data } = await supabase.from("ofertas_sugeridas").select("id,membro_id,momento,texto_original,imagem_url,tipo,titulo,descricao,preco,condicao_membro,link,membro:membros!ofertas_sugeridas_membro_id_fkey(nome,empresa)").eq("status", "nova").order("momento", { ascending: false });
     setLista((data as unknown as Sugerida[]) || []);
   }
   useEffect(() => { carregar(); }, []);

@@ -834,7 +834,7 @@ function PortalConteudo({ membro, onSair }) {
   const verReunioes = !verComo && !membro.equipe && (reunioesAberta || membro.isAdmin);
   const verIndicacoes = verComo ? indicacoesAberta : (indicacoesAberta || (membro.isAdmin && !membro.equipe));
   const secoesMembro: Secao[] = ["visao", "painel", ...(ajudaAberta ? ["ajuda" as Secao] : []), "agenda", "conteudo", ...(ofertasAberta ? ["ofertas" as Secao] : []), ...(indicacoesAberta ? ["indicacoes" as Secao] : []), "membros", "entregas", "cultura", "regras"];
-  const secoesValidas: Secao[] = verComo ? secoesMembro : [...(membro.equipe ? [] : ["visao"] as Secao[]), "agenda", "conteudo", ...(verOfertas ? ["ofertas" as Secao] : []), ...(verIndicacoes ? ["indicacoes" as Secao] : []), ...(verAjuda ? ["ajuda" as Secao] : []), ...(verPesquisas ? ["pesquisas" as Secao] : []), ...(verReunioes ? ["reunioes", "jornada"] as Secao[] : []), "membros", ...(membro.equipe ? ["perfil"] : ["painel", "perfil"]) as Secao[], "entregas", "cultura", "regras", ...(membro.isAdmin ? ["admin" as Secao] : [])];
+  const secoesValidas: Secao[] = verComo ? secoesMembro : ["visao" as Secao, "agenda", "conteudo", ...(verOfertas ? ["ofertas" as Secao] : []), ...(verIndicacoes ? ["indicacoes" as Secao] : []), ...(verAjuda ? ["ajuda" as Secao] : []), ...(verPesquisas ? ["pesquisas" as Secao] : []), ...(verReunioes ? ["reunioes", "jornada"] as Secao[] : []), "membros", ...(membro.equipe ? ["perfil"] : ["painel", "perfil"]) as Secao[], "entregas", "cultura", "regras", ...(membro.isAdmin ? ["admin" as Secao] : [])];
   const [eventos, setEventos] = useState<EventoAgenda[]>([]);
   const [carregandoEventos, setCarregandoEventos] = useState(true);
 
@@ -1011,26 +1011,27 @@ function PortalConteudo({ membro, onSair }) {
       modo={membro.isAdmin && !verComo ? {
         atual: secao === "admin" ? "equipe" : "portal",
         avisoEquipe: contagens.problemas + contagens.naoLidas + solicitacoesAbertas,
-        onTrocar: (m) => { if (m === "equipe") mudarSecao("admin"); else mudarSecao(membro.equipe ? "agenda" : "visao"); },
+        onTrocar: (m) => { if (m === "equipe") mudarSecao("admin"); else mudarSecao("visao"); },
       } : undefined}
       itens={(membro.isAdmin && !verComo && secao === "admin" ? [] : [
-        // Menu agrupado (Fase 2 · Etapa 2). As abas novas entram nos grupos conforme ficam prontas.
-        ...(membro.equipe && !verComo ? [] : [{ titulo: "Início", icone: "casa" as const, itens: [{ id: "visao", titulo: "Visão Geral", icone: "casa" as const }] }]),
+        // Menu do portal no mesmo padrão do menu da equipe (02/12/2026): Visão geral e Membros como itens diretos,
+        // os outros em grupos curtos. Um grupo aberto por vez.
+        { titulo: "Visão geral", icone: "casa" as const, itens: [{ id: "visao", titulo: "Visão geral", icone: "casa" as const }] },
+        { titulo: "Membros", icone: "pessoas" as const, itens: [{ id: "membros", titulo: "Membros", icone: "pessoas" as const }] },
         { titulo: "Conexões", icone: "rede" as const, itens: [
           ...(membro.equipe && !verComo ? [] : [{ id: "painel", titulo: "Oportunidades", icone: "aperto" as const }]),
           ...(verAjuda ? [{ id: "ajuda", titulo: "Pedir Ajuda", icone: "ajuda" as const }] : []),
-          { id: "membros", titulo: "Membros", icone: "pessoas" as const },
         ] },
         { titulo: "Negócios", icone: "maleta" as const, itens: [
           ...(verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : []),
-          ...(verIndicacoes ? [{ id: "indicacoes", titulo: "Indicações", icone: "foguete" as const }] : []),
+          ...(verIndicacoes ? [{ id: "indicacoes", titulo: "Indicações e Cashback", icone: "foguete" as const }] : []),
         ] },
         { titulo: "Agenda", icone: "cal" as const, itens: [{ id: "agenda", titulo: "Eventos", icone: "cal" as const }, ...(verReunioes ? [{ id: "reunioes", titulo: "Minhas Reuniões", icone: "pessoas" as const }] : [])] },
         { titulo: "Conteúdo", icone: "play" as const, itens: [
           { id: "conteudo", titulo: "Conteúdo", icone: "play" as const },
           ...(verPesquisas ? [{ id: "pesquisas", titulo: "Pesquisas", icone: "grafico" as const }] : []),
         ] },
-        { titulo: "Eu", icone: "eu" as const, itens: verComo ? [] : [{ id: "perfil", titulo: "Meu Perfil", icone: "eu" as const }, ...(verReunioes ? [{ id: "jornada", titulo: "Minha Jornada", icone: "foguete" as const }] : [])] },
+        { titulo: "Meu espaço", icone: "eu" as const, itens: verComo ? [] : [{ id: "perfil", titulo: "Meu Perfil", icone: "eu" as const }, ...(verReunioes ? [{ id: "jornada", titulo: "Minha Jornada", icone: "foguete" as const }] : [])] },
         { titulo: "Ecossistema", icone: "estrela" as const, itens: [
           { id: "entregas", titulo: "Nossas Entregas", icone: "estrela" as const },
           { id: "cultura", titulo: "Cultura", icone: "escudo" as const },

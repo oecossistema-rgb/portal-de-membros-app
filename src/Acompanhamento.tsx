@@ -3,7 +3,7 @@
 // Equipe: AdminAcompanhamento (Carteiras · Reuniões · Mentores) + ficha do membro com a jornada.
 // Membro: MinhasReunioes e MinhaJornada (só aparecem depois de liberadas).
 import { useEffect, useMemo, useState } from "react";
-import { useLembrar } from "./lembrar";
+import { irPara, useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -479,7 +479,7 @@ function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linh
           <button style={ui.botao} onClick={() => setAgendarF(true)}>+ Agendar reunião</button>
           <button style={ui.botaoSecundario} onClick={() => setNova(true)}>Registrar reunião feita</button>
           <button style={ui.botaoSecundario} onClick={() => setContato({ tipo: "ligacao", texto: "" })}>+ Registrar contato</button>
-          {l?.telefone_whatsapp && <a style={{ ...ui.botaoSecundario, textDecoration: "none" }} href={`https://wa.me/${l.telefone_whatsapp.replace(/\D/g, "").replace(/^(?!55)/, "55")}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {l?.telefone_whatsapp && <button style={ui.botaoSecundario} onClick={() => irPara("admin:whatsapp", { "wa-sub": "conversas", "wa-conversa": membroId, "acomp-ficha": null })}>WhatsApp no portal</button>}
         </div>
         {contato && <div className="ac-card">
           <div className="ac-grid2">

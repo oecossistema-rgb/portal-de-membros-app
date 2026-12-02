@@ -882,6 +882,11 @@ function PortalConteudo({ membro, onSair }) {
     else window.location.hash = novaSecao;
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // Outras telas pedem para abrir uma seção (ex.: ficha do membro -> conversa no WhatsApp do portal).
+  useEffect(() => {
+    const f = (e: Event) => { const d = String((e as CustomEvent).detail || ""); if (d.startsWith("admin:")) mudarSecao("admin", d.slice(6) as AbaAdmin); else if (secoesValidas.includes(d as Secao)) mudarSecao(d as Secao); };
+    window.addEventListener("portal:ir", f); return () => window.removeEventListener("portal:ir", f);
+  });
   const contagens = useContagensAdmin(!!membro.isAdmin && !verComo, `${secao}/${adminAba}`);
   useEffect(() => {
     async function carregarConfirmacoes() {

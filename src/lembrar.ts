@@ -12,3 +12,9 @@ export function useLembrar<T>(chave: string, inicial: T): [T, (v: T) => void] {
   }, [k, v]);
   return [v, setV];
 }
+
+// Abre uma tela de outro lugar do portal (ex.: da ficha do membro para a conversa no WhatsApp do portal).
+export function irPara(destino: string, guardar?: Record<string, unknown>) {
+  try { for (const [k, v] of Object.entries(guardar || {})) sessionStorage.setItem(`portal-lembrar:${k}`, JSON.stringify(v)); } catch { /* */ }
+  window.dispatchEvent(new CustomEvent("portal:ir", { detail: destino }));
+}

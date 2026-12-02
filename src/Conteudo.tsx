@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
+import { Abas, MaisAcoes } from "./Cabecalho";
+import { useLembrar } from "./lembrar";
 
 export type Conteudo = {
   id: string; tipo: "video" | "foto"; titulo: string; descricao: string | null; categoria: string | null;
@@ -194,6 +196,8 @@ function Player({ c, prog, naLista, onLista, onSalvar, onFechar }: {
   );
 }
 
+const TEXTOS_PADRAO = { titulo: "Aprenda, reveja e se inspire.", subtitulo: "Episódios do Ecossistema Podcast, conteúdos exclusivos para membros e os melhores momentos da comunidade." };
+
 export function ConteudoMembro() {
   const [itens, setItens] = useState<Conteudo[]>([]);
   const [prog, setProg] = useState<Record<string, Progresso>>({});
@@ -201,6 +205,8 @@ export function ConteudoMembro() {
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState<Conteudo | null>(null);
+  const [textos, setTextos] = useState<{ titulo?: string; subtitulo?: string }>({});
+  useEffect(() => { supabase.rpc("textos_conteudo").then(({ data }) => { if (data && typeof data === "object") setTextos(data as typeof textos); }, () => {}); }, []);
   useEffect(() => {
     Promise.all([
       supabase.from("conteudos").select("*").eq("ativo", true).order("publicado_em", { ascending: false }),
@@ -248,8 +254,8 @@ export function ConteudoMembro() {
       <section style={ui.hero}>
         <div style={ui.heroInner}>
           <div style={ui.heroEyebrow}>Conteúdo</div>
-          <h1 style={ui.heroTitle}>Aprenda, reveja e se inspire.</h1>
-          <p style={ui.heroSub}>Episódios do Ecossistema Podcast, conteúdos exclusivos para membros e os melhores momentos da comunidade.</p>
+          <h1 style={ui.heroTitle}>{textos.titulo || TEXTOS_PADRAO.titulo}</h1>
+          <p style={ui.heroSub}>{textos.subtitulo || TEXTOS_PADRAO.subtitulo}</p>
         </div>
       </section>
       {carregando ? <div className="ct-vazio">Carregando...</div> : !itens.length ? (
@@ -314,7 +320,11 @@ export function AdminConteudo() {
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [novo, setNovo] = useState(VAZIO);
   const [ocupado, setOcupado] = useState("");
-
+  // Edição melhorada (02/12/2026): abas, frase da página editável, edição de cada item (título, categoria, capa) e ações no ⋯.
+  const [parte, setParte] = useLembrar<"itens" | "adicionar" | "pagina" | "youtube">("conteudo-parte", "itens");
+  const [textos, setTextos] = useState(TEXTOS_PADRAO);
+  const [editando, setEditando] = useState<Conteudo | null>(null);
+  const [buscaAdm, setBuscaAdm] = useState("");
   async function carregar() {
     const [{ data: c }, { data: cfg }] = await Promise.all([
       supabase.from("conteudos").select("*").order("publicado_em", { ascending: false }),
@@ -322,6 +332,8 @@ export function AdminConteudo() {
     ]);
     setItens((c as Conteudo[]) || []);
     if (cfg?.valor) setCanal(cfg.valor);
+    const { data: t } = await supabase.from("portal_config").select("valor").eq("chave", "conteudo_textos").maybeSingle();
+    if (t?.valor) { try { setTextos({ ...TEXTOS_PADRAO, ...JSON.parse(t.valor) }); } catch { /* */ } }
   }
   useEffect(() => { carregar(); }, []);
 
@@ -368,6 +380,31 @@ export function AdminConteudo() {
     if (campos.destaque) await supabase.from("conteudos").update({ destaque: false }).neq("id", c.id).eq("destaque", true);
     await supabase.from("conteudos").update(campos).eq("id", c.id); carregar();
   }
+  async function salvarTextos() {
+    if (!textos.titulo.trim()) { setMsg({ tipo: "erro", texto: "Escreva a frase principal." }); return; }
+    setOcupado("textos");
+    const { error } = await supabase.from("portal_config").upsert({ chave: "conteudo_textos", valor: JSON.stringify({ titulo: textos.titulo.trim().slice(0, 90), subtitulo: textos.subtitulo.trim().slice(0, 240) }), atualizado_em: new Date().toISOString() });
+    setOcupado("");
+    setMsg(error ? { tipo: "erro", texto: "Não foi possível salvar a frase." } : { tipo: "ok", texto: "Frase da página salva. Os membros já veem a nova." });
+  }
+  async function salvarItem() {
+    if (!editando) return;
+    if (!editando.titulo.trim()) { setMsg({ tipo: "erro", texto: "O título não pode ficar vazio." }); return; }
+    setOcupado("item");
+    const { error } = await supabase.from("conteudos").update({ titulo: editando.titulo.trim(), descricao: editando.descricao?.trim() || null, categoria: editando.categoria?.trim() || null, capa_url: editando.capa_url || null }).eq("id", editando.id);
+    setOcupado("");
+    if (error) { setMsg({ tipo: "erro", texto: "Não foi possível salvar." }); return; }
+    setEditando(null); setMsg({ tipo: "ok", texto: "Conteúdo atualizado." }); carregar();
+  }
+  async function trocarCapa(arq: File) {
+    if (!editando) return;
+    setOcupado("capa");
+    const caminho = `conteudo/capas/${Date.now()}-${arq.name.replace(/[^\w.-]/g, "_")}`;
+    const { error } = await supabase.storage.from("portal-midia").upload(caminho, arq, { contentType: arq.type, cacheControl: "31536000" });
+    setOcupado("");
+    if (error) { setMsg({ tipo: "erro", texto: "Não foi possível enviar a capa (JPG, PNG ou WebP)." }); return; }
+    setEditando({ ...editando, capa_url: supabase.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl });
+  }
   async function excluir(c: Conteudo) {
     if (!confirm(`Excluir "${c.titulo}" do Conteúdo?${c.origem === "youtube" ? " (No YouTube ele continua; aqui some. Para só esconder, use Ocultar.)" : ""}`)) return;
     await supabase.from("conteudos").delete().eq("id", c.id); carregar();
@@ -375,8 +412,25 @@ export function AdminConteudo() {
 
   return (
     <main style={ui.largo}>
+      <Abas itens={[["itens", "Conteúdos", itens.length], ["adicionar", "Adicionar"], ["pagina", "Frase da página"], ["youtube", "Playlists do YouTube"]] as const} ativa={parte} onTrocar={(p) => { setParte(p); setMsg(null); }} />
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
-      <div style={{ ...ui.cartao, display: "flex", flexDirection: "column", gap: 10 }}>
+      {parte === "pagina" && (
+        <div style={{ ...ui.cartao, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 16 }}>Frase que abre a página Conteúdo</div>
+          <div style={{ fontSize: 13.5, color: "var(--p-muted)" }}>É a primeira coisa que o membro lê ao entrar em Conteúdo. Uma frase curta que resume tudo.</div>
+          <label style={ui.label}>Frase principal (até 90 letras)</label>
+          <input style={{ ...ui.input, fontSize: 18, fontWeight: 700 }} maxLength={90} value={textos.titulo} onChange={(e) => setTextos({ ...textos, titulo: e.target.value })} />
+          <label style={ui.label}>Linha de apoio (até 240 letras)</label>
+          <textarea style={{ ...ui.input, minHeight: 70, resize: "vertical" }} maxLength={240} value={textos.subtitulo} onChange={(e) => setTextos({ ...textos, subtitulo: e.target.value })} />
+          <div style={{ border: "1px dashed var(--p-line2)", borderRadius: 14, padding: "14px 16px" }}>
+            <div style={{ fontSize: 12, color: "var(--p-muted)", marginBottom: 6 }}>Como o membro vê</div>
+            <div style={{ ...ui.heroTitle, fontSize: 26, margin: "0 0 6px" }}>{textos.titulo || "…"}</div>
+            <div style={{ ...ui.heroSub, fontSize: 15 }}>{textos.subtitulo}</div>
+          </div>
+          <div><button className="cta-btn" style={ui.botao} onClick={salvarTextos} disabled={ocupado === "textos"}>{ocupado === "textos" ? "Salvando..." : "Salvar frase"}</button></div>
+        </div>
+      )}
+      {parte === "youtube" && <div style={{ ...ui.cartao, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ fontWeight: 700, fontSize: 16 }}>Playlists do portal (YouTube)</div>
         <div style={{ fontSize: 13.5, color: "var(--p-muted)", lineHeight: 1.5 }}>
           Só entra no portal o que estiver nestas playlists. Crie no YouTube Studio playlists com o nome <strong>"Portal · Categoria"</strong>
@@ -388,8 +442,8 @@ export function AdminConteudo() {
           <button className="cta-btn" style={ui.botao} onClick={salvarCanal} disabled={!canal.trim() || !!ocupado}>{ocupado === "canal" ? "Salvando..." : "Salvar playlists"}</button>
           <button style={ui.botaoSecundario} onClick={() => sincronizar()} disabled={!!ocupado}>{ocupado === "sync" ? "Sincronizando..." : "Sincronizar agora"}</button>
         </div>
-      </div>
-      <div style={{ ...ui.cartao, display: "flex", flexDirection: "column", gap: 10 }}>
+      </div>}
+      {parte === "adicionar" && <div style={{ ...ui.cartao, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ fontWeight: 700, fontSize: 16 }}>Adicionar conteúdo exclusivo ou manual</div>
         <div style={{ fontSize: 13.5, color: "var(--p-muted)" }}>Para exclusivos: suba o vídeo no YouTube como <strong>não listado</strong> e cole o link aqui.</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -415,9 +469,10 @@ export function AdminConteudo() {
           </label>
           <button className="cta-btn" style={ui.botao} onClick={adicionar}>Adicionar</button>
         </div>
-      </div>
-      <div style={{ fontSize: 14, fontWeight: 700, color: "var(--p-accent)", margin: "14px 0 10px" }}>{itens.length} item(ns) no Conteúdo</div>
-      {itens.map((c) => (
+      </div>}
+      {parte === "itens" && <>
+      <input style={{ ...ui.input, marginBottom: 12 }} placeholder="Buscar pelo título ou categoria" value={buscaAdm} onChange={(e) => setBuscaAdm(e.target.value)} />
+      {itens.filter((c) => !buscaAdm.trim() || `${c.titulo} ${c.categoria || ""}`.toLowerCase().includes(buscaAdm.trim().toLowerCase())).map((c) => (
         <div key={c.id} style={{ ...ui.cartao, padding: "10px 14px", display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", opacity: c.ativo ? 1 : 0.5 }}>
           <img src={capaDe(c)} alt="" style={{ width: 112, height: 63, objectFit: "cover", borderRadius: 10, background: "var(--p-hover)" }} />
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
@@ -426,14 +481,44 @@ export function AdminConteudo() {
               {c.tipo === "video" ? "Vídeo" : "Foto"} · {dataBR(c.publicado_em)}{c.categoria ? ` · ${c.categoria}` : ""}{c.origem === "youtube" ? " · do canal" : ""}{c.destaque ? " · ★ Destaque" : ""}{c.exclusivo ? " · Exclusivo" : ""}{!c.ativo ? " · Oculto" : ""}
             </div>
           </div>
-          <input style={{ ...ui.input, width: 150, padding: "7px 10px", fontSize: 13 }} placeholder="Categoria" defaultValue={c.categoria || ""}
-            onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== c.categoria) alterar(c, { categoria: v }); }} />
-          <button style={ui.botaoSecundario} onClick={() => alterar(c, { exclusivo: !c.exclusivo })}>{c.exclusivo ? "Tirar exclusivo" : "Exclusivo"}</button>
-          <button style={ui.botaoSecundario} onClick={() => alterar(c, { destaque: !c.destaque })}>{c.destaque ? "Tirar destaque" : "Destacar"}</button>
-          <button style={ui.botaoSecundario} onClick={() => alterar(c, { ativo: !c.ativo })}>{c.ativo ? "Ocultar" : "Mostrar"}</button>
-          <button style={ui.botaoPerigo} onClick={() => excluir(c)}>Excluir</button>
+          <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando({ ...c }); }}>Editar</button>
+          <MaisAcoes itens={[
+            { t: c.destaque ? "Tirar do destaque" : "Colocar em destaque", f: () => alterar(c, { destaque: !c.destaque }) },
+            { t: c.exclusivo ? "Liberar para todos (tirar exclusivo)" : "Marcar como exclusivo para membros", f: () => alterar(c, { exclusivo: !c.exclusivo }) },
+            { t: c.ativo ? "Ocultar do portal" : "Mostrar no portal", f: () => alterar(c, { ativo: !c.ativo }) },
+            { t: "Excluir", f: () => excluir(c), perigo: true },
+          ]} />
         </div>
       ))}
+      </>}
+      {editando && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 16px", overflow: "auto" }} onClick={(e) => e.target === e.currentTarget && setEditando(null)}>
+          <div style={{ ...ui.cartao, width: "min(620px,100%)", margin: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: 18 }}>Editar conteúdo</div>
+              <button style={ui.botaoSecundario} onClick={() => setEditando(null)}>Fechar</button>
+            </div>
+            <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+              <img src={editando.capa_url || capaDe(editando)} alt="" style={{ width: 200, aspectRatio: "16/9", objectFit: "cover", borderRadius: 12, background: "var(--p-hover)" }} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <label style={{ ...ui.botaoSecundario, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                  {ocupado === "capa" ? "Enviando..." : "Trocar capa"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) trocarCapa(f); e.target.value = ""; }} />
+                </label>
+                {editando.youtube_id && <button style={ui.botaoSecundario} onClick={() => setEditando({ ...editando, capa_url: `https://i.ytimg.com/vi/${editando.youtube_id}/hqdefault.jpg` })}>Usar a capa do YouTube</button>}
+              </div>
+            </div>
+            <label style={ui.label}>Título</label>
+            <input style={{ ...ui.input, marginBottom: 10 }} value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} />
+            <label style={ui.label}>Descrição (opcional)</label>
+            <textarea style={{ ...ui.input, minHeight: 80, resize: "vertical", marginBottom: 10 }} value={editando.descricao || ""} onChange={(e) => setEditando({ ...editando, descricao: e.target.value })} />
+            <label style={ui.label}>Categoria</label>
+            <input style={{ ...ui.input, marginBottom: 14 }} list="ct-categorias" value={editando.categoria || ""} onChange={(e) => setEditando({ ...editando, categoria: e.target.value })} />
+            <datalist id="ct-categorias">{[...new Set(itens.map((x) => x.categoria).filter(Boolean))].map((x) => <option key={x!} value={x!} />)}</datalist>
+            <button className="cta-btn" style={ui.botao} onClick={salvarItem} disabled={ocupado === "item"}>{ocupado === "item" ? "Salvando..." : "Salvar"}</button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

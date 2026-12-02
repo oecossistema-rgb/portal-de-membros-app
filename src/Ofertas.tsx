@@ -59,6 +59,8 @@ const CSS = `
 .of-capa img{ width:100%; height:100%; object-fit:cover; display:block }
 .of-capa .of-ini{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:800; letter-spacing:.04em; color:rgba(255,255,255,.88) }
 .of-capa .of-ini small{ position:absolute; bottom:12px; left:0; right:0; text-align:center; font-size:11px; letter-spacing:.18em; font-weight:700; color:#C9A24A }
+.of-sug{ background:var(--p-card); border:1px solid color-mix(in srgb, var(--p-accent) 35%, transparent); border-radius:20px; padding:18px; margin:0 0 16px; box-shadow:var(--p-shadow) }
+.of-sug-item{ border-top:1px solid var(--p-line); padding:14px 0 6px }
 .of-tipo{ position:absolute; top:12px; left:12px; background:rgba(0,0,0,.62); backdrop-filter:blur(6px); color:#fff; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; border-radius:980px; padding:4px 10px }
 .of-pausa{ position:absolute; top:12px; right:12px; background:#fff; color:#111; font-size:11px; font-weight:800; border-radius:980px; padding:4px 10px }
 .of-corpo{ padding:16px 18px 18px; display:flex; flex-direction:column; gap:9px; flex:1; min-width:0 }
@@ -107,6 +109,69 @@ function Capa({ o }: { o: Oferta }) {
 function Avatar({ d }: { d?: Dono | null }) {
   if (d?.foto_url) return <img className="of-av" src={d.foto_url} alt="" />;
   return <span className="of-av">{iniciais(d?.nome || "?")}</span>;
+}
+
+// Sugestões do grupo do WhatsApp (02/12/2026): ofertas que os membros divulgaram no grupo dos membros, já em rascunho.
+// A equipe confere, ajusta o texto e aprova (vira oferta no perfil de quem postou) ou descarta.
+type Sugerida = { id: string; membro_id: string; momento: string; texto_original: string | null; imagem_url: string | null; tipo: "produto" | "servico"; titulo: string; descricao: string; preco: string | null; condicao_membro: string | null; link: string | null; membro: { nome: string; empresa: string | null } | null };
+function SugestoesDoGrupo({ onMudou }: { onMudou: () => void }) {
+  const [lista, setLista] = useState<Sugerida[]>([]);
+  const [ed, setEd] = useState<Record<string, Partial<Sugerida>>>({});
+  const [verOriginal, setVerOriginal] = useState<string | null>(null);
+  const [erro, setErro] = useState("");
+  async function carregar() {
+    const { data } = await supabase.from("ofertas_sugeridas").select("id,membro_id,momento,texto_original,imagem_url,tipo,titulo,descricao,preco,condicao_membro,link,membro:membros(nome,empresa)").eq("status", "nova").order("momento", { ascending: false });
+    setLista((data as unknown as Sugerida[]) || []);
+  }
+  useEffect(() => { carregar(); }, []);
+  async function decidir(s: Sugerida, aprovar: boolean) {
+    setErro("");
+    const e = { ...s, ...(ed[s.id] || {}) };
+    const { data } = await supabase.rpc("decidir_oferta_sugerida", { p_id: s.id, p_aprovar: aprovar, p_oferta: aprovar ? { tipo: e.tipo, titulo: e.titulo, descricao: e.descricao, preco: e.preco || "", link: e.link || "", condicao_membro: e.condicao_membro || "" } : null });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) { setErro(r?.erro || "Não foi possível agora."); return; }
+    await carregar(); if (aprovar) onMudou();
+  }
+  if (!lista.length) return null;
+  const campo = (s: Sugerida, k: "titulo" | "descricao" | "preco" | "condicao_membro", rot: string, area = false) => {
+    const v = String((ed[s.id]?.[k] ?? s[k]) || "");
+    const mudar = (x: string) => setEd((d) => ({ ...d, [s.id]: { ...d[s.id], [k]: x } }));
+    return <div style={{ marginBottom: 10 }}><label style={ui.label}>{rot}</label>
+      {area ? <textarea style={{ ...ui.input, minHeight: 90, resize: "vertical" }} value={v} onChange={(e) => mudar(e.target.value)} />
+        : <input style={ui.input} value={v} onChange={(e) => mudar(e.target.value)} />}</div>;
+  };
+  return (
+    <section className="of-sug">
+      <div style={{ fontWeight: 700, fontSize: 16 }}>Ofertas divulgadas no grupo dos membros ({lista.length})</div>
+      <div style={{ fontSize: 13.5, color: "var(--p-muted)", margin: "4px 0 12px" }}>O portal leu o grupo e montou o rascunho no perfil de quem postou. Ajuste o que quiser e aprove: a oferta vai para o perfil do membro.</div>
+      {erro && <div style={ui.erro}>{erro}</div>}
+      {lista.map((s) => (
+        <div key={s.id} className="of-sug-item">
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+            <strong>{s.membro?.nome}</strong>{s.membro?.empresa && <span style={{ color: "var(--p-muted)", fontSize: 13 }}>{s.membro.empresa}</span>}
+            <span style={{ color: "var(--p-muted)", fontSize: 12.5, marginLeft: "auto" }}>postado em {new Date(s.momento).toLocaleDateString("pt-BR")}</span>
+          </div>
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+            {s.imagem_url && <img src={s.imagem_url} alt="" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 12, border: "1px solid var(--p-line)" }} />}
+            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+              {campo(s, "titulo", "Título")}
+              {campo(s, "descricao", "Descrição", true)}
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <div style={{ flex: "1 1 160px" }}>{campo(s, "preco", "Preço (opcional)")}</div>
+                <div style={{ flex: "2 1 220px" }}>{campo(s, "condicao_membro", "Condição para membros (opcional)")}</div>
+              </div>
+            </div>
+          </div>
+          {s.texto_original && <button style={{ ...ui.botaoSecundario, border: 0, padding: "4px 0", color: "var(--p-muted)" }} onClick={() => setVerOriginal(verOriginal === s.id ? null : s.id)}>{verOriginal === s.id ? "Esconder a mensagem original" : "Ver a mensagem original"}</button>}
+          {verOriginal === s.id && <div style={{ whiteSpace: "pre-wrap", fontSize: 13.5, background: "var(--p-card2)", borderRadius: 10, padding: "10px 12px", margin: "6px 0" }}>{s.texto_original}</div>}
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <button style={ui.botao} onClick={() => decidir(s, true)}>Aprovar e publicar no perfil</button>
+            <button style={ui.botaoSecundario} onClick={() => decidir(s, false)}>Descartar</button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
 }
 
 export function Ofertas({ admin, somenteVer }: { admin: boolean; somenteVer?: boolean }) {
@@ -264,6 +329,7 @@ export function Ofertas({ admin, somenteVer }: { admin: boolean; somenteVer?: bo
         {!somenteVer && !admin && meuId && minhas.length >= LIMITE && <span style={{ fontSize: 13, color: "var(--p-muted)" }}>Você já tem {LIMITE} ofertas (o máximo).</span>}
       </div>
 
+      {admin && !somenteVer && <SugestoesDoGrupo onMudou={() => carregar()} />}
       {admin && !somenteVer && !liberada && (
         <div className="of-aviso">
           <span><strong>Prévia:</strong> por enquanto só administradores veem esta aba. Os membros ainda não veem nada.</span>

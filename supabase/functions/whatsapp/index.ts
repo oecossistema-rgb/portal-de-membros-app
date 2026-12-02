@@ -235,6 +235,62 @@ async function membroPorTelefone(phone: string): Promise<Reg | null> {
   const { data } = await db.from("membros").select("id, telefone_whatsapp").eq("ativo", true).eq("equipe", false).like("telefone_whatsapp", `%${f.slice(-4)}%`);
   return (data || []).find((m: Reg) => fim8(m.telefone_whatsapp || "") === f && telefoneZapi(m.telefone_whatsapp).slice(2, 4) === telefoneZapi(phone).slice(2, 4)) || null;
 }
+// Oferta divulgada no grupo dos membros (02/12/2026): só mensagens de membros no grupo "ECOSSISTEMA MASTER BUSINESS (membros)".
+// A IA decide se é oferta e monta o rascunho no perfil de quem postou; a equipe aprova antes de publicar.
+// O que não é oferta não é guardado. Custo: uma leitura curta por mensagem longa ou com imagem.
+const FERRAMENTA_OFERTA = {
+  name: "oferta",
+  description: "Resultado da leitura de uma mensagem postada por um membro no grupo de empresários.",
+  input_schema: {
+    type: "object",
+    properties: {
+      e_oferta: { type: "boolean", description: "true só se a mensagem divulga um produto ou serviço do próprio membro (com ou sem condição especial)." },
+      tipo: { type: "string", enum: ["produto", "servico"] },
+      titulo: { type: "string", description: "Título curto e comercial, até 70 caracteres." },
+      descricao: { type: "string", description: "Descrição clara da oferta, 2 a 5 frases, sem emojis em excesso, até 900 caracteres." },
+      preco: { type: "string", description: "Preço, se informado. Vazio se não houver." },
+      condicao_membro: { type: "string", description: "Condição especial para membros, se houver. Vazio se não houver." },
+      link: { type: "string", description: "Link https da oferta, se houver. Vazio se não houver." },
+    },
+    required: ["e_oferta"],
+  },
+};
+async function ofertaDoGrupo(p: Reg): Promise<Reg> {
+  const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
+  if (!cfg?.valor || String(p?.phone || "") !== String(cfg.valor).trim()) return { ignorado: true };
+  const achado = await membroPorTelefone(String(p?.participantPhone || ""));
+  if (!achado) return { ignorado: true };
+  const { data: m } = await db.from("membros").select("id, nome, empresa").eq("id", achado.id).single();
+  if (!m) return { ignorado: true };
+  const texto = String(p?.text?.message ?? p?.image?.caption ?? p?.video?.caption ?? p?.document?.caption ?? "").trim();
+  const imagem = p?.image?.imageUrl ? String(p.image.imageUrl) : null;
+  if (texto.length < 60) return { ignorado: true }; // recado curto, "bom dia", reação: não é oferta
+  const chave = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!chave) return { ignorado: true };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 700, tools: [FERRAMENTA_OFERTA], tool_choice: { type: "auto" },
+      system: "Você lê mensagens de um grupo de WhatsApp de empresários. Diga se a mensagem é a divulgação de um produto ou serviço do próprio autor. Avisos, perguntas, conversas, felicitações e divulgação de eventos de terceiros não são oferta. Use só o que está escrito.",
+      messages: [{ role: "user", content: `Responda usando a ferramenta oferta.\n\nMensagem de ${m.nome}${m.empresa ? ` (${m.empresa})` : ""}:\n${texto.slice(0, 3000)}` }],
+    }),
+  });
+  if (!r.ok) { console.error("oferta_grupo_ia", r.status); return { ignorado: true }; }
+  const j = await r.json();
+  try { const u = j?.usage || {}; await db.from("portal_uso_ia").insert({ funcao: "ofertas-grupo", modelo: j?.model || "", entrada: u.input_tokens || 0, saida: u.output_tokens || 0, cache_leitura: 0, cache_escrita: 0 }); } catch { /* */ }
+  const o = (j.content || []).find((c: Reg) => c.type === "tool_use")?.input;
+  if (!o?.e_oferta || !o?.titulo || !o?.descricao) return { ok: true, oferta: false };
+  const link = /^https?:\/\//i.test(String(o.link || "")) ? String(o.link).slice(0, 300) : null;
+  const { error } = await db.from("ofertas_sugeridas").insert({
+    membro_id: m.id, zapi_id: p?.messageId || null, momento: p?.momment ? new Date(Number(p.momment)).toISOString() : new Date().toISOString(),
+    texto_original: texto.slice(0, 3000), imagem_url: imagem, tipo: o.tipo === "produto" ? "produto" : "servico",
+    titulo: String(o.titulo).slice(0, 90), descricao: String(o.descricao).slice(0, 1200), preco: o.preco ? String(o.preco).slice(0, 60) : null,
+    condicao_membro: o.condicao_membro ? String(o.condicao_membro).slice(0, 200) : null, link,
+  });
+  if (error && !/duplicate/i.test(error.message)) console.error("oferta_grupo", error.message);
+  return { ok: true, oferta: !error };
+}
+
 async function recebido(tipo: string, p: Reg): Promise<Reg> {
   if (tipo === "status") {
     const s = String(p?.status || "").toUpperCase();
@@ -246,6 +302,7 @@ async function recebido(tipo: string, p: Reg): Promise<Reg> {
     await db.from("wa_mensagens").update({ status: lido ? "lido" : "entregue" }).in("zapi_id", ids).eq("direcao", "saida");
     return { ok: true };
   }
+  if (p?.isGroup === true && p?.fromMe !== true) return await ofertaDoGrupo(p);
   if (p?.isGroup === true || p?.isNewsletter === true) return { ignorado: true };
   const m = await membroPorTelefone(String(p?.phone || ""));
   if (!m) return { ignorado: true }; // não é membro: nada é guardado

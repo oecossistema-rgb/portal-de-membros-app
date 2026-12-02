@@ -12,12 +12,12 @@ import { Ic, type IconeV } from "./Visao";
 
 type Linha = {
   id: string; nome: string; empresa: string | null; foto_url: string | null; telefone_whatsapp: string | null;
-  mentor_id: string | null; mentor_nome: string | null; origem: "auto" | "manual" | null;
+  mentor_id: string | null; mentor_nome: string | null; origem: "auto" | "manual" | "ia" | null;
   ultima_reuniao: string | null; proxima_reuniao: string | null; compromissos_abertos: number; compromissos_vencidos: number;
   ultimo_acesso: string | null; presencas_90d: number; contrato_fim: string | null; ultima_interacao: string | null;
   alertas: string[]; aguardando: string[]; termometro: "verde" | "amarelo" | "vermelho";
 };
-type Mentor = { membro_id: string; link_reuniao: string | null; email_zoom: string | null; ativo: boolean; ordem: number; membros: { nome: string; foto_url: string | null } | null };
+type Mentor = { membro_id: string; link_reuniao: string | null; email_zoom: string | null; perfil?: string | null; ativo: boolean; ordem: number; membros: { nome: string; foto_url: string | null } | null };
 type Compromisso = { id: string; reuniao_id: string | null; membro_id: string; responsavel: "membro" | "mentor" | "equipe"; texto: string; prazo: string | null; feito_em: string | null; exemplo: boolean };
 type Reuniao = {
   id: string; membro_id: string; mentor_id: string | null; quando: string; duracao_min: number | null; status: "agendada" | "realizada" | "cancelada";
@@ -110,7 +110,7 @@ export function AdminAcompanhamento({ admin = true }: { admin?: boolean }) {
   async function carregar() {
     const [t, m] = await Promise.all([
       supabase.rpc("carteira_termometro"),
-      supabase.from("mentores").select("membro_id, link_reuniao, email_zoom, ativo, ordem, membros(nome, foto_url)").order("ordem"),
+      supabase.from("mentores").select("membro_id, link_reuniao, email_zoom, perfil, ativo, ordem, membros(nome, foto_url)").order("ordem"),
     ]);
     setLinhas((t.data as Linha[]) || []);
     setMentores((m.data as unknown as Mentor[]) || []);
@@ -137,6 +137,7 @@ function Carteiras({ linhas, mentores, admin, onFicha, onMudou }: { linhas: Linh
   const [mentor, setMentor] = useState("");
   const [busca, setBusca] = useState("");
   const [msg, setMsg] = useState("");
+  const [distribuir, setDistribuir] = useState(false);
   const conta = {
     todos: linhas.length, sem: linhas.filter((l) => !l.mentor_id).length,
     vermelho: linhas.filter((l) => l.termometro === "vermelho").length, amarelo: linhas.filter((l) => l.termometro === "amarelo").length,
@@ -156,8 +157,14 @@ function Carteiras({ linhas, mentores, admin, onFicha, onMudou }: { linhas: Linh
   }
 
   return <>
-    <h2>Carteiras dos mentores</h2>
-    <p className="ac-sub">O membro entra na carteira de quem se reúne com ele (mais reuniões nos últimos 90 dias). Ajuste manual prevalece sobre o automático. O termômetro soma os sinais de alerta de cada membro.</p>
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+      <div style={{ flex: "1 1 420px" }}>
+        <h2>Carteiras dos mentores</h2>
+        <p className="ac-sub">A IA distribui cada membro para o mentor mais indicado, olhando tudo o que o portal sabe dele. Depois que as reuniões começam, vale quem mais se reúne com o membro. Ajuste manual prevalece sobre tudo. O termômetro soma os sinais de alerta de cada membro.</p>
+      </div>
+      {admin && <button style={ui.botao} onClick={() => setDistribuir(true)}>Distribuir com IA</button>}
+    </div>
+    {distribuir && <DistribuirIA mentores={mentores} onFechar={(mudou) => { setDistribuir(false); if (mudou) onMudou(); }} />}
     {aguardando.length > 0 && <div style={{ ...ui.cartao, padding: "12px 16px", fontSize: 13.5, color: "var(--p-text2)" }}>
       <b>Ainda não entram no termômetro:</b> {aguardando.join(" · ")}. Assim que esses dados começarem a chegar, os alertas passam a contar sozinhos.
     </div>}
@@ -200,7 +207,7 @@ function Carteiras({ linhas, mentores, admin, onFicha, onMudou }: { linhas: Linh
                 {mentores.filter((m) => m.ativo).map((m) => <option key={m.membro_id} value={m.membro_id}>{m.membros?.nome}</option>)}
               </select>
             ) : <div className="ac-mini">{l.mentor_nome || "Sem responsável"}</div>}
-            <div className="ac-mini" style={{ marginTop: 4 }}>{l.mentor_id ? (l.origem === "manual" ? "Definido pela equipe" : "Automático pelas reuniões") : "Aguardando a primeira reunião"}</div>
+            <div className="ac-mini" style={{ marginTop: 4 }}>{l.mentor_id ? (l.origem === "manual" ? "Definido pela equipe" : l.origem === "ia" ? "Distribuído pela IA" : "Automático pelas reuniões") : "Aguardando a primeira reunião"}</div>
           </div>
           <div className="c5"><button style={ui.botaoSecundario} onClick={() => onFicha(l.id)}>Abrir ficha</button></div>
         </div>
@@ -409,12 +416,12 @@ function NovaReuniao({ linhas, mentores, onFechar, membroFixo }: { linhas: Linha
 }
 
 function Mentores({ mentores, linhas, admin, onMudou }: { mentores: Mentor[]; linhas: Linha[]; admin: boolean; onMudou: () => void }) {
-  const [ed, setEd] = useState<Record<string, { link: string; email: string }>>({});
+  const [ed, setEd] = useState<Record<string, { link: string; email: string; perfil: string }>>({});
   const [ok, setOk] = useState("");
-  useEffect(() => { setEd(Object.fromEntries(mentores.map((m) => [m.membro_id, { link: m.link_reuniao || "", email: m.email_zoom || "" }]))); }, [mentores]);
+  useEffect(() => { setEd(Object.fromEntries(mentores.map((m) => [m.membro_id, { link: m.link_reuniao || "", email: m.email_zoom || "", perfil: m.perfil || "" }]))); }, [mentores]);
   async function salvar(id: string) {
     const v = ed[id];
-    const { error } = await supabase.from("mentores").update({ link_reuniao: v.link.trim() || null, email_zoom: v.email.trim() || null }).eq("membro_id", id);
+    const { error } = await supabase.from("mentores").update({ link_reuniao: v.link.trim() || null, email_zoom: v.email.trim() || null, perfil: v.perfil.trim() || null }).eq("membro_id", id);
     setOk(error ? "" : "Salvo."); if (!error) onMudou();
   }
   return <>
@@ -436,6 +443,9 @@ function Mentores({ mentores, linhas, admin, onMudou }: { mentores: Mentor[]; li
             <div><label style={ui.label}>Link fixo da reunião</label><input style={ui.input} placeholder="https://zoom.us/j/…" value={ed[m.membro_id]?.link || ""} disabled={!admin} onChange={(e) => setEd({ ...ed, [m.membro_id]: { ...ed[m.membro_id], link: e.target.value } })} /></div>
             <div><label style={ui.label}>E-mail no Zoom (para reconhecer as reuniões)</label><input style={ui.input} placeholder="nome@…" value={ed[m.membro_id]?.email || ""} disabled={!admin} onChange={(e) => setEd({ ...ed, [m.membro_id]: { ...ed[m.membro_id], email: e.target.value } })} /></div>
           </div>
+          <label style={{ ...ui.label, marginTop: 12 }}>Perfil para a distribuição pela IA</label>
+          <textarea style={{ ...ui.input, minHeight: 64, resize: "vertical" }} disabled={!admin} placeholder="Ex.: estratégia e gestão comercial; melhor com empresas de serviços em crescimento; experiência com varejo e franquias"
+            value={ed[m.membro_id]?.perfil || ""} onChange={(e) => setEd({ ...ed, [m.membro_id]: { ...ed[m.membro_id], perfil: e.target.value } })} />
           {admin && <button style={{ ...ui.botaoSecundario, marginTop: 10 }} onClick={() => salvar(m.membro_id)}>Salvar</button>}
           <HorariosMentor mentorId={m.membro_id} admin={admin} />
         </div>
@@ -756,6 +766,76 @@ export function MinhaJornada() {
           {!j.length && <div className="ac-mini">Sua jornada começa a aparecer aqui.</div>}
         </div></div>
       </>}
+    </div>
+  );
+}
+
+
+// ===== Distribuição pela IA: sugere, a equipe confere e aplica =====
+type Sugestao = { membro_id: string; nome: string; empresa: string | null; mentor_id: string; mentor_nome: string; motivo: string };
+function DistribuirIA({ mentores, onFechar }: { mentores: Mentor[]; onFechar: (mudou: boolean) => void }) {
+  const [todos, setTodos] = useState(false);
+  const [estado, setEstado] = useState<"inicio" | "pensando" | "pronto" | "aplicando">("inicio");
+  const [lista, setLista] = useState<Sugestao[]>([]);
+  const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
+  async function gerar() {
+    setErro(""); setAviso(""); setEstado("pensando");
+    const { data, error } = await supabase.functions.invoke("distribuir-carteira", { body: { todos } });
+    const d = data as { sugestoes?: Sugestao[]; erro?: string; aviso?: string } | null;
+    if (error || !d?.sugestoes) { setErro(d?.erro || "Não foi possível montar a distribuição agora."); setEstado("inicio"); return; }
+    setLista(d.sugestoes); setAviso(d.aviso || ""); setEstado(d.sugestoes.length ? "pronto" : "inicio");
+  }
+  async function aplicar() {
+    setEstado("aplicando");
+    const { data } = await supabase.rpc("aplicar_distribuicao", { p_itens: lista.map((x) => ({ membro_id: x.membro_id, mentor_id: x.mentor_id, motivo: x.motivo })) });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) { setErro(r?.erro || "Não foi possível aplicar."); setEstado("pronto"); return; }
+    onFechar(true);
+  }
+  const porMentor = mentores.map((m) => ({ nome: m.membros?.nome || "", n: lista.filter((x) => x.mentor_id === m.membro_id).length }));
+  return (
+    <div className="ac-modal" onClick={(e) => e.target === e.currentTarget && onFechar(false)}>
+      <div className="ac-form" style={{ maxWidth: 820 }}>
+        <h2>Distribuir com IA</h2>
+        <p className="ac-sub" style={{ marginBottom: 0 }}>A IA lê o cadastro e o onboarding de cada membro (o que busca, desafios, áreas em que quer apoio, perfil de gestão) e o perfil de cada mentor, e equilibra as carteiras. Nada muda até você aplicar. Quem foi definido pela equipe ou já tem reuniões continua onde está.</p>
+        {estado !== "pronto" && estado !== "aplicando" && <>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, margin: "14px 0" }}>
+            <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} />
+            Refazer também quem já foi distribuído pela IA antes (o padrão é só quem está sem mentor)
+          </label>
+          {erro && <div style={ui.erro}>{erro}</div>}
+          {aviso && <div style={ui.ok}>{aviso}</div>}
+          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+            <button style={ui.botaoSecundario} onClick={() => onFechar(false)}>Cancelar</button>
+            <button style={ui.botao} disabled={estado === "pensando"} onClick={gerar}>{estado === "pensando" ? "A IA está analisando os membros…" : "Gerar sugestão"}</button>
+          </div>
+        </>}
+        {(estado === "pronto" || estado === "aplicando") && <>
+          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 13.5, color: "var(--p-muted)", margin: "14px 0 10px" }}>
+            {porMentor.map((m) => <span key={m.nome}><b style={{ color: "var(--p-text)" }}>{m.n}</b> para {m.nome}</span>)}
+          </div>
+          <div style={{ border: "1px solid var(--p-line)", borderRadius: 10, maxHeight: "52vh", overflow: "auto" }}>
+            {lista.map((x, i) => (
+              <div key={x.membro_id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1.1fr) 190px", gap: 12, padding: "12px 14px", borderTop: i ? "1px solid var(--p-line)" : 0, alignItems: "center" }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{x.nome}{x.empresa ? <span style={{ fontWeight: 400, color: "var(--p-muted)" }}> · {x.empresa}</span> : null}</div>
+                  <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 2 }}>{x.motivo}</div>
+                </div>
+                <select aria-label={`Mentor de ${x.nome}`} style={ui.input} value={x.mentor_id}
+                  onChange={(e) => setLista((l) => l.map((y) => y.membro_id === x.membro_id ? { ...y, mentor_id: e.target.value, mentor_nome: mentores.find((m) => m.membro_id === e.target.value)?.membros?.nome || "", motivo: y.motivo + " (ajustado pela equipe)" } : y))}>
+                  {mentores.map((m) => <option key={m.membro_id} value={m.membro_id}>{m.membros?.nome}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+          {erro && <div style={{ ...ui.erro, marginTop: 10 }}>{erro}</div>}
+          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 14 }}>
+            <button style={ui.botaoSecundario} onClick={() => { setEstado("inicio"); setLista([]); }}>Gerar de novo</button>
+            <button style={ui.botao} disabled={estado === "aplicando"} onClick={aplicar}>{estado === "aplicando" ? "Aplicando…" : `Aplicar para ${lista.length} membro(s)`}</button>
+          </div>
+        </>}
+      </div>
     </div>
   );
 }

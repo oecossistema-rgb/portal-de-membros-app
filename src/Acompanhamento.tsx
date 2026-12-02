@@ -3,6 +3,7 @@
 // Equipe: AdminAcompanhamento (Carteiras · Reuniões · Mentores) + ficha do membro com a jornada.
 // Membro: MinhasReunioes e MinhaJornada (só aparecem depois de liberadas).
 import { useEffect, useMemo, useState } from "react";
+import { useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -97,10 +98,10 @@ const listaTexto = (v: string) => v.split("\n").map((x) => x.replace(/^[-•*\s]
 /* EQUIPE                                                                                   */
 /* ======================================================================================= */
 export function AdminAcompanhamento({ admin = true }: { admin?: boolean }) {
-  const [aba, setAba] = useState<"carteiras" | "reunioes" | "mentores">("carteiras");
+  const [aba, setAba] = useLembrar<"carteiras" | "reunioes" | "mentores">("acomp-aba", "carteiras");
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [mentores, setMentores] = useState<Mentor[]>([]);
-  const [ficha, setFicha] = useState<string | null>(null);
+  const [ficha, setFicha] = useLembrar<string | null>("acomp-ficha", null);
   const [carregando, setCarregando] = useState(true);
 
   async function carregar() {

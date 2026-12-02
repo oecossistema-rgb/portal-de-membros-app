@@ -2,6 +2,7 @@
 // Membro: indicar, compartilhar com textos prontos, acompanhar o status de cada indicação e ver o ranking.
 // Equipe (Administração › Indicações): todas as indicações, mudar o status e anotar; dados-modelo marcados "Exemplo".
 import { AdminCashback, MeuCashback, REGRAS_RESUMO } from "./Cashback";
+import { useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
@@ -242,7 +243,7 @@ export function AdminIndicacoes() {
   const [liberada, setLiberada] = useState(false);
   const [confirma, setConfirma] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
-  const [parte, setParte] = useState<"indicacoes" | "cashback">("indicacoes");
+  const [parte, setParte] = useLembrar<"indicacoes" | "cashback">("indic-parte", "indicacoes");
 
   async function carregar() {
     const { data: l } = await supabase.from("indicacoes").select("*").order("criado_em", { ascending: false }).limit(500);

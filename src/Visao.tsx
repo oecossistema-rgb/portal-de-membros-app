@@ -178,8 +178,9 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
   // Grupos abertos: o grupo da página atual abre sozinho; os outros abrem e fecham no clique.
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
   const grupoAtivo = (() => { const g = itens.find((g) => g.itens.some((i) => i.id === ativo)); return g ? (g.chave || g.titulo) : undefined; })();
-  useEffect(() => { if (grupoAtivo) setAbertos((a) => a.has(grupoAtivo) ? a : new Set(a).add(grupoAtivo)); }, [grupoAtivo]);
-  const alternar = (t: string) => setAbertos((a) => { const n = new Set(a); if (n.has(t)) n.delete(t); else n.add(t); return n; });
+  // Um grupo aberto por vez (02/12/2026): ao navegar, só o grupo da página atual fica aberto e o menu não "desorganiza".
+  useEffect(() => { setAbertos(grupoAtivo ? new Set([grupoAtivo]) : new Set()); }, [grupoAtivo]);
+  const alternar = (t: string) => setAbertos((a) => a.has(t) ? new Set() : new Set([t]));
   const [tema, setTema] = useState<Tema>(() => temaAtual());
   // No celular o menu corre para o lado: mantém a aba atual sempre à vista.
   useEffect(() => {

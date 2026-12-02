@@ -2,6 +2,7 @@
 // Membro: MeuCashback (saldo de adesão e de renovação, histórico) — só aparece depois de liberado.
 // Equipe (Financeiro/Diretoria): AdminCashback — saldos, pagamentos da Greenn a conferir, lançar abatimento, regras.
 import { useEffect, useMemo, useState } from "react";
+import { useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -57,7 +58,7 @@ export function MeuCashback() {
 const TIPO: Record<Pag["tipo"], string> = { adesao: "Adesão", mensalidade: "Mensalidade", outro: "Outro produto", conferir: "A conferir" };
 
 export function AdminCashback() {
-  const [aba, setAba] = useState<"saldos" | "pagamentos" | "regras">("saldos");
+  const [aba, setAba] = useLembrar<"saldos" | "pagamentos" | "regras">("cashback-aba", "saldos");
   const [saldos, setSaldos] = useState<Saldo[]>([]);
   const [pags, setPags] = useState<Pag[]>([]);
   const [membros, setMembros] = useState<{ id: string; nome: string }[]>([]);

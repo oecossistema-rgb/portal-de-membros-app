@@ -3,6 +3,7 @@
 // "Registro de atividades": tudo o que foi criado, alterado ou apagado no portal — quem, quando, antes e depois.
 // Estrutura pronta e desligada: hoje só administradores entram na Administração (Diretoria = vê tudo).
 import { useEffect, useMemo, useState } from "react";
+import { useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -36,7 +37,7 @@ const NIVEL_COR: Record<string, string> = { nenhum: "var(--p-muted)", ver: "#B26
 const NIVEL_ROT: Record<string, string> = { nenhum: "Não vê", ver: "Só vê", editar: "Vê e edita" };
 
 export function AdminAcessos() {
-  const [sub, setSub] = useState<"equipe" | "registro">("equipe");
+  const [sub, setSub] = useLembrar<"equipe" | "registro">("acessos-sub", "equipe");
   return (
     <div style={ui.largo}>
       <div style={{ ...ui.cartao, padding: "14px 18px", fontSize: 14, color: "var(--p-text2)" }}>

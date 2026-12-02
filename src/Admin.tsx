@@ -1,4 +1,5 @@
 import { AdminPesquisas } from "./Pesquisas";
+import { useLembrar } from "./lembrar";
 import { AdminIndicacoes } from "./Indicacoes";
 import { pedirAbrir, pegarPedido } from "./Sino";
 import { AdminWhatsApp } from "./WhatsApp";
@@ -163,7 +164,7 @@ function AdminMembros() {
   const [lista, setLista] = useState<Membro[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
-  const [filtro, setFiltro] = useState<"todos" | "ativos" | "inativos" | "sem-email" | "sem-acesso" | "equipe">("ativos");
+  const [filtro, setFiltro] = useLembrar<"todos" | "ativos" | "inativos" | "sem-email" | "sem-acesso" | "equipe">("membros-filtro", "ativos");
   const [editando, setEditando] = useState<Partial<Membro> | null>(null);
   // Membro novo: passa pelo contrato antes de entrar (ao criar a senha recebe o formulário; portal liberado após as assinaturas).
   const [enviarContrato, setEnviarContrato] = useState(true);

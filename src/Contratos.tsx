@@ -3,6 +3,7 @@
 //   (Autentique: membro, Mennandro e testemunhas) -> Assinado (aí o membro recebe as boas-vindas do portal).
 // Os dados pessoais e os PDFs só aparecem para administradores (armazenamento privado, link temporário).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLembrar } from "./lembrar";
 import { Avatar } from "./Visao";
 import { Abas, Etiqueta } from "./Cabecalho";
 import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, type P } from "./FormularioContrato";
@@ -105,9 +106,9 @@ const r0 = (antigo: boolean) => antigo ? "Renovação montada a partir do contra
 export function AdminContratos() {
   const [membros, setMembros] = useState<Membro[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
-  const [filtro, setFiltro] = useState<Status | "todos">("todos");
+  const [filtro, setFiltro] = useLembrar<Status | "todos">("contratos-filtro", "todos");
   const [busca, setBusca] = useState("");
-  const [aberto, setAberto] = useState<string | null>(null);
+  const [aberto, setAberto] = useLembrar<string | null>("contrato-aberto", null);
   const [novo, setNovo] = useState<string | null>(null); // membro escolhido para receber o formulário
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState("");

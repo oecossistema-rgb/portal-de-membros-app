@@ -2,6 +2,7 @@
 // Membro: MeuCashback (saldo de adesão e de renovação, histórico) — só aparece depois de liberado.
 // Equipe (Financeiro/Diretoria): AdminCashback — saldos, pagamentos da Greenn a conferir, lançar abatimento, regras.
 import { useEffect, useMemo, useState } from "react";
+import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -120,10 +121,7 @@ export function AdminCashback() {
             ? <span style={{ display: "flex", gap: 8 }}><button style={ui.botao} onClick={liberar}>Confirmar: mostrar saldo aos membros</button><button style={ui.botaoSecundario} onClick={() => setConfirma(false)}>Cancelar</button></span>
             : <button style={ui.botaoSecundario} onClick={() => setConfirma(true)}>Mostrar saldo aos membros</button>)}
         </div>
-        <div className="in-chips" style={{ marginTop: 14, marginBottom: 0 }}>
-          {([["saldos", `Saldos (${saldos.length})`], ["pagamentos", `Pagamentos da Greenn (${pagos.length})`], ["regras", "Regras"]] as const).map(([id, r]) =>
-            <button key={id} className={`in-chip${aba === id ? " on" : ""}`} onClick={() => setAba(id)}>{r}</button>)}
-        </div>
+        <div style={{ marginTop: 14 }}><Abas itens={[["saldos", "Saldos", saldos.length], ["pagamentos", "Pagamentos da Greenn", pagos.length], ["regras", "Regras"]] as const} ativa={aba} onTrocar={setAba} /></div>
       </section>
       {ok && <div style={{ ...ui.ok, marginTop: 10 }}>{ok}</div>}
 

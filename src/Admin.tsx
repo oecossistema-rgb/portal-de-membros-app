@@ -17,7 +17,7 @@ import { PainelAdmin } from "./PainelAdmin";
 import { VisaoGeralAdmin } from "./VisaoGeralAdmin";
 import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
-import { Cabecalho } from "./Cabecalho";
+import { Abas, Cabecalho } from "./Cabecalho";
 
 type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento";
 
@@ -403,11 +403,7 @@ function AdminMembros() {
 
       {vendoOnboarding && (
         <Modal titulo={`Onboarding · ${vendoOnboarding.nome || "Sem nome"}`} onFechar={() => setVendoOnboarding(null)} largura={abaOnb === "oportunidades" ? 1120 : 720}>
-          <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-            {([["resumo", "Resumo do perfil (IA)"], ["oportunidades", "Oportunidades"], ["respostas", "Respostas completas"]] as const).map(([id, r]) => (
-              <button key={id} onClick={() => setAbaOnb(id)} style={{ ...ui.botaoSecundario, borderRadius: 100, ...(abaOnb === id ? { background: "color-mix(in srgb, var(--p-accent) 12%, transparent)", borderColor: "var(--p-accent)" } : {}) }}>{r}</button>
-            ))}
-          </div>
+          <Abas itens={[["resumo", "Resumo do perfil (IA)"], ["oportunidades", "Oportunidades"], ["respostas", "Respostas completas"]] as const} ativa={abaOnb} onTrocar={setAbaOnb} />
           {abaOnb === "resumo" ? <RevisaoResumo key={vendoOnboarding.id} membroId={vendoOnboarding.id} nome={vendoOnboarding.nome || ""} onAlterado={carregar} onPublicado={() => { const nome = vendoOnboarding.nome || "membro"; setVendoOnboarding(null); setMsg({ tipo: "ok", texto: `Resumo de ${nome} publicado. Já aparece no perfil em "Membros", no bloco "Sobre a empresa".` }); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : abaOnb === "oportunidades" ? <div className="pv" style={{ display: "flex", flexDirection: "column", gap: 16 }}><OportunidadesDoMembro membroId={vendoOnboarding.id} nome={vendoOnboarding.nome || ""} /></div> : <RespostasOnboarding membroId={vendoOnboarding.id} />}
         </Modal>
       )}

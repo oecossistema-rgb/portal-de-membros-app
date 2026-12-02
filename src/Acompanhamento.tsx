@@ -3,6 +3,7 @@
 // Equipe: AdminAcompanhamento (Carteiras · Reuniões · Mentores) + ficha do membro com a jornada.
 // Membro: MinhasReunioes e MinhaJornada (só aparecem depois de liberadas).
 import { useEffect, useMemo, useState } from "react";
+import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -116,11 +117,7 @@ export function AdminAcompanhamento({ admin = true }: { admin?: boolean }) {
   return (
     <div className="ac">
       <style>{CSS}</style>
-      <div className="ac-tabs">
-        {([["carteiras", "Carteiras e termômetro"], ["reunioes", "Reuniões"], ["mentores", "Mentores"]] as const).map(([id, r]) => (
-          <button key={id} className={`ac-tab${aba === id ? " on" : ""}`} onClick={() => setAba(id)}>{r}</button>
-        ))}
-      </div>
+      <Abas itens={[["carteiras", "Carteiras e termômetro"], ["reunioes", "Reuniões"], ["mentores", "Mentores"]] as const} ativa={aba} onTrocar={setAba} />
       {carregando ? <div style={ui.aviso}>Carregando…</div> : <>
         {aba === "carteiras" && <Carteiras linhas={linhas} mentores={mentores} admin={admin} onFicha={setFicha} onMudou={carregar} />}
         {aba === "reunioes" && <Reunioes mentores={mentores} linhas={linhas} onFicha={setFicha} />}

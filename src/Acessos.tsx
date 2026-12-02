@@ -3,6 +3,7 @@
 // "Registro de atividades": tudo o que foi criado, alterado ou apagado no portal — quem, quando, antes e depois.
 // Estrutura pronta e desligada: hoje só administradores entram na Administração (Diretoria = vê tudo).
 import { useEffect, useMemo, useState } from "react";
+import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -42,11 +43,7 @@ export function AdminAcessos() {
         <b style={{ color: "var(--p-text)" }}>Estrutura pronta, ainda desligada.</b> Hoje só os administradores (Diretoria) entram na Administração e veem tudo.
         Quando decidirem liberar um setor, basta colocar a pessoa no setor: ela passa a ver só as áreas marcadas para ele.
       </div>
-      <div style={{ display: "flex", gap: 8, margin: "4px 0 14px" }}>
-        {([["equipe", "Equipe e setores"], ["registro", "Registro de atividades"]] as const).map(([id, r]) => (
-          <button key={id} onClick={() => setSub(id)} style={{ ...ui.botaoSecundario, ...(sub === id ? { background: "var(--p-accent-bg)", borderColor: "var(--p-accent)", color: "var(--p-accent-text)", fontWeight: 600 } : {}) }}>{r}</button>
-        ))}
-      </div>
+      <Abas itens={[["equipe", "Equipe e setores"], ["registro", "Registro de atividades"]] as const} ativa={sub} onTrocar={setSub} />
       {sub === "equipe" ? <EquipeSetores /> : <RegistroAtividades />}
     </div>
   );

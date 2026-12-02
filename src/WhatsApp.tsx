@@ -1,6 +1,7 @@
 // Administração › WhatsApp: disparo em massa para membros e conversas com o membro, pelo número da Z-API do portal.
 // Envio de verdade só acontece quando alguém clica em "Disparar" (ou no horário agendado). Só administradores veem.
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -74,14 +75,11 @@ const CSS = `
 `;
 
 export function AdminWhatsApp({ onVerPerfil }: { onVerPerfil?: (id: string) => void } = {}) {
-  const [sub, setSub] = useState<"disparos" | "conversas">("disparos");
+  const [sub, setSub] = useState<"disparos" | "conversas">("conversas");
   return (
     <div className="wa">
       <style>{CSS}</style>
-      <div className="wa-sub">
-        <button className={`wa-chip${sub === "disparos" ? " on" : ""}`} onClick={() => setSub("disparos")}>Disparos</button>
-        <button className={`wa-chip${sub === "conversas" ? " on" : ""}`} onClick={() => setSub("conversas")}>Conversas</button>
-      </div>
+      <Abas itens={[["conversas", "Conversas"], ["disparos", "Disparos"]] as const} ativa={sub} onTrocar={setSub} />
       {sub === "disparos" ? <Disparos /> : <Conversas onVerPerfil={onVerPerfil} />}
     </div>
   );

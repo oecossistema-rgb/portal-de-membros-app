@@ -37,3 +37,26 @@ const CSS_CAB = `
 .cab-etiqueta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:100px;border:1px solid;white-space:nowrap}
 @media (max-width:700px){.cab-titulo{font-size:24px}.cab{padding-bottom:14px;margin-bottom:14px}}
 `;
+
+// Abas internas de uma página (visual novo): sublinhado verde, sem botões em pílula. Rola de lado no celular.
+export function Abas<T extends string>({ itens, ativa, onTrocar }: { itens: readonly (readonly [T, string, number?])[]; ativa: T; onTrocar: (id: T) => void }) {
+  return (
+    <div className="abas" role="tablist">
+      <style>{CSS_ABAS}</style>
+      {itens.map(([id, rotulo, n]) => (
+        <button key={id} role="tab" aria-selected={ativa === id} className={`aba${ativa === id ? " on" : ""}`} onClick={() => onTrocar(id)}>
+          {rotulo}{n !== undefined && <span className="aba-n">{n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+const CSS_ABAS = `
+.abas{display:flex;gap:4px;border-bottom:1px solid var(--p-line);margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.abas::-webkit-scrollbar{display:none}
+.aba{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;font:inherit;font-size:14.5px;font-weight:600;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.aba:hover{color:var(--p-text)}
+.aba.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
+.aba-n{font-size:11.5px;font-weight:700;background:var(--p-card2);color:var(--p-text2);border-radius:100px;padding:1px 7px}
+.aba.on .aba-n{background:var(--p-accent-bg);color:var(--p-accent-text)}
+`;

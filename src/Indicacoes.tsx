@@ -2,6 +2,7 @@
 // Membro: indicar, compartilhar com textos prontos, acompanhar o status de cada indicação e ver o ranking.
 // Equipe (Administração › Indicações): todas as indicações, mudar o status e anotar; dados-modelo marcados "Exemplo".
 import { AdminCashback, MeuCashback, REGRAS_RESUMO } from "./Cashback";
+import { Abas } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -241,6 +242,7 @@ export function AdminIndicacoes() {
   const [liberada, setLiberada] = useState(false);
   const [confirma, setConfirma] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
+  const [parte, setParte] = useState<"indicacoes" | "cashback">("indicacoes");
 
   async function carregar() {
     const { data: l } = await supabase.from("indicacoes").select("*").order("criado_em", { ascending: false }).limit(500);
@@ -267,6 +269,8 @@ export function AdminIndicacoes() {
   return (
     <div className="in">
       <style>{CSS}</style>
+      <Abas itens={[["indicacoes", "Indicações", lista.length], ["cashback", "Cashback"]] as const} ativa={parte} onTrocar={setParte} />
+      {parte === "cashback" ? <AdminCashback /> : <>
       <section className="in-card" style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
           <div>
@@ -308,7 +312,7 @@ export function AdminIndicacoes() {
           </div>
         ))}
       </section>
-      <AdminCashback />
+      </>}
     </div>
   );
 }

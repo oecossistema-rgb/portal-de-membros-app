@@ -1009,7 +1009,7 @@ function PortalConteudo({ membro, onSair }) {
         { titulo: "Conexões", icone: "rede" as const, itens: [
           ...(membro.equipe && !verComo ? [] : [{ id: "painel", titulo: "Oportunidades", icone: "aperto" as const }]),
           ...(verAjuda ? [{ id: "ajuda", titulo: "Pedir Ajuda", icone: "ajuda" as const }] : []),
-          { id: "membros", titulo: "Meus Membros", icone: "pessoas" as const },
+          { id: "membros", titulo: "Membros", icone: "pessoas" as const },
         ] },
         { titulo: "Negócios", icone: "maleta" as const, itens: [
           ...(verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : []),

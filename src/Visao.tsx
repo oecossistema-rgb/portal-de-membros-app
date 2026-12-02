@@ -16,33 +16,33 @@ export const V = {
 
 // Visual estilo Apple: claro ou escuro (tokens em index.css), verde só nos detalhes.
 export const CSS_V = `
-.pv{ min-height:100vh; background:var(--p-bg); color:var(--p-text); display:grid; grid-template-columns:240px 1fr; text-align:left; line-height:1.4; letter-spacing:-0.01em;
+.pv{ min-height:100vh; background:var(--p-bg); color:var(--p-text); display:grid; grid-template-columns:272px 1fr; text-align:left; line-height:1.4; letter-spacing:-0.01em;
   font-family:"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; width:100%; box-sizing:border-box;
   -webkit-font-smoothing:antialiased }
 .pv *{ box-sizing:border-box } .pv h1,.pv h2,.pv h3,.pv p{ line-height:1.15 } .pv svg{ flex:0 0 auto }
 .pv h1{ font-weight:700 !important; letter-spacing:-0.025em !important }
-.pv-side{ background:var(--p-side); border-right:1px solid var(--p-line); padding:12px 10px 14px; display:flex; flex-direction:column; gap:1px; position:sticky; top:0; height:100vh; overflow-y:auto }
+.pv-side{ background:var(--p-side); border-right:1px solid var(--p-line); padding:18px 14px; display:flex; flex-direction:column; gap:2px; position:sticky; top:0; height:100vh; overflow-y:auto }
 /* Acabamento (02/12/2026): itens compactos, ícone fino e apagado, ativo só com fundo sutil (sem cor), contadores discretos */
-.pv-item{ display:flex; align-items:center; gap:10px; height:30px; padding:0 9px; border-radius:7px; color:var(--p-text2); font:inherit; font-size:13.5px; white-space:nowrap; font-weight:500; letter-spacing:-.005em; border:0; background:transparent; cursor:pointer; width:100%; text-align:left; transition:background .12s, color .12s }
-.pv-item svg{ color:var(--p-faint); transition:color .12s }
+.pv-item{ display:flex; align-items:center; gap:12px; height:40px; padding:0 12px; border-radius:10px; color:var(--p-text2); font:inherit; font-size:14.5px; white-space:nowrap; font-weight:500; letter-spacing:-.005em; border:0; background:transparent; cursor:pointer; width:100%; text-align:left; transition:background .12s, color .12s }
+.pv-item svg{ color:var(--p-muted); transition:color .12s; width:18px; height:18px }
 .pv-item:hover{ background:var(--p-hover); color:var(--p-text) }
-.pv-item:hover svg{ color:var(--p-muted) }
-.pv-item.on{ background:color-mix(in srgb, var(--p-text) 7%, transparent); color:var(--p-text) }
-.pv-item.on svg{ color:var(--p-text) }
+.pv-item:hover svg{ color:var(--p-text2) }
+.pv-item.on{ background:var(--p-accent-bg); color:var(--p-text); font-weight:600; box-shadow:inset 2px 0 0 var(--p-accent) }
+.pv-item.on svg{ color:var(--p-accent-text) }
 .pv-item:focus-visible{ outline:1.5px solid var(--p-accent); outline-offset:-1.5px }
-.pv-n{ margin-left:auto; min-width:18px; height:18px; padding:0 5px; border-radius:5px; font-size:11px; font-weight:500; line-height:18px; text-align:center; color:var(--p-muted); background:color-mix(in srgb, var(--p-text) 6%, transparent); font-variant-numeric:tabular-nums }
+.pv-n{ margin-left:auto; min-width:20px; height:20px; padding:0 6px; border-radius:6px; font-size:11.5px; font-weight:600; line-height:20px; text-align:center; color:var(--p-muted); background:color-mix(in srgb, var(--p-text) 6%, transparent); font-variant-numeric:tabular-nums }
 .pv-n.alerta{ color:var(--p-on-accent); background:var(--p-accent) }
 .pv-ponto{ width:6px; height:6px; border-radius:50%; background:var(--p-accent); margin-left:auto }
-.pv-ws{ display:flex; align-items:center; gap:9px; height:36px; padding:0 8px; margin:0 0 8px; border-radius:8px; color:var(--p-text); font-size:13.5px; font-weight:600; letter-spacing:-.01em }
-.pv-ws img{ width:22px; height:22px; border-radius:6px; object-fit:cover }
-.pv-ws small{ display:block; font-size:11px; font-weight:500; color:var(--p-muted); letter-spacing:0 }
+.pv-ws{ display:flex; align-items:center; gap:10px; height:44px; padding:0 8px; margin:0 0 8px; border-radius:8px; color:var(--p-text); font-size:15px; font-weight:600; letter-spacing:-.01em }
+.pv-ws img{ width:28px; height:28px; border-radius:6px; object-fit:cover }
+.pv-ws small{ display:block; font-size:12px; font-weight:500; color:var(--p-muted); letter-spacing:0 }
 .pv-item.off{ opacity:.4; cursor:default }
 .pv-grupo{ display:flex; flex-direction:column; gap:1px }
 .pv-grupo-tit.dentro{ color:var(--p-text) } .pv-grupo-tit.dentro > svg{ color:var(--p-text2) }
 .pv-seta{ display:inline-flex; margin-left:auto; transition:transform .18s; color:var(--p-faint); opacity:0 } .pv-grupo-tit:hover .pv-seta, .pv-grupo.aberto .pv-seta{ opacity:1 } .pv-grupo.aberto .pv-seta{ transform:rotate(180deg) }
 .pv-subs{ display:none; flex-direction:column; gap:1px; margin:1px 0 6px }
 .pv-grupo.aberto .pv-subs{ display:flex }
-.pv-sub{ padding-left:35px; font-size:13px; color:var(--p-muted) } .pv-sub.on{ color:var(--p-text) }
+.pv-sub{ height:36px; padding-left:42px; font-size:14px; color:var(--p-text2) } .pv-sub.on{ color:var(--p-text); box-shadow:inset 2px 0 0 var(--p-accent) }
 .pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 26px 0 20px; border-radius:999px; border:1px solid rgba(255,255,255,.08); background:#0B0B0C; color:#FFFFFF; font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
 .pv-acao-topo:hover{ box-shadow:0 6px 18px rgba(0,0,0,.28); transform:translateY(-1px) }
 .pv-acao-topo:focus-visible{ outline:2px solid var(--p-accent); outline-offset:2px }

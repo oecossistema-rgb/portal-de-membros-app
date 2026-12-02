@@ -53,13 +53,13 @@ export function Abas<T extends string>({ itens, ativa, onTrocar }: { itens: read
   );
 }
 const CSS_ABAS = `
-.abas{display:flex;gap:2px;border-bottom:1px solid var(--p-line);margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.abas{display:flex;gap:4px;border-bottom:1px solid var(--p-line);margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}
-.aba{background:none;border:0;border-bottom:1.5px solid transparent;margin-bottom:-1px;padding:8px 10px 10px;font:inherit;font-size:13.5px;font-weight:500;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.aba{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px 11px;font:inherit;font-size:14.5px;font-weight:600;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .aba:hover{color:var(--p-text)}
-.aba.on{color:var(--p-text);border-bottom-color:var(--p-text)}
-.aba-n{font-size:11px;font-weight:500;color:var(--p-faint);font-variant-numeric:tabular-nums}
-.aba.on .aba-n{color:var(--p-muted)}
+.aba.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
+.aba-n{font-size:11.5px;font-weight:700;background:color-mix(in srgb, var(--p-text) 7%, transparent);color:var(--p-text2);border-radius:100px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.aba.on .aba-n{background:var(--p-accent-bg);color:var(--p-accent-text)}
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.

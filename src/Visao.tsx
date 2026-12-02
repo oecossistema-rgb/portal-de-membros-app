@@ -187,9 +187,10 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
     <div className="pv">
       <style>{CSS_V}</style>
       <aside className="pv-side">
-        <div className="pv-logo pv-ws">
-          <img src="/logo-ecossistema-redondo.png" alt="" />
-          <div style={{ minWidth: 0 }}>Ecossistema<small>Master Business</small></div>
+        <div className="pv-logo" style={{ textAlign: "center", padding: "6px 4px 18px" }}>
+          <img src="/logo-ecossistema-redondo.png" alt="Ecossistema Master Business" className="pv-logo-led" style={{ width: 60, height: 60, margin: "4px auto 12px" }} />
+          <div className="pv-marca"><div className="pv-marca1">Ecossistema</div><div className="pv-marca2">Master Business</div></div>
+          <div style={{ fontSize: 9, color: V.suave, marginTop: 5 }}>Conectando Negócios • Multiplicando Resultados</div>
         </div>
         {modo && (
           <div className="pv-modo" role="tablist" aria-label="Área">

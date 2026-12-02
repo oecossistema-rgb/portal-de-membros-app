@@ -4,6 +4,7 @@ Aprovado pelo Rodrigo em 02/12/2026. Referências: Linear (acabamento), Rolex (l
 
 ## Regras de ouro
 0. **Sofisticação é acabamento, não tamanho.** Os tamanhos de antes ficam (o Rodrigo aprovou a presença deles); o que muda é o detalhe: cor, ícone, contador, estado ativo, consistência. Nada de diminuir letra, menu ou abas sem o ok dele.
+   **Só mexer no que ele pediu.** A logo do topo do menu (60 px, brilho azul, "ECOSSISTEMA / MASTER BUSINESS" e a frase) é intocável.
 1. **Referência enviada pelo Rodrigo é reproduzida igual** (cor, formato, tamanho). Nada de reinterpretar.
 2. **Nada de estilo feito à mão dentro de uma tela.** Toda tela usa as cores (`--p-*`), os estilos de `src/ui.ts` e os componentes de `src/Cabecalho.tsx` (Cabecalho, Abas, Etiqueta, MaisAcoes).
 3. **Um botão principal por tela.** O resto vai para o "⋯".

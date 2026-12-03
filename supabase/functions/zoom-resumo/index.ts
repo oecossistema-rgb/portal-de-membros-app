@@ -1,10 +1,10 @@
-// Função "zoom-resumo" (29/11/2026): o resumo do Zoom (AI Companion) vira reunião no portal. Nada é gravado.
+// Função "zoom-resumo": quando o Zoom termina uma reunião, o portal registra só que ela aconteceu (sem resumo). Nada é gravado.
 //   Zoom (webhook do app "Portal Ecossistema - Resumos"): meeting.summary_completed
 //     -> busca o resumo e os participantes, reconhece o membro e o mentor, a IA organiza em
 //        assuntos / decisões / compromissos / próximos passos, e grava em reunioes + compromissos.
 //   Equipe logada (pode editar reuniões): { organizar: "texto do resumo" } -> devolve o resumo organizado (não grava).
 //   Banco (x-portal-interno): { meeting_uuid } -> reprocessa uma reunião.
-// Segredos no cofre do banco (zoom_account_id, zoom_client_id, zoom_client_secret, zoom_webhook_token) e ANTHROPIC_API_KEY.
+// Segredos no cofre do banco (zoom_account_id, zoom_client_id, zoom_client_secret, zoom_webhook_token).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = {
@@ -14,7 +14,6 @@ const CORS = {
 };
 const resp = (s: number, c: unknown) => new Response(JSON.stringify(c), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const MODELO = Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5";
 // deno-lint-ignore no-explicit-any
 type Reg = Record<string, any>;
 
@@ -87,86 +86,12 @@ async function reconhecer(participantes: Reg[], numeroSala = "") {
   };
 }
 
-// ---------- IA ----------
-const FERRAMENTA = {
-  name: "reuniao_organizada",
-  description: "Resumo da reunião de acompanhamento organizado para o portal.",
-  input_schema: {
-    type: "object",
-    properties: {
-      titulo: { type: "string", description: "Título curto (até 60 caracteres)." },
-      assuntos: { type: "array", items: { type: "string" }, description: "Principais assuntos e desafios tratados (até 6, frases curtas)." },
-      decisoes: { type: "array", items: { type: "string" }, description: "O que ficou decidido (até 6). O membro vê." },
-      proximos_passos: { type: "array", items: { type: "string" }, description: "Próximos passos combinados (até 6). O membro vê." },
-      compromissos: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            responsavel: { type: "string", enum: ["membro", "mentor", "equipe"] },
-            texto: { type: "string" },
-            prazo: { type: "string", description: "AAAA-MM-DD se o resumo disser um prazo; senão vazio." },
-          },
-          required: ["responsavel", "texto"],
-        },
-      },
-      notas_internas: { type: "string", description: "Observações só para a equipe (percepções, riscos). Pode ficar vazio." },
-    },
-    required: ["titulo", "assuntos", "decisoes", "proximos_passos", "compromissos"],
-  },
-};
-const SISTEMA = `Você organiza resumos de reuniões de acompanhamento entre um mentor e um membro do Ecossistema Master Business (comunidade de empresários).
-Use só o que está no resumo; não invente. Português do Brasil, frases curtas e diretas.
-Decisões, próximos passos e compromissos são vistos pelo membro: escreva de forma respeitosa e prática.
-Valores de faturamento, problemas pessoais ou de saúde e opiniões sobre pessoas vão só em notas_internas, nunca nas listas que o membro vê.`;
-async function organizar(texto: string, contexto = ""): Promise<Reg> {
-  const chave = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!chave) throw new Error("ANTHROPIC_API_KEY não configurada");
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model: MODELO, max_tokens: 2000, system: SISTEMA, tools: [FERRAMENTA], tool_choice: { type: "auto" }, // o modelo atual não aceita ferramenta forçada
-      messages: [{ role: "user", content: `Responda usando a ferramenta ${FERRAMENTA.name}.\n\n${contexto}Hoje é ${new Date().toISOString().slice(0, 10)}.\n\nResumo da reunião:\n${texto.slice(0, 20000)}` }],
-    }),
-  });
-  if (!r.ok) throw new Error(`ia_${r.status}`);
-  const j = await r.json();
-  try {
-    const u = j?.usage || {};
-    await db.from("portal_uso_ia").insert({ funcao: "zoom-resumo", modelo: j?.model || MODELO, entrada: u.input_tokens || 0, saida: u.output_tokens || 0,
-      cache_leitura: u.cache_read_input_tokens || 0, cache_escrita: u.cache_creation_input_tokens || 0 });
-  } catch { /* */ }
-  const t = (j.content || []).find((c: Reg) => c.type === "tool_use");
-  if (!t) throw new Error("ia_sem_resposta");
-  const o = t.input as Reg;
-  const lista = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 8);
-  return {
-    titulo: String(o.titulo || "Reunião de acompanhamento").slice(0, 80),
-    assuntos: lista(o.assuntos), decisoes: lista(o.decisoes), proximos_passos: lista(o.proximos_passos),
-    compromissos: (Array.isArray(o.compromissos) ? o.compromissos : []).slice(0, 10).map((c: Reg) => ({
-      responsavel: ["membro", "mentor", "equipe"].includes(c.responsavel) ? c.responsavel : "membro",
-      texto: String(c.texto || "").trim().slice(0, 400),
-      prazo: /^\d{4}-\d{2}-\d{2}$/.test(String(c.prazo || "")) ? c.prazo : null,
-    })).filter((c: Reg) => c.texto.length >= 2),
-    notas_internas: String(o.notas_internas || "").trim() || null,
-  };
-}
-
 // ---------- reunião do Zoom -> portal ----------
-function textoDoResumo(s: Reg): string {
-  if (s.summary_content) return String(s.summary_content);
-  const partes = [s.summary_overview, ...(s.summary_details || []).map((d: Reg) => `${d.label || ""}: ${d.summary || ""}`),
-    (s.next_steps || []).length ? "Próximos passos: " + (s.next_steps || []).join("; ") : ""];
-  return partes.filter(Boolean).join("\n");
-}
 async function processar(meetingUuid: string, topicoAviso = ""): Promise<Reg> {
   const { data: ja } = await db.from("reunioes").select("id").like("zoom_meeting_id", `${meetingUuid}%`).limit(1);
   if (ja?.length) return { ok: true, ja_existia: true };
   const resumo = await zoomGet(`/meetings/${uuidZoom(meetingUuid)}/meeting_summary`);
   if (!resumo) return { ok: false, motivo: "sem_resumo" };
-  const texto = textoDoResumo(resumo);
-  if (texto.length < 40) return { ok: false, motivo: "resumo_curto" };
   const part = await zoomGet(`/past_meetings/${uuidZoom(meetingUuid)}/participants?page_size=300`).catch(() => null);
   const { mentor, membros } = await reconhecer(part?.participants || [], String(resumo.meeting_id || ""));
   if (!membros.length) return { ok: true, ignorada: "sem_membro" };          // reunião só da equipe
@@ -174,23 +99,21 @@ async function processar(meetingUuid: string, topicoAviso = ""): Promise<Reg> {
   const quando = resumo.meeting_start_time || new Date().toISOString();
   const fim = resumo.meeting_end_time ? new Date(resumo.meeting_end_time).getTime() : 0;
   const duracao = fim ? Math.round((fim - new Date(quando).getTime()) / 60000) : null;
-  const nomes = membros.map((m) => m.nome).join(", ");
-  const org = await organizar(texto, `Membro(s): ${nomes}. Mentor: ${mentor?.nome || "não identificado"}. Tópico: ${resumo.meeting_topic || topicoAviso}.\n`);
+  // 03/12/2026 (Rodrigo): o portal não guarda resumo, assuntos nem compromissos — isso fica no Zoom.
+  // Aqui só fica registrado QUE a reunião aconteceu (membro, mentor, data e duração), para o termômetro e a carteira.
   const criadas: string[] = [];
+  const ini = new Date(new Date(quando).getTime() - 3 * 3600e3).toISOString(), fimJ = new Date(new Date(quando).getTime() + 3 * 3600e3).toISOString();
   for (const m of membros) {
-    const { data: r, error } = await db.from("reunioes").insert({
-      membro_id: m.id, mentor_id: mentor?.id || null, quando, duracao_min: duracao, status: "realizada", fonte: "zoom",
-      zoom_meeting_id: membros.length > 1 ? `${meetingUuid}#${m.id.slice(0, 8)}` : meetingUuid,
-      titulo: org.titulo, assuntos: org.assuntos, decisoes: org.decisoes, proximos_passos: org.proximos_passos,
-      notas_internas: org.notas_internas, visivel_membro: true, // o texto completo do Zoom não é guardado: o portal usa o Zoom como fonte, não como arquivo
-    }).select("id").single();
-    if (error) { await erro("Reunião do Zoom não foi gravada", `${error.message}`); continue; }
-    if (org.compromissos.length) {
-      await db.from("compromissos").insert(org.compromissos.map((c: Reg) => ({ ...c, reuniao_id: r.id, membro_id: m.id })));
-    }
+    const { data: marcada } = await db.from("reunioes").select("id").eq("membro_id", m.id).eq("status", "agendada").gte("quando", ini).lte("quando", fimJ).limit(1);
+    const dados = { mentor_id: mentor?.id || null, quando, duracao_min: duracao, status: "realizada", fonte: "zoom",
+      zoom_meeting_id: membros.length > 1 ? `${meetingUuid}#${m.id.slice(0, 8)}` : meetingUuid };
+    const { data: r, error } = marcada?.length
+      ? await db.from("reunioes").update(dados).eq("id", marcada[0].id).select("id").single()
+      : await db.from("reunioes").insert({ ...dados, membro_id: m.id, titulo: "Reunião de acompanhamento", visivel_membro: true }).select("id").single();
+    if (error) { await erro("Reunião do Zoom não foi registrada", `${error.message}`); continue; }
     criadas.push(r.id);
   }
-  if (!mentor) await erro("Reunião do Zoom sem mentor reconhecido", `${resumo.meeting_topic || ""} · ${nomes}. Ajuste o mentor na reunião.`);
+  if (!mentor) await erro("Reunião do Zoom sem mentor reconhecido", `${resumo.meeting_topic || ""} · ${membros.map((m) => m.nome).join(", ")}. Ajuste o mentor na reunião.`);
   return { ok: true, criadas: criadas.length };
 }
 
@@ -231,16 +154,6 @@ Deno.serve(async (req) => {
       if (ok !== true) return resp(401, { erro: "código interno inválido" });
       if (c.meeting_uuid) return resp(200, await processar(String(c.meeting_uuid)));
       return resp(400, { erro: "pedido inválido" });
-    }
-    // 3) Equipe logada: organizar um resumo colado
-    const auth = req.headers.get("authorization") || "";
-    if (auth.startsWith("Bearer ") && c.organizar) {
-      const u = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-      const { data: pode } = await u.rpc("posso_editar_reunioes");
-      if (pode !== true) return resp(403, { erro: "Sem permissão." });
-      const texto = String(c.organizar).trim();
-      if (texto.length < 40) return resp(400, { erro: "Cole um resumo um pouco maior." });
-      return resp(200, { ok: true, ...(await organizar(texto)) });
     }
     return resp(400, { erro: "pedido inválido" });
   } catch (e) {

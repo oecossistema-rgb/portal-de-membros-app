@@ -18,14 +18,12 @@ type Linha = {
   alertas: string[]; aguardando: string[]; termometro: "verde" | "amarelo" | "vermelho";
 };
 type Mentor = { membro_id: string; link_reuniao: string | null; email_zoom: string | null; perfil?: string | null; ativo: boolean; ordem: number; membros: { nome: string; foto_url: string | null } | null };
-type Compromisso = { id: string; reuniao_id: string | null; membro_id: string; responsavel: "membro" | "mentor" | "equipe"; texto: string; prazo: string | null; feito_em: string | null; exemplo: boolean };
 type Reuniao = {
   id: string; membro_id: string; mentor_id: string | null; quando: string; duracao_min: number | null; status: "agendada" | "realizada" | "cancelada";
   fonte: "manual" | "zoom" | "agendamento"; titulo: string | null; assuntos: string[]; decisoes: string[]; proximos_passos: string[];
   notas_internas: string | null; resumo_original: string | null; visivel_membro: boolean; exemplo: boolean;
 };
 type Evento = { tipo: string; quando: string; titulo: string; texto: string | null; exemplo?: boolean };
-type Pessoa = { id: string; nome: string; foto_url: string | null };
 
 const primeiro = (n?: string | null) => (n || "").trim().split(/\s+/)[0] || "";
 const dia = (iso?: string | null) => iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
@@ -39,7 +37,6 @@ const COR = { verde: "#16A34A", amarelo: "#D97706", vermelho: "#DC2626" } as con
 const ROTULO_COR = { verde: "Em dia", amarelo: "Atenção", vermelho: "Precisa de contato" } as const;
 const ICONE: Record<string, IconeV> = { entrada: "seta", contrato: "info", onboarding: "foguete", reuniao: "play", compromisso: "check", evento: "cal", oferta: "tag", ajuda: "aperto", indicacao: "estrela", interacao: "rede" };
 const TIPO_INTERACAO: [string, string][] = [["ligacao", "Ligação"], ["almoco", "Almoço"], ["mensagem", "Mensagem"], ["visita", "Visita"], ["evento", "Conversa em evento"], ["outro", "Outro"]];
-const RESP: Record<string, string> = { membro: "Membro", mentor: "Mentor", equipe: "Equipe" };
 
 const CSS = `
 .ac h2{ margin:0 0 4px; font-size:22px; font-weight:700; letter-spacing:-.01em; color:var(--p-text) }
@@ -94,7 +91,6 @@ function Av({ p, size = 40 }: { p: { nome: string; foto_url: string | null } | n
 function Termometro({ t }: { t: Linha["termometro"] }) {
   return <span className="ac-term" style={{ background: `color-mix(in srgb, ${COR[t]} 13%, transparent)`, color: COR[t] }}>● {ROTULO_COR[t]}</span>;
 }
-const listaTexto = (v: string) => v.split("\n").map((x) => x.replace(/^[-•*\s]+/, "").trim()).filter(Boolean);
 
 /* ======================================================================================= */
 /* EQUIPE                                                                                   */
@@ -219,10 +215,7 @@ function Carteiras({ linhas, mentores, admin, onFicha, onMudou }: { linhas: Linh
 
 function Reunioes({ mentores, linhas, onFicha }: { mentores: Mentor[]; linhas: Linha[]; onFicha: (id: string) => void }) {
   const [lista, setLista] = useState<Reuniao[]>([]);
-  const [comps, setComps] = useState<Compromisso[]>([]);
-  const [nova, setNova] = useState(false);
   const [agendar, setAgendar] = useState(false);
-  const [aberta, setAberta] = useState<string | null>(null);
   useEffect(() => { // botão "Agendar reunião" do topo abre o agendamento direto
     const abrir = () => { try { if (sessionStorage.getItem("portal-lembrar:acomp-agendar") === "true") { sessionStorage.removeItem("portal-lembrar:acomp-agendar"); setAgendar(true); } } catch { /* */ } };
     abrir(); window.addEventListener("portal:agendar", abrir); return () => window.removeEventListener("portal:agendar", abrir);
@@ -230,81 +223,40 @@ function Reunioes({ mentores, linhas, onFicha }: { mentores: Mentor[]; linhas: L
   const nomes = useMemo(() => Object.fromEntries(linhas.map((l) => [l.id, l])), [linhas]);
   const nomeMentor = (id: string | null) => mentores.find((m) => m.membro_id === id)?.membros?.nome || "Mentor não definido";
   async function carregar() {
-    const [r, c] = await Promise.all([
-      supabase.from("reunioes").select("*").order("quando", { ascending: false }).limit(200),
-      supabase.from("compromissos").select("*").order("prazo", { ascending: true, nullsFirst: false }),
-    ]);
-    setLista((r.data as Reuniao[]) || []);
-    setComps((c.data as Compromisso[]) || []);
+    const { data } = await supabase.from("reunioes").select("id, membro_id, mentor_id, quando, duracao_min, status, exemplo").eq("exemplo", false).order("quando", { ascending: false }).limit(200);
+    setLista((data as Reuniao[]) || []);
   }
   useEffect(() => { carregar(); }, []);
-  const temExemplo = lista.some((r) => r.exemplo);
+  const agora = new Date().toISOString();
+  const proximas = lista.filter((r) => r.status === "agendada" && r.quando >= agora).sort((a, b) => a.quando.localeCompare(b.quando));
+  const passadas = lista.filter((r) => !(r.status === "agendada" && r.quando >= agora));
+  const linha = (r: Reuniao) => { const m = nomes[r.membro_id]; return (
+    <div key={r.id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "12px 16px", borderTop: "1px solid var(--p-line)" }}>
+      <Av p={m ? { nome: m.nome, foto_url: m.foto_url } : null} size={34} />
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>{m?.nome || "Membro"}</div>
+        <div className="ac-mini">com {primeiro(nomeMentor(r.mentor_id))} · {diaHora(r.quando)}{r.duracao_min ? ` · ${r.duracao_min} min` : ""} · {r.status === "agendada" ? (r.quando >= agora ? "Agendada" : "Não aconteceu no Zoom") : r.status === "realizada" ? "Aconteceu" : "Desmarcada"}</div>
+      </div>
+      <button style={ui.botaoSecundario} onClick={() => onFicha(r.membro_id)}>Ficha</button>
+    </div>); };
   return <>
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
       <div>
-        <h2>Reuniões</h2>
-        <p className="ac-sub">Quando o Zoom termina o resumo de uma reunião, ela aparece aqui sozinha, já organizada. Nada é gravado. Reuniões fora do Zoom podem ser registradas à mão.</p>
+        <h2>Agenda de reuniões</h2>
+        <p className="ac-sub">As reuniões que os membros marcam com Mennandro, Hugo e Sandro. O conteúdo da conversa fica no Zoom; aqui só aparece quem, com quem e quando.</p>
       </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <button style={ui.botao} onClick={() => setAgendar(true)}>+ Agendar reunião</button>
-        <button style={ui.botaoSecundario} onClick={() => setNova(true)}>Registrar reunião feita</button>
-      </div>
+      <button style={ui.botao} onClick={() => setAgendar(true)}>+ Agendar reunião</button>
     </div>
     {agendar && <AgendarPelaEquipe linhas={linhas} onFechar={(ok) => { setAgendar(false); if (ok) carregar(); }} />}
-    {temExemplo && <div style={{ ...ui.cartao, padding: "12px 16px", fontSize: 13.5 }}><span className="ac-ex" style={{ marginLeft: 0 }}>Exemplo</span> As reuniões marcadas como exemplo servem só para ver a tela. Só a equipe vê, não contam no termômetro e somem quando chegar a primeira reunião real.</div>}
-    {lista.map((r) => {
-      const ks = comps.filter((k) => k.reuniao_id === r.id);
-      const m = nomes[r.membro_id];
-      const abre = aberta === r.id;
-      return (
-        <div className="ac-card" key={r.id}>
-          <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <Av p={m ? { nome: m.nome, foto_url: m.foto_url } : null} size={36} />
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <div style={{ fontWeight: 600 }}>{r.titulo || "Reunião"}{r.exemplo && <span className="ac-ex">Exemplo</span>}</div>
-              <div className="ac-mini">{m?.nome || "Membro"} · com {primeiro(nomeMentor(r.mentor_id))} · {diaHora(r.quando)}{r.duracao_min ? ` · ${r.duracao_min} min` : ""} · {r.status === "agendada" ? "Agendada" : r.status === "cancelada" ? "Cancelada" : r.fonte === "zoom" ? "Resumo do Zoom" : "Registrada pela equipe"}</div>
-            </div>
-            <button style={ui.botaoSecundario} onClick={() => setAberta(abre ? null : r.id)}>{abre ? "Fechar" : "Ver resumo"}</button>
-            <button style={ui.botaoSecundario} onClick={() => onFicha(r.membro_id)}>Ficha</button>
-          </div>
-          {abre && <DetalheReuniao r={r} ks={ks} equipe onMudou={carregar} />}
-        </div>
-      );
-    })}
-    {!lista.length && <div style={ui.aviso}>Nenhuma reunião ainda. A primeira reunião do Zoom com resumo chega aqui sozinha.</div>}
-    {nova && <NovaReuniao linhas={linhas} mentores={mentores} onFechar={(ok) => { setNova(false); if (ok) carregar(); }} />}
+    <h3 style={{ fontSize: 15, margin: "18px 0 8px" }}>Próximas ({proximas.length})</h3>
+    <div style={{ ...ui.cartao, padding: 0, overflow: "hidden" }}>{proximas.map(linha)}{!proximas.length && <div className="ac-mini" style={{ padding: "14px 16px" }}>Nenhuma reunião marcada.</div>}</div>
+    {passadas.length > 0 && <>
+      <h3 style={{ fontSize: 15, margin: "18px 0 8px" }}>Anteriores</h3>
+      <div style={{ ...ui.cartao, padding: 0, overflow: "hidden" }}>{passadas.map(linha)}</div>
+    </>}
   </>;
 }
 
-function DetalheReuniao({ r, ks, equipe, onMudou }: { r: Reuniao; ks: Compromisso[]; equipe?: boolean; onMudou?: () => void }) {
-  async function marcar(k: Compromisso) {
-    if (k.exemplo) return;
-    await supabase.from("compromissos").update({ feito_em: k.feito_em ? null : new Date().toISOString() }).eq("id", k.id);
-    onMudou?.();
-  }
-  async function visivel() {
-    await supabase.from("reunioes").update({ visivel_membro: !r.visivel_membro }).eq("id", r.id);
-    onMudou?.();
-  }
-  const Bloco = ({ t, l }: { t: string; l: string[] }) => l.length ? <div className="ac-bloco"><h4>{t}</h4><ul>{l.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null;
-  return <div style={{ marginTop: 6 }}>
-    {equipe && <Bloco t="Assuntos" l={r.assuntos} />}
-    <Bloco t="Decisões" l={r.decisoes} />
-    <Bloco t="Próximos passos" l={r.proximos_passos} />
-    {ks.length > 0 && <div className="ac-bloco"><h4>Compromissos</h4>{ks.map((k) => (
-      <div key={k.id} className={`ac-comp${k.feito_em ? " feito" : ""}`}>
-        <input type="checkbox" checked={!!k.feito_em} onChange={() => marcar(k)} disabled={k.exemplo} aria-label="Feito" />
-        <div style={{ flex: 1 }}><span className="t">{k.texto}</span><div className="ac-mini">{RESP[k.responsavel]}{k.prazo ? ` · até ${dia(k.prazo)}` : ""}{k.feito_em ? ` · feito em ${dia(k.feito_em)}` : k.prazo && k.prazo < new Date().toISOString().slice(0, 10) ? " · vencido" : ""}</div></div>
-      </div>))}</div>}
-    {equipe && r.notas_internas && <div className="ac-bloco"><h4>Notas internas (o membro não vê)</h4><div style={{ fontSize: 14.5, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{r.notas_internas}</div></div>}
-    {equipe && !r.exemplo && <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button style={ui.botaoSecundario} onClick={visivel}>{r.visivel_membro ? "Esconder do membro" : "Mostrar ao membro"}</button>
-      <span className="ac-mini" style={{ alignSelf: "center" }}>{r.visivel_membro ? "O membro vê decisões, próximos passos e compromissos." : "O membro não vê esta reunião."}</span>
-    </div>}
-  </div>;
-}
-
-// Equipe agenda uma reunião para um membro (escolhe o membro, o mentor e um horário livre).
 function AgendarPelaEquipe({ linhas, membroFixo, onFechar }: { linhas: Linha[]; membroFixo?: string; onFechar: (ok: boolean) => void }) {
   const [membro, setMembro] = useState(membroFixo || "");
   const [feito, setFeito] = useState(false);
@@ -325,91 +277,6 @@ function AgendarPelaEquipe({ linhas, membroFixo, onFechar }: { linhas: Linha[]; 
         </>}
         {l?.proxima_reuniao && <div style={{ ...ui.erro, marginBottom: 10 }}>Esse membro já tem reunião marcada em {diaHora(l.proxima_reuniao)}.</div>}
         {membro && <Agendar key={membro} membroId={membro} mentorSugerido={l?.mentor_id} mentorFixo={null} temMarcada={false} onFeito={() => setFeito(true)} />}
-      </div>
-    </div>
-  );
-}
-
-function NovaReuniao({ linhas, mentores, onFechar, membroFixo }: { linhas: Linha[]; mentores: Mentor[]; onFechar: (ok: boolean) => void; membroFixo?: string }) {
-  const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-  const [f, setF] = useState({ membro: membroFixo || "", mentor: "", quando: agora, status: "realizada", resumo: "", titulo: "", assuntos: "", decisoes: "", passos: "", notas: "", visivel: true });
-  const [comps, setComps] = useState<{ responsavel: string; texto: string; prazo: string }[]>([]);
-  const [msg, setMsg] = useState("");
-  const [ia, setIa] = useState(false);
-  const [salvando, setSalvando] = useState(false);
-  const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
-
-  async function organizar() {
-    setMsg(""); setIa(true);
-    const { data, error } = await supabase.functions.invoke("zoom-resumo", { body: { organizar: f.resumo } });
-    setIa(false);
-    const r = data as { ok?: boolean; erro?: string; titulo?: string; assuntos?: string[]; decisoes?: string[]; proximos_passos?: string[]; compromissos?: { responsavel: string; texto: string; prazo: string | null }[]; notas_internas?: string | null } | null;
-    if (error || !r?.ok) { setMsg(r?.erro || "Não foi possível organizar agora. Preencha à mão ou tente de novo."); return; }
-    setF((x) => ({ ...x, titulo: r.titulo || x.titulo, assuntos: (r.assuntos || []).join("\n"), decisoes: (r.decisoes || []).join("\n"), passos: (r.proximos_passos || []).join("\n"), notas: r.notas_internas || "" }));
-    setComps((r.compromissos || []).map((c) => ({ responsavel: c.responsavel, texto: c.texto, prazo: c.prazo || "" })));
-  }
-  async function salvar() {
-    setMsg("");
-    if (!f.membro) { setMsg("Escolha o membro."); return; }
-    setSalvando(true);
-    const { data: r, error } = await supabase.from("reunioes").insert({
-      membro_id: f.membro, mentor_id: f.mentor || null, quando: new Date(f.quando).toISOString(), status: f.status, fonte: "manual",
-      titulo: f.titulo.trim() || (f.status === "agendada" ? "Reunião agendada" : "Reunião de acompanhamento"),
-      assuntos: listaTexto(f.assuntos), decisoes: listaTexto(f.decisoes), proximos_passos: listaTexto(f.passos),
-      notas_internas: f.notas.trim() || null, visivel_membro: f.visivel,
-    }).select("id").single();
-    if (error || !r) { setSalvando(false); setMsg("Não foi possível salvar. Confira se você tem permissão para este membro."); return; }
-    const ks = comps.filter((c) => c.texto.trim().length >= 2);
-    if (ks.length) await supabase.from("compromissos").insert(ks.map((c) => ({ reuniao_id: r.id, membro_id: f.membro, responsavel: c.responsavel, texto: c.texto.trim(), prazo: c.prazo || null })));
-    setSalvando(false);
-    onFechar(true);
-  }
-  return (
-    <div className="ac-modal" onClick={(e) => e.target === e.currentTarget && onFechar(false)}>
-      <div className="ac-form">
-        <h2>Registrar reunião</h2>
-        <p className="ac-sub" style={{ marginBottom: 0 }}>Para reuniões fora do Zoom, ou para agendar a próxima. Cole o resumo e a IA organiza; você confere antes de salvar.</p>
-        <div className="ac-grid2">
-          <div><label className="t">Membro</label>
-            <select style={ui.input} value={f.membro} onChange={(e) => set("membro", e.target.value)} disabled={!!membroFixo}>
-              <option value="">Escolha…</option>{linhas.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}
-            </select></div>
-          <div><label className="t">Mentor</label>
-            <select style={ui.input} value={f.mentor} onChange={(e) => set("mentor", e.target.value)}>
-              <option value="">Escolha…</option>{mentores.map((m) => <option key={m.membro_id} value={m.membro_id}>{m.membros?.nome}</option>)}
-            </select></div>
-          <div><label className="t">Data e hora</label><input type="datetime-local" style={ui.input} value={f.quando} onChange={(e) => set("quando", e.target.value)} /></div>
-          <div><label className="t">Situação</label>
-            <select style={ui.input} value={f.status} onChange={(e) => set("status", e.target.value)}><option value="realizada">Realizada</option><option value="agendada">Agendada</option></select></div>
-        </div>
-        {f.status === "realizada" && <>
-          <label className="t">Resumo (cole o texto ou escreva)</label>
-          <textarea style={{ ...ui.input, minHeight: 110 }} value={f.resumo} onChange={(e) => set("resumo", e.target.value)} placeholder="Ex.: conversamos sobre a equipe comercial, decidimos implantar uma reunião semanal…" />
-          <button style={{ ...ui.botaoSecundario, marginTop: 8 }} onClick={organizar} disabled={ia || f.resumo.trim().length < 40}>{ia ? "Organizando…" : "Organizar com IA"}</button>
-          <label className="t">Título</label><input style={ui.input} value={f.titulo} onChange={(e) => set("titulo", e.target.value)} />
-          <div className="ac-grid2">
-            <div><label className="t">Assuntos (um por linha · só a equipe vê)</label><textarea style={{ ...ui.input, minHeight: 90 }} value={f.assuntos} onChange={(e) => set("assuntos", e.target.value)} /></div>
-            <div><label className="t">Decisões (um por linha · o membro vê)</label><textarea style={{ ...ui.input, minHeight: 90 }} value={f.decisoes} onChange={(e) => set("decisoes", e.target.value)} /></div>
-          </div>
-          <label className="t">Próximos passos (um por linha · o membro vê)</label><textarea style={{ ...ui.input, minHeight: 70 }} value={f.passos} onChange={(e) => set("passos", e.target.value)} />
-          <label className="t">Compromissos</label>
-          {comps.map((c, i) => (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "120px 1fr 150px auto", gap: 6, marginBottom: 6 }}>
-              <select style={{ ...ui.input, padding: "8px" }} value={c.responsavel} onChange={(e) => setComps(comps.map((x, j) => j === i ? { ...x, responsavel: e.target.value } : x))}>
-                <option value="membro">Membro</option><option value="mentor">Mentor</option><option value="equipe">Equipe</option></select>
-              <input style={{ ...ui.input, padding: "8px 10px" }} value={c.texto} onChange={(e) => setComps(comps.map((x, j) => j === i ? { ...x, texto: e.target.value } : x))} placeholder="O que foi combinado" />
-              <input type="date" style={{ ...ui.input, padding: "8px" }} value={c.prazo} onChange={(e) => setComps(comps.map((x, j) => j === i ? { ...x, prazo: e.target.value } : x))} />
-              <button style={ui.botaoSecundario} onClick={() => setComps(comps.filter((_, j) => j !== i))} aria-label="Remover">✕</button>
-            </div>))}
-          <button style={ui.botaoSecundario} onClick={() => setComps([...comps, { responsavel: "membro", texto: "", prazo: "" }])}>+ Compromisso</button>
-          <label className="t">Notas internas (o membro não vê)</label><textarea style={{ ...ui.input, minHeight: 60 }} value={f.notas} onChange={(e) => set("notas", e.target.value)} />
-          <label style={{ display: "flex", gap: 8, marginTop: 12, fontSize: 14, alignItems: "center" }}><input type="checkbox" checked={f.visivel} onChange={(e) => set("visivel", e.target.checked)} /> O membro pode ver decisões, próximos passos e compromissos</label>
-        </>}
-        {msg && <div style={{ ...ui.erro, marginTop: 12 }}>{msg}</div>}
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 18 }}>
-          <button style={ui.botaoSecundario} onClick={() => onFechar(false)}>Cancelar</button>
-          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar reunião"}</button>
-        </div>
       </div>
     </div>
   );
@@ -516,18 +383,15 @@ function HorariosMentor({ mentorId, admin }: { mentorId: string; admin: boolean 
 function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linha: Linha | null; mentores: Mentor[]; onFechar: () => void }) {
   const [jornada, setJornada] = useState<Evento[]>([]);
   const [reunioes, setReunioes] = useState<Reuniao[]>([]);
-  const [comps, setComps] = useState<Compromisso[]>([]);
-  const [nova, setNova] = useState(false);
   const [agendarF, setAgendarF] = useState(false);
   const [contato, setContato] = useState<{ tipo: string; texto: string } | null>(null);
   const [msg, setMsg] = useState("");
   async function carregar() {
-    const [j, r, c] = await Promise.all([
+    const [j, r] = await Promise.all([
       supabase.rpc("jornada_membro", { p_membro: membroId }),
-      supabase.from("reunioes").select("*").eq("membro_id", membroId).order("quando", { ascending: false }),
-      supabase.from("compromissos").select("*").eq("membro_id", membroId),
+      supabase.from("reunioes").select("id, membro_id, mentor_id, quando, duracao_min, status, exemplo").eq("membro_id", membroId).eq("exemplo", false).order("quando", { ascending: false }),
     ]);
-    setJornada((j.data as Evento[]) || []); setReunioes((r.data as Reuniao[]) || []); setComps((c.data as Compromisso[]) || []);
+    setJornada((j.data as Evento[]) || []); setReunioes((r.data as Reuniao[]) || []);
   }
   useEffect(() => { carregar(); }, [membroId]); // eslint-disable-line react-hooks/exhaustive-deps
   async function salvarContato() {
@@ -537,7 +401,6 @@ function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linh
     if (error) { setMsg("Escreva pelo menos uma frase curta sobre o contato."); return; }
     setContato(null); carregar();
   }
-  const abertos = comps.filter((k) => !k.feito_em);
   const l = linha;
   return (
     <div className="ac-modal" onClick={(e) => e.target === e.currentTarget && onFechar()}>
@@ -554,7 +417,6 @@ function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linh
         {l && l.alertas.length > 0 && <div className="ac-alertas" style={{ marginTop: 10 }}>{l.alertas.map((a) => <span key={a} className="ac-alerta">{a}</span>)}</div>}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "16px 0" }}>
           <button style={ui.botao} onClick={() => setAgendarF(true)}>+ Agendar reunião</button>
-          <button style={ui.botaoSecundario} onClick={() => setNova(true)}>Registrar reunião feita</button>
           <button style={ui.botaoSecundario} onClick={() => setContato({ tipo: "ligacao", texto: "" })}>+ Registrar contato</button>
           {l?.telefone_whatsapp && <button style={ui.botaoSecundario} onClick={() => irPara("admin:whatsapp", { "wa-sub": "conversas", "wa-conversa": membroId, "acomp-ficha": null })}>WhatsApp no portal</button>}
         </div>
@@ -582,21 +444,16 @@ function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linh
             </div>
           </div>
           <div>
-            <h4 style={{ margin: "0 0 10px", fontSize: 15 }}>Compromissos em aberto ({abertos.length})</h4>
+            <h4 style={{ margin: "0 0 10px", fontSize: 15 }}>Reuniões ({reunioes.length})</h4>
             <div className="ac-card" style={{ padding: "6px 14px" }}>
-              {abertos.map((k) => <div className="ac-comp" key={k.id}><span>•</span><div style={{ flex: 1 }}>{k.texto}<div className="ac-mini">{RESP[k.responsavel]}{k.prazo ? ` · até ${dia(k.prazo)}` : ""}{k.exemplo && <span className="ac-ex">Exemplo</span>}</div></div></div>)}
-              {!abertos.length && <div className="ac-mini" style={{ padding: "8px 0" }}>Nenhum compromisso em aberto.</div>}
+              {reunioes.map((r) => <div key={r.id} className="ac-mini" style={{ padding: "8px 0", borderTop: "1px solid var(--p-line)" }}>
+                {diaHora(r.quando)} · com {primeiro(mentores.find((m) => m.membro_id === r.mentor_id)?.membros?.nome) || "mentor não definido"} · {r.status === "agendada" ? "Agendada" : r.status === "realizada" ? "Aconteceu" : "Desmarcada"}
+              </div>)}
+              {!reunioes.length && <div className="ac-mini" style={{ padding: "8px 0" }}>Nenhuma reunião ainda.</div>}
             </div>
-            <h4 style={{ margin: "16px 0 10px", fontSize: 15 }}>Reuniões ({reunioes.length})</h4>
-            {reunioes.map((r) => <div className="ac-card" key={r.id} style={{ padding: 14 }}>
-              <div style={{ fontWeight: 600, fontSize: 14.5 }}>{r.titulo}{r.exemplo && <span className="ac-ex">Exemplo</span>}</div>
-              <div className="ac-mini">{diaHora(r.quando)} · {r.status === "agendada" ? "Agendada" : "Realizada"} · {primeiro(mentores.find((m) => m.membro_id === r.mentor_id)?.membros?.nome) || "—"}</div>
-              {r.status === "realizada" && <DetalheReuniao r={r} ks={comps.filter((k) => k.reuniao_id === r.id)} equipe onMudou={carregar} />}
-            </div>)}
           </div>
         </div>
       </div>
-      {nova && l && <NovaReuniao linhas={[l]} mentores={mentores} membroFixo={membroId} onFechar={(ok) => { setNova(false); if (ok) carregar(); }} />}
       {agendarF && l && <AgendarPelaEquipe linhas={[l]} membroFixo={membroId} onFechar={(ok) => { setAgendarF(false); if (ok) carregar(); }} />}
     </div>
   );
@@ -607,8 +464,7 @@ function Ficha({ membroId, linha, mentores, onFechar }: { membroId: string; linh
 /* ======================================================================================= */
 type MinhasR = {
   mentor: { id: string; nome: string; foto_url: string | null; link_reuniao: string | null; whatsapp: string | null } | null;
-  reunioes: { id: string; quando: string; status: string; titulo: string | null; mentor: string; decisoes: string[]; proximos_passos: string[];
-    compromissos: { id: string; texto: string; prazo: string | null; responsavel: string; feito_em: string | null }[] }[];
+  reunioes: { id: string; quando: string; status: string; mentor: string | null; link: string | null }[];
 };
 export async function reunioesMembroLiberada(): Promise<boolean> {
   const { data } = await supabase.rpc("reunioes_membro_liberada");
@@ -675,14 +531,13 @@ export function MinhasReunioes() {
   const [d, setD] = useState<MinhasR | null>(null);
   async function carregar() { const { data } = await supabase.rpc("minhas_reunioes"); setD((data as MinhasR) || { mentor: null, reunioes: [] }); }
   useEffect(() => { carregar(); }, []);
-  async function marcar(id: string, feito: boolean) { await supabase.rpc("marcar_compromisso", { p_id: id, p_feito: feito }); carregar(); }
   async function desmarcar(id: string) {
     const { data } = await supabase.rpc("desmarcar_reuniao", { p_id: id });
     const r = data as { ok?: boolean; erro?: string } | null;
     if (!r?.ok) avisar(r?.erro || "Não foi possível desmarcar.");
     carregar();
   }
-  // Botão "Agendar reunião" do topo: rola até o agendamento (ou até a reunião já marcada).
+  // Botão "Agende uma reunião" do topo: rola até o agendamento (ou até a reunião já marcada).
   useEffect(() => {
     const ir = () => { let pedir = false; try { pedir = sessionStorage.getItem("portal-lembrar:abrir-agendar") === "true"; sessionStorage.removeItem("portal-lembrar:abrir-agendar"); } catch { /* */ }
       if (pedir) window.setTimeout(() => document.getElementById("agendar-reuniao")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); };
@@ -691,49 +546,23 @@ export function MinhasReunioes() {
   }, [d]);
   if (!d) return <div style={ui.aviso}>Carregando…</div>;
   const proxima = d.reunioes.filter((r) => r.status === "agendada" && r.quando > new Date().toISOString()).sort((a, b) => a.quando.localeCompare(b.quando))[0];
-  const feitas = d.reunioes.filter((r) => r.status === "realizada");
-  const pendentes = feitas.flatMap((r) => r.compromissos.filter((k) => k.responsavel === "membro" && !k.feito_em));
-  const waMentor = d.mentor?.whatsapp ? `https://wa.me/${d.mentor.whatsapp.replace(/\D/g, "").replace(/^(?!55)/, "55")}?text=${encodeURIComponent(`Oi, ${primeiro(d.mentor.nome)}! Quero marcar nossa próxima reunião.`)}` : null;
   return (
     <div className="ac">
       <style>{CSS}</style>
       <section style={ui.hero}><div style={ui.heroInner}>
         <div style={ui.heroEyebrow}>Portal › Agenda</div>
-        <h1 style={ui.heroTitle}>Minhas reuniões</h1>
-        <p style={ui.heroSub}>Suas reuniões de acompanhamento com o que ficou decidido, os próximos passos e os seus compromissos.</p>
+        <h1 style={ui.heroTitle}>Agendar reunião</h1>
+        <p style={ui.heroSub}>Marque uma conversa com Mennandro, Hugo ou Sandro. Você escolhe com quem e o horário; o link da sala chega aqui e você recebe lembrete 1 dia e 1 hora antes.</p>
       </div></section>
-      <div className="ac-card" style={{ marginTop: 16 }}>
-        {d.mentor ? <div className="ac-mentor" style={{ flexWrap: "wrap" }}>
-          <Av p={d.mentor} size={56} />
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <div className="ac-mini">Seu mentor</div>
-            <div style={{ fontWeight: 700, fontSize: 18 }}>{d.mentor.nome}</div>
-            {proxima && <div className="ac-mini">Próxima reunião: {diaHora(proxima.quando)} · <button onClick={() => desmarcar(proxima.id)} style={{ background: "none", border: 0, padding: 0, color: "var(--p-muted)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>desmarcar</button></div>}
-          </div>
-          {d.mentor.link_reuniao && <a style={{ ...ui.botao, textDecoration: "none" }} href={d.mentor.link_reuniao} target="_blank" rel="noreferrer">Entrar na sala</a>}
-          {waMentor && <a style={{ ...ui.botaoSecundario, textDecoration: "none" }} href={waMentor} target="_blank" rel="noreferrer">Marcar pelo WhatsApp</a>}
-        </div> : <div className="ac-mini" style={{ fontSize: 14.5 }}>Seu mentor aparece aqui depois da primeira reunião de acompanhamento. Você já pode agendar abaixo.</div>}
-      </div>
-      <div id="agendar-reuniao"><Agendar mentorFixo={d.mentor ? { id: d.mentor.id, nome: d.mentor.nome } : null} temMarcada={!!proxima} onFeito={carregar} /></div>
-      {pendentes.length > 0 && <div className="ac-card">
-        <h2 style={{ fontSize: 18 }}>Seus compromissos em aberto</h2>
-        {pendentes.map((k) => <div key={k.id} className="ac-comp">
-          <input type="checkbox" onChange={() => marcar(k.id, true)} aria-label="Marcar como feito" />
-          <div style={{ flex: 1 }}>{k.texto}{k.prazo && <div className="ac-mini">até {dia(k.prazo)}</div>}</div>
-        </div>)}
+      {proxima && <div className="ac-card" style={{ marginTop: 16 }}>
+        <div className="ac-mini">Sua próxima reunião</div>
+        <div style={{ fontWeight: 600, fontSize: 18, margin: "2px 0 4px" }}>{diaHora(proxima.quando)}{proxima.mentor ? ` · com ${primeiro(proxima.mentor)}` : ""}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          {proxima.link && <a style={{ ...ui.botao, textDecoration: "none" }} href={proxima.link} target="_blank" rel="noreferrer">Entrar na sala</a>}
+          <button style={ui.botaoSecundario} onClick={() => desmarcar(proxima.id)}>Desmarcar</button>
+        </div>
       </div>}
-      {feitas.map((r) => <div className="ac-card" key={r.id}>
-        <div style={{ fontWeight: 600 }}>{r.titulo || "Reunião de acompanhamento"}</div>
-        <div className="ac-mini">{diaHora(r.quando)}{r.mentor ? ` · com ${r.mentor}` : ""}</div>
-        {r.decisoes.length > 0 && <div className="ac-bloco"><h4>Decisões</h4><ul>{r.decisoes.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
-        {r.proximos_passos.length > 0 && <div className="ac-bloco"><h4>Próximos passos</h4><ul>{r.proximos_passos.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
-        {r.compromissos.length > 0 && <div className="ac-bloco"><h4>Compromissos</h4>{r.compromissos.map((k) => (
-          <div key={k.id} className={`ac-comp${k.feito_em ? " feito" : ""}`}>
-            {k.responsavel === "membro" ? <input type="checkbox" checked={!!k.feito_em} onChange={() => marcar(k.id, !k.feito_em)} aria-label="Feito" /> : <span>•</span>}
-            <div style={{ flex: 1 }}><span className="t">{k.texto}</span><div className="ac-mini">{k.responsavel === "membro" ? "Seu" : k.responsavel === "mentor" ? "Do mentor" : "Da equipe"}{k.prazo ? ` · até ${dia(k.prazo)}` : ""}</div></div>
-          </div>))}</div>}
-      </div>)}
-      {!feitas.length && <div style={ui.aviso}>Suas reuniões aparecem aqui assim que acontecer a primeira.</div>}
+      <div id="agendar-reuniao"><Agendar mentorFixo={null} mentorSugerido={d.mentor?.id || null} temMarcada={!!proxima} onFeito={carregar} /></div>
     </div>
   );
 }
@@ -752,7 +581,7 @@ export function MinhaJornada() {
       </div></section>
       {!j ? <div style={ui.aviso}>Carregando…</div> : <>
         <div className="ac-kpis" style={{ marginTop: 16 }}>
-          {([["reuniao", "Reuniões"], ["compromisso", "Compromissos cumpridos"], ["evento", "Eventos"], ["indicacao", "Indicações"]] as const).map(([t, r]) => (
+          {([["reuniao", "Reuniões"], ["evento", "Eventos"], ["indicacao", "Indicações"], ["oferta", "Ofertas"]] as const).map(([t, r]) => (
             <div className="ac-kpi" key={t} style={{ cursor: "default" }}><b>{conta(t)}</b><span>{r}</span></div>
           ))}
         </div>

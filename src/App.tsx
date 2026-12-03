@@ -1035,7 +1035,7 @@ function PortalConteudo({ membro, onSair }) {
           ...(verOfertas ? [{ id: "ofertas", titulo: "Ofertas", icone: "tag" as const }] : []),
           ...(verIndicacoes ? [{ id: "indicacoes", titulo: "Indicações e Cashback", icone: "foguete" as const }] : []),
         ] },
-        { titulo: "Agenda", icone: "cal" as const, itens: [{ id: "agenda", titulo: "Eventos", icone: "cal" as const }, ...(verReunioes ? [{ id: "reunioes", titulo: "Minhas Reuniões", icone: "pessoas" as const }] : [])] },
+        { titulo: "Agenda", icone: "cal" as const, itens: [{ id: "agenda", titulo: "Eventos", icone: "cal" as const }, ...(verReunioes ? [{ id: "reunioes", titulo: "Agendar reunião", icone: "pessoas" as const }] : [])] },
         { titulo: "Conteúdo", icone: "play" as const, itens: [
           { id: "conteudo", titulo: "Conteúdo", icone: "play" as const },
           ...(verPesquisas ? [{ id: "pesquisas", titulo: "Pesquisas", icone: "grafico" as const }] : []),

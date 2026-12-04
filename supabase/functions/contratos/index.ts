@@ -53,6 +53,9 @@ const PAGAMENTOS: Record<string, string> = {
 };
 
 // ---------- utilidades ----------
+// Nome completo com iniciais maiúsculas ("MONALISSA DE ABREU" → "Monalissa de Abreu").
+const nomeBonito = (n: string) => (n || "").trim().toLowerCase().split(/\s+/)
+  .map((w, i) => (i > 0 && ["de", "da", "das", "do", "dos", "e"].includes(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 const primeiro = (n: string) => { const p = (n || "").trim().split(/\s+/)[0] || ""; return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : ""; };
 export function telefoneZapi(bruto: string): string {
   const d = (bruto || "").replace(/\D/g, "");
@@ -465,9 +468,9 @@ async function enviarConvite(c: Reg): Promise<{ ok: boolean; erro?: string }> {
   return r;
 }
 
-async function equipeAssinantes(): Promise<{ nome: string; acao: string; papel: string; whatsapp: string | null; email: string | null }[]> {
+async function equipeAssinantes(): Promise<{ nome: string; acao: string; papel: string; tratamento?: string; whatsapp: string | null; email: string | null }[]> {
   const { data } = await db.from("portal_config").select("valor").eq("chave", "contrato_assinantes").maybeSingle();
-  const lista: { nome: string; acao: string; papel: string }[] = JSON.parse(data?.valor || "[]");
+  const lista: { nome: string; acao: string; papel: string; tratamento?: string }[] = JSON.parse(data?.valor || "[]");
   const out = [];
   for (const a of lista) {
     const { data: m } = await db.from("membros").select("telefone_whatsapp, email").ilike("nome", a.nome).limit(1).maybeSingle();
@@ -493,10 +496,18 @@ async function avisarAssinantes(c: Reg, assinaturas: Assinatura[]): Promise<Assi
     const fone = part?.whatsapp || eq?.whatsapp;
     if (!fone) continue;
     if (repetido(fone)) { a.aviso = "Mesmo WhatsApp de outro assinante: o link não foi pelo WhatsApp (só por e-mail)."; continue; }
+    // Mensagem de 04/12/2026 (pedido do Rodrigo): chama cada pessoa pelo nome e diz em que papel ela assina.
+    // Membro: nome completo (o cadastro não diz Sr./Sra.). Equipe: tratamento cadastrado em contrato_assinantes (Sr./Sra.).
     const msg = part
-      ? `*Seu contrato do Ecossistema Master Business está pronto.* ✍️\n\n${primeiro(part.nome)}, é só abrir este link e assinar (a Autentique pede o seu CPF para confirmar que é você):\n${a.link}\n\n` +
-        (c.origem === "formulario" ? "Assim que todas as assinaturas forem concluídas, você recebe o acesso ao portal." : "Seu acesso ao portal continua normal.")
-      : `*Contrato para assinar* ✍️\n\n${nomeMembro} · Ecossistema Master Business\nSua assinatura (${a.papel.toLowerCase()}):\n${a.link}\n\n(O link também foi para o seu e-mail.)`;
+      ? `Olá, ${nomeBonito(part.nome)}!\n\nSeu contrato com o Ecossistema Master Business está pronto. Você assina como *contratante*.\n\n` +
+        `Abra o link para assinar (a Autentique pede o seu CPF para confirmar que é você):\n${a.link}\n\n` +
+        (c.origem === "formulario" ? "Assim que todos assinarem, você recebe o acesso ao portal." : "Seu acesso ao portal continua normal.")
+      : (() => {
+        const ola = `Olá, ${eq?.tratamento ? eq.tratamento + " " : ""}${primeiro(eq?.nome || a.nome)}!`;
+        return /testemunha/i.test(a.papel)
+          ? `${ola}\n\nVocê vai assinar como *testemunha* o contrato de *${nomeMembro}* com o Ecossistema Master Business.\n\nAbra o link para assinar como testemunha:\n${a.link}\n\n(O link também foi para o seu e-mail.)`
+          : `${ola}\n\nO contrato de *${nomeMembro}* está pronto. Você assina pelo *Ecossistema Master Business (contratada)*.\n\nAbra o link para assinar:\n${a.link}\n\n(O link também foi para o seu e-mail.)`;
+      })();
     const r = await zapiTexto(fone, msg);
     a.avisado = a.avisado || r.ok;
   }

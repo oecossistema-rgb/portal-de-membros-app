@@ -54,12 +54,13 @@ export function dataDoTexto(t?: string | null): string | null {
   const mes = MESES_PT.indexOf(r[2].toLowerCase()); if (mes < 0) return null;
   return `${r[3]}-${String(mes + 1).padStart(2, "0")}-${r[1].padStart(2, "0")}`;
 }
-// O que muda de um membro para outro: dados do cabeçalho, vigência (3.2), valores (5.1, 6.1–6.4) e a data do fim.
+// O que muda de um membro para outro ou na renovação: dados do cabeçalho, vigência (3.2), valores e taxa (5.1, 5.2, 6.1–6.4),
+// cláusulas que a renovação reescreve (7.1, 8.4, 11.2), devolução (12.5, pedido do Rodrigo 05/12/2026) e a data do fim.
 function ehDadosMembro(b: string, i: number, fimCab: number) {
   return i > 0 && (fimCab < 0 || i < fimCab) && /:\s/.test(b) && !/^De um lado/.test(b);
 }
 function ehTrechoVariavel(b: string, i: number, fimCab: number) {
-  return ehDadosMembro(b, i, fimCab) || /^(3\.2\.|5\.1\.|6\.[1-4]\.)\s/.test(b) || /^Salvador, capital/.test(b) || /_{3,}/.test(b) && !/^(_+|\(|TESTEMUNHA|CPF|ECOSSISTEMA MASTER BUSINESS LTDA)/.test(b.trim());
+  return ehDadosMembro(b, i, fimCab) || /^(3\.2|5\.[12]|6\.[1-4]|7\.1|8\.4|11\.2|12\.5)\.\s/.test(b) || /^Salvador, capital/.test(b) || /_{3,}/.test(b) && !/^(_+|\(|TESTEMUNHA|CPF|ECOSSISTEMA MASTER BUSINESS LTDA)/.test(b.trim());
 }
 export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigencia_fim" | "assinado_em"> & { texto?: string | null }) {
   if (c.status === "cancelado") return null;

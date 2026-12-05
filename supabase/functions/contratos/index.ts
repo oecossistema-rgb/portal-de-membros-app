@@ -964,13 +964,19 @@ Deno.serve(async (req) => {
             return resp(200, { ok: true, id: n.id, lido: true });
           }
         } catch (e) { console.error("leitura do contrato", e); }
-        // Sem documento legível: a renovação começa pelo formulário (como antes).
-        // Nada é enviado agora: a equipe clica em "Enviar link" quando quiser. O acesso do membro não muda.
+        // Sem documento legível (05/12/2026): a renovação abre "Em revisão" com o que o cadastro tem; o resto fica "____"
+        // em vermelho para a equipe completar. Nada é enviado ao membro.
+        const m = await membro(k.membro_id);
+        const p0 = { nome: m?.nome || "", whatsapp: m?.telefone_whatsapp || "", email: m?.email || "", cidade: m?.cidade || "", estado: m?.estado || "" } as Reg;
+        const participantes: Participante[] = [Object.fromEntries(CAMPOS.map((f) => [f, String(p0[f] || "").trim() || "____"])) as Participante];
+        const dadosRenov: Dados = { participantes, pagamento: "renovacao" };
         const { data: n, error } = await db.from("contratos").insert({
-          membro_id: k.membro_id, status: "aguardando_formulario", origem: "renovacao", renovacao_de: k.id, socio: k.socio, criado_por: admin,
+          membro_id: k.membro_id, status: "revisao", origem: "renovacao", renovacao_de: k.id, dados: dadosRenov, socio: k.socio,
+          texto: gerarTextoRenovacao(await modelo(), dadosRenov, await vigenciaRenovacao(k.id)), formulario_respondido_em: new Date().toISOString(),
+          google_enviado_em: new Date().toISOString(), criado_por: admin,
         }).select("id").single();
         if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar a renovação" });
-        return resp(200, { ok: true, id: n.id, formulario: true });
+        return resp(200, { ok: true, id: n.id, cadastro: true });
       }
       const dadosRenov: Dados = { participantes: k.dados.participantes, pagamento: "renovacao", ...(k.dados.dia_boleto ? { dia_boleto: k.dados.dia_boleto } : {}) };
       const { data: n, error } = await db.from("contratos").insert({

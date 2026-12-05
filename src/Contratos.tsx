@@ -246,7 +246,10 @@ export function AdminContratos() {
             const antigos = anteriores[c.membro_id] || [];
             const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
             // Contrato trazido da Autentique ainda sem assinatura do membro também renova (05/12/2026, pedido do Rodrigo).
-            const podeRenovar = (c.status === "assinado" || (c.status === "enviado" && !c.texto)) && !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada);
+            // Renovar fica sempre disponível no contrato que vale (05/12/2026, pedido do Rodrigo): não espera faltar 60 dias.
+            // Perto de vencer (ou sem vigência), é o botão principal; antes disso aparece ao lado do "Abrir".
+            const podeRenovar = (c.status === "assinado" || (c.status === "enviado" && !c.texto)) && (!renovacao || renovacaoParada);
+            const renovarAgora = podeRenovar && (!v || v.dias <= 60);
             const situacao = `${ROTULO[c.status].t}${c.status === "enviado" && ass.length ? ` · ${feitas}/${ass.length}` : ""}`;
             const detalhe = c.status === "aguardando_formulario" ? (c.whatsapp_erro ? `WhatsApp não enviado` : c.formulario_enviado_em ? `link enviado em ${dataBR(c.formulario_enviado_em)}` : "link ainda não enviado")
               : c.status === "revisao" ? [dataDoTexto(c.texto) && `contrato de ${dataBR(dataDoTexto(c.texto)!)}`, c.formulario_respondido_em && `preenchido em ${dataBR(c.formulario_respondido_em)}`].filter(Boolean).join(" · ")
@@ -261,7 +264,7 @@ export function AdminContratos() {
               else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
             };
             const principal: [string, () => void] | null =
-              podeRenovar ? [ocupado === c.id ? "Lendo o contrato…" : "Revisar e renovar", renovar]
+              renovarAgora ? [ocupado === c.id ? "Lendo o contrato…" : "Revisar e renovar", renovar]
               : c.status === "revisao" ? ["Revisar", () => setAberto(c.id)]
               : c.status === "aguardando_formulario" ? [ocupado === c.id ? "Enviando…" : c.formulario_enviado_em ? "Reenviar link" : "Enviar link", () => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)]
               : ["Abrir", () => setAberto(c.id)];
@@ -293,7 +296,8 @@ export function AdminContratos() {
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
                 </div>
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
-                  {principal && <button className={`ct-btn${podeRenovar || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
+                  {podeRenovar && !renovarAgora && <button className="ct-btn" disabled={ocupado === c.id} onClick={renovar}>{ocupado === c.id ? "Lendo o contrato…" : "Renovar"}</button>}
+                  {principal && <button className={`ct-btn${renovarAgora || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
                   <MaisAcoes itens={extras} />
                 </div>
               </div>

@@ -812,6 +812,51 @@ Deno.serve(async (req) => {
       return resp(200, { ok: true, id: k.id, whatsapp: w.ok ? "enviado" : "falhou", erro: w.erro, link: linkFormulario(k.token) });
     }
 
+    if (c.acao === "nova_adesao") {
+      // Pode vir de uma linha da lista (id do contrato) ou do botão do topo (membro escolhido): aí a base é o contrato
+      // mais recente desse membro; sem contrato nenhum, os dados saem do cadastro e o resto fica "____".
+      const membroId = String(c.membro_id || "");
+      const { data: k } = c.id ? await db.from("contratos").select("*").eq("id", c.id).maybeSingle()
+        : await db.from("contratos").select("*").eq("membro_id", membroId).neq("status", "cancelado").neq("autentique_teste", true)
+          .order("vigencia_fim", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+      const alvo = k?.membro_id || membroId;
+      if (!alvo) return resp(400, { erro: "escolha o membro" });
+      // Novo contrato de ADESÃO (com taxa de adesão) para quem já tem cadastro (05/12/2026, pedido do Rodrigo).
+      // Usa os dados do contrato escolhido (ou do PDF assinado, lido pela IA); nasce "Em revisão" com o pagamento
+      // padrão (adesão + boleto). A equipe confere os dados, escolhe a forma de pagamento e envia.
+      const { data: ja } = await db.from("contratos").select("id").eq("membro_id", alvo)
+        .in("status", ["revisao", "enviado", "aguardando_formulario"]).limit(1).maybeSingle();
+      if (ja) return resp(409, { erro: "esse membro já tem um contrato em andamento; conclua ou cancele antes" });
+      const m = await membro(alvo);
+      if (!m) return resp(404, { erro: "membro não encontrado" });
+      let participantes: Participante[] = (k?.dados?.participantes || []) as Participante[];
+      if (!participantes.length && k) {
+        try {
+          const L = await lerDocumento(k);
+          participantes = (Array.isArray(L?.participantes) ? L!.participantes : []).filter((p: Reg) => p?.nome).slice(0, 2).map((p: Reg) => {
+            const x = {} as Participante;
+            for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300);
+            return x;
+          });
+        } catch (e) { console.error("leitura do contrato", e); }
+      }
+      if (!participantes.length) participantes = [{ nome: m?.nome || "" } as Participante];
+      participantes = participantes.map((p, i) => {
+        const x = { ...p } as Participante;
+        if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
+        if (i === 0 && !x.email && m?.email) x.email = m.email;
+        for (const f of CAMPOS) if (!String(x[f] ?? "").trim()) x[f] = "____";
+        return x;
+      });
+      const d: Dados = { participantes, pagamento: "boleto", ...(k?.dados?.dia_boleto ? { dia_boleto: k.dados.dia_boleto } : {}) };
+      const { data: n, error } = await db.from("contratos").insert({
+        membro_id: alvo, status: "revisao", origem: "adesao", dados: d, socio: participantes.length > 1,
+        texto: gerarTexto(await modelo(), d), formulario_respondido_em: new Date().toISOString(),
+        google_enviado_em: new Date().toISOString(), criado_por: admin,
+      }).select("id").single();
+      if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar o contrato" });
+      return resp(200, { ok: true, id: n.id });
+    }
     const { data: k } = c.id ? await db.from("contratos").select("*").eq("id", c.id).maybeSingle() : { data: null };
     if (!k) return resp(404, { erro: "contrato não encontrado" });
 
@@ -848,42 +893,6 @@ Deno.serve(async (req) => {
       if (k.status !== "enviado") return resp(409, { erro: "contrato não está aguardando assinaturas" });
       const a = await avisarAssinantes(k, (k.assinaturas || []).filter((x: Assinatura) => !x.assinado_em));
       return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length });
-    }
-    if (c.acao === "nova_adesao") {
-      // Novo contrato de ADESÃO (com taxa de adesão) para quem já tem cadastro (05/12/2026, pedido do Rodrigo).
-      // Usa os dados do contrato escolhido (ou do PDF assinado, lido pela IA); nasce "Em revisão" com o pagamento
-      // padrão (adesão + boleto). A equipe confere os dados, escolhe a forma de pagamento e envia.
-      const { data: ja } = await db.from("contratos").select("id").eq("membro_id", k.membro_id)
-        .in("status", ["revisao", "enviado", "aguardando_formulario"]).limit(1).maybeSingle();
-      if (ja) return resp(409, { erro: "esse membro já tem um contrato em andamento; conclua ou cancele antes" });
-      const m = await membro(k.membro_id);
-      let participantes: Participante[] = (k.dados?.participantes || []) as Participante[];
-      if (!participantes.length) {
-        try {
-          const L = await lerDocumento(k);
-          participantes = (Array.isArray(L?.participantes) ? L!.participantes : []).filter((p: Reg) => p?.nome).slice(0, 2).map((p: Reg) => {
-            const x = {} as Participante;
-            for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300);
-            return x;
-          });
-        } catch (e) { console.error("leitura do contrato", e); }
-      }
-      if (!participantes.length) participantes = [{ nome: m?.nome || "" } as Participante];
-      participantes = participantes.map((p, i) => {
-        const x = { ...p } as Participante;
-        if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
-        if (i === 0 && !x.email && m?.email) x.email = m.email;
-        for (const f of CAMPOS) if (!String(x[f] ?? "").trim()) x[f] = "____";
-        return x;
-      });
-      const d: Dados = { participantes, pagamento: "boleto", ...(k.dados?.dia_boleto ? { dia_boleto: k.dados.dia_boleto } : {}) };
-      const { data: n, error } = await db.from("contratos").insert({
-        membro_id: k.membro_id, status: "revisao", origem: "adesao", dados: d, socio: participantes.length > 1,
-        texto: gerarTexto(await modelo(), d), formulario_respondido_em: new Date().toISOString(),
-        google_enviado_em: new Date().toISOString(), criado_por: admin,
-      }).select("id").single();
-      if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar o contrato" });
-      return resp(200, { ok: true, id: n.id });
     }
     if (c.acao === "renovar") {
       if (k.status !== "assinado") return resp(409, { erro: "só dá para renovar um contrato assinado" });

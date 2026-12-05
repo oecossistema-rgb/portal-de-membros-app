@@ -128,6 +128,7 @@ export function AdminContratos() {
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useLembrar<string | null>("contrato-aberto", null);
   const [novo, setNovo] = useState<string | null>(null); // membro escolhido para receber o formulário
+  const [tipoNovo, setTipoNovo] = useState<"formulario" | "adesao">("formulario"); // qual dos dois botões do topo abriu a escolha
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState("");
   // O que precisa de ação nos contratos (revisar, assinatura parada, recusa...). Vencimento não entra: aparece no próprio contrato.
@@ -196,7 +197,8 @@ export function AdminContratos() {
       <div className="ct-barra">
         <label className="ct-busca"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input aria-label="Buscar membro ou empresa" placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setNovo(""); }}>Novo contrato</button>
+        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setTipoNovo("formulario"); setNovo(""); }}>Novo contrato</button>
+        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setTipoNovo("adesao"); setNovo(""); }}>Novo contrato de adesão</button>
       </div>
       {pendencias.length > 0 && (
         <div className="ct-pend">
@@ -298,8 +300,10 @@ export function AdminContratos() {
       {novo !== null && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
           <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Enviar formulário do contrato</h2>
-            <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>Só para membro novo. Ele recebe no WhatsApp o link para preencher os dados do contrato.</p>
+            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>{tipoNovo === "adesao" ? "Novo contrato de adesão" : "Enviar formulário do contrato"}</h2>
+            <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>{tipoNovo === "adesao"
+              ? "Para quem já tem cadastro. Contrato novo, com taxa de adesão, preenchido com os dados do último contrato do membro. Ele abre em revisão: você confere, escolhe a forma de pagamento e envia para assinatura."
+              : "Só para membro novo. Ele recebe no WhatsApp o link para preencher os dados do contrato."}</p>
             <label style={ui.label}>Membro</label>
             <select style={{ ...ui.input, marginBottom: 14 }} value={novo} onChange={(e) => setNovo(e.target.value)}>
               <option value="">Escolha...</option>
@@ -308,9 +312,14 @@ export function AdminContratos() {
             <div style={{ display: "flex", gap: 10 }}>
               <button style={{ ...ui.botaoSecundario, flex: 1 }} onClick={() => setNovo(null)}>Voltar</button>
               <button className="cta-btn" style={{ ...ui.botao, flex: 2 }} disabled={!novo || ocupado === "novo"} onClick={async () => {
+                if (tipoNovo === "adesao") {
+                  const r = await acao(null, { acao: "nova_adesao", membro_id: novo }, `Novo contrato de adesão de ${membro(novo)?.nome} gerado. Confira e envie.`);
+                  if (!r.erro) { setNovo(null); if (r.id) setAberto(String(r.id)); }
+                  return;
+                }
                 const r = await acao(null, { acao: "convidar", membro_id: novo }, `Formulário enviado para ${membro(novo)?.nome}.`);
                 if (!r.erro) setNovo(null);
-              }}>{ocupado === "novo" ? "Enviando..." : "Enviar no WhatsApp"}</button>
+              }}>{ocupado === "novo" ? (tipoNovo === "adesao" ? "Gerando..." : "Enviando...") : tipoNovo === "adesao" ? "Gerar contrato de adesão" : "Enviar no WhatsApp"}</button>
             </div>
           </div>
         </div>

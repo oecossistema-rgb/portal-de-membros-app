@@ -215,8 +215,13 @@ async function vigenciaRenovacao(anteriorId: string): Promise<Vig | null> {
   const f = new Date(Date.UTC(a + 1, m - 1, d));
   return { ini, fim: f.toISOString().slice(0, 10) };
 }
+// Datas que a equipe já deixou escritas na 3.2 (talvez editadas à mão): refazer o texto não pode apagar.
+function vigenciaDoTexto(t?: string | null): Vig | null {
+  const r = String(t || "").match(/vigência de doze meses, de (\d{2})\/(\d{2})\/(\d{4}) a (\d{2})\/(\d{2})\/(\d{4})/);
+  return r ? { ini: `${r[3]}-${r[2]}-${r[1]}`, fim: `${r[6]}-${r[5]}-${r[4]}` } : null;
+}
 async function textoContrato(k: Reg, d: Dados): Promise<string> {
-  return k.renovacao_de ? gerarTextoRenovacao(await modelo(), d, await vigenciaRenovacao(k.renovacao_de)) : gerarTexto(await modelo(), d);
+  return k.renovacao_de ? gerarTextoRenovacao(await modelo(), d, vigenciaDoTexto(k.texto) || await vigenciaRenovacao(k.renovacao_de)) : gerarTexto(await modelo(), d);
 }
 export function gerarTextoRenovacao(modelo: string, d: Dados, vig?: Vig | null): string {
   const dia = DIAS[d.dia_boleto || ""] || "";

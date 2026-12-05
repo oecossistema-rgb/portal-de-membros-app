@@ -479,7 +479,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           {c.status === "revisao" && !editando && (
             <div className="tc-guia">
               <b>{c.renovacao_de ? "Renovação, sem taxa de adesão." : "Contrato em revisão."}</b>{" "}
-              Confira os dados acima e o texto abaixo; o que está <b style={{ color: "#C62828" }}>em vermelho</b> muda de um membro para outro.
+              Confira os dados acima e o texto abaixo; o que está <b style={{ color: "#C62828" }}>em vermelho</b> muda de um membro para outro, inclusive as datas da vigência (cláusula 3.2).
               Para mudar uma cláusula, use <b>⋯ › Editar texto do contrato</b>. O envio só libera quando não houver nenhum <b style={{ color: "#C62828" }}>____</b>.
             </div>
           )}
@@ -494,7 +494,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
                   const titulo = i === 0, forte = titulo || /^CLÁUSULA/.test(b) || /^(\dº PARTICIPANTE|De um lado|De outro lado a CONTRATADA:)/.test(b);
                   // O que muda de um membro para outro (dados do membro, valores e data) fica em vermelho para a revisão.
                   const dadosMembro = i > 0 && (fimCabecalho < 0 || i < fimCabecalho) && /:\s/.test(b) && !/^De um lado/.test(b);
-                  const revisar = dadosMembro || /^(5\.1\.|6\.[1-4]\.)\s/.test(b) || /^Salvador, capital/.test(b);
+                  const revisar = dadosMembro || /^(3\.2\.|5\.1\.|6\.[1-4]\.)\s/.test(b) || /^Salvador, capital/.test(b);
                   const estilo = { margin: titulo ? "0 0 18px" : "0 0 10px", whiteSpace: "pre-wrap" as const, fontWeight: forte ? 700 : 400, textAlign: (titulo ? "center" : "left") as "center" | "left", fontSize: titulo ? 16.5 : undefined, marginTop: /^CLÁUSULA/.test(b) ? 18 : undefined };
                   if (!revisar) return <p key={i} style={estilo}>{b}</p>;
                   return (
@@ -502,7 +502,10 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
                       {dadosMembro ? b.split("\n").map((l, j) => {
                         const k = l.indexOf(": ");
                         return <span key={j}>{j > 0 && "\n"}{k > 0 ? <><span style={{ color: "#1a1a1a" }}>{l.slice(0, k + 2)}</span><b>{l.slice(k + 2)}</b></> : l}</span>;
-                      }) : b}
+                      }) : /^3\.2\.\s/.test(b)
+                        // Vigência (05/12/2026): as datas em negrito, para a equipe conferir e editar.
+                        ? b.split(/(\d{2}\/\d{2}\/\d{4})/).map((t, j) => j % 2 ? <b key={j} style={{ background: "#FFCDD2", padding: "0 3px", borderRadius: 3 }}>{t}</b> : t)
+                        : b}
                     </p>
                   );
                 });

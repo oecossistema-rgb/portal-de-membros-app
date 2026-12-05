@@ -18,7 +18,7 @@ export type Contrato = {
   id: string; membro_id: string; status: Status; token: string; texto: string | null; socio: boolean;
   arquivo_path: string | null; assinado_path: string | null; enviado_em: string | null; assinado_em: string | null;
   formulario_enviado_em: string | null; formulario_respondido_em: string | null; whatsapp_erro: string | null;
-  vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null;
+  vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null; origem?: string | null;
   documento_lido?: { corrigido_em?: string; data_documento?: string } | null;
   dados?: { participantes: P[]; pagamento: string; dia_boleto?: string } | null;
   assinaturas: Assinatura[] | null; autentique_id: string | null; autentique_teste: boolean; verificado_em: string | null; criado_em: string; atualizado_em: string;
@@ -128,7 +128,6 @@ export function AdminContratos() {
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useLembrar<string | null>("contrato-aberto", null);
   const [novo, setNovo] = useState<string | null>(null); // membro escolhido para receber o formulário
-  const [tipoNovo, setTipoNovo] = useState<"formulario" | "adesao">("formulario"); // qual dos dois botões do topo abriu a escolha
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState("");
   // O que precisa de ação nos contratos (revisar, assinatura parada, recusa...). Vencimento não entra: aparece no próprio contrato.
@@ -169,10 +168,11 @@ export function AdminContratos() {
   }, [contratos]);
   const contagem = useMemo(() => {
     const t: Record<string, number> = {};
-    contratos.forEach((c) => { if (c.status !== "assinado" || atualDe[c.membro_id]?.id === c.id) t[c.status] = (t[c.status] || 0) + 1; });
+    principais.forEach((c) => { t[c.status] = (t[c.status] || 0) + 1; });
     return t;
-  }, [contratos, atualDe]);
-  const visiveis = (filtro === "todos" ? principais : contratos.filter((c) => c.status === filtro && (c.status !== "assinado" || atualDe[c.membro_id]?.id === c.id)))
+  }, [principais]);
+  // Abas contam membros (05/12/2026): cada membro fica numa aba só, a do contrato da linha dele; a soma das abas dá o "Todos".
+  const visiveis = (filtro === "todos" ? principais : principais.filter((c) => c.status === filtro))
     .filter((c) => !busca.trim() || `${membro(c.membro_id)?.nome} ${membro(c.membro_id)?.empresa}`.toLowerCase().includes(busca.trim().toLowerCase()));
 
   async function acao(c: Contrato | null, corpo: Record<string, unknown>, okTexto: string) {
@@ -197,8 +197,7 @@ export function AdminContratos() {
       <div className="ct-barra">
         <label className="ct-busca"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input aria-label="Buscar membro ou empresa" placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setTipoNovo("formulario"); setNovo(""); }}>Novo contrato</button>
-        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setTipoNovo("adesao"); setNovo(""); }}>Novo contrato de adesão</button>
+        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setNovo(""); }}>Novo contrato</button>
       </div>
       {pendencias.length > 0 && (
         <div className="ct-pend">
@@ -242,16 +241,8 @@ export function AdminContratos() {
               if (r.id && !r.formulario) setAberto(String(r.id));
               else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
             };
-            // Novo contrato de adesão, com taxa (05/12/2026): para quem já tem cadastro. Nasce em revisão com os dados do contrato.
-            const novaAdesao = async () => {
-              if (!(await confirmar(`Gerar um novo contrato de adesão para ${m?.nome}?\n\nContrato novo, COM taxa de adesão, usando os dados do contrato atual. Ele nasce em revisão: você confere os dados, escolhe a forma de pagamento e envia para assinatura.`, { ok: "Gerar contrato de adesão" }))) return;
-              const r = await acao(c, { acao: "nova_adesao", id: c.id }, "Novo contrato de adesão gerado. Confira e envie.");
-              if (r.id) setAberto(String(r.id));
-            };
-            const vencidoHaMuito = c.status === "assinado" && !!v && !v.previsto && v.dias < -60;
             const principal: [string, () => void] | null =
               podeRenovar ? [ocupado === c.id ? "Lendo o contrato…" : "Revisar e renovar", renovar]
-              : vencidoHaMuito && !renovacao ? [ocupado === c.id ? "Gerando…" : "Novo contrato de adesão", novaAdesao]
               : c.status === "revisao" ? ["Revisar", () => setAberto(c.id)]
               : c.status === "aguardando_formulario" ? [ocupado === c.id ? "Enviando…" : c.formulario_enviado_em ? "Reenviar link" : "Enviar link", () => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)]
               : c.texto ? ["Abrir", () => setAberto(c.id)]
@@ -260,7 +251,6 @@ export function AdminContratos() {
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
               ...(c.texto && principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path && principal?.[0] !== "PDF" ? [{ t: "PDF assinado", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
-              ...(c.status === "assinado" && !renovacao && !vencidoHaMuito ? [{ t: "Novo contrato de adesão (com taxa)", f: novaAdesao }] : []),
               ...antigos.map((a) => ({ t: `Contrato anterior · ${a.vigencia_inicio ? `${dataBR(a.vigencia_inicio)} a ${dataBR(a.vigencia_fim)}` : dataBR(a.criado_em)}`, f: () => a.texto ? setAberto(a.id) : a.assinado_path ? abrirPdfAssinado(a.assinado_path) : undefined })),
               ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: async () => { if (await confirmar(`Cancelar o contrato de ${m?.nome}?`, { ok: "Cancelar contrato", cancelar: "Voltar", perigo: true })) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
             ];
@@ -269,7 +259,7 @@ export function AdminContratos() {
                 <div className="ct-quem">
                   {m?.foto_url ? <img src={m.foto_url} alt="" /> : <span className="ct-ini">{(m?.nome || "?")[0]}</span>}
                   <div style={{ minWidth: 0 }}>
-                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}{c.renovacao_de && <span className="ct-tag">Renovação</span>}{(c as Contrato & { origem?: string }).origem === "adesao" && <span className="ct-tag">Nova adesão</span>}</div>
+                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}{c.renovacao_de && <span className="ct-tag">Renovação</span>}{c.origem === "adesao" && <span className="ct-tag">Nova adesão</span>}</div>
                     <div className="ct-sub">{m?.empresa || ""}</div>
                   </div>
                 </div>
@@ -279,12 +269,10 @@ export function AdminContratos() {
                 </div>
                 <div className="ct-vig" title={v ? `Início ${v.inicio} · fim ${v.fim}${c.documento_lido?.corrigido_em ? " · datas pelo que está escrito no contrato" : ""}${c.assinado_em ? ` · assinatura eletrônica em ${dataBR(c.assinado_em)}` : ""}` : undefined}>
                   {v ? <>
-                    <div>{v.previsto ? "Prevista até " : "Até "}{v.fim}</div>
+                    <div>{atual ? "Atual até " : v.previsto ? "Prevista até " : "Até "}{v.fim}</div>
                     <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
                   </> : <span className="ct-sub">—</span>}
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
-                  {atual && v && <div className="ct-sub">contrato atual</div>}
-                  {antigos.length > 0 && <div className="ct-sub">{antigos.length} contrato{antigos.length > 1 ? "s" : ""} anterior{antigos.length > 1 ? "es" : ""} (menu ⋯)</div>}
                 </div>
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
                   {principal && <button className={`ct-btn${podeRenovar || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
@@ -300,10 +288,8 @@ export function AdminContratos() {
       {novo !== null && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
           <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>{tipoNovo === "adesao" ? "Novo contrato de adesão" : "Enviar formulário do contrato"}</h2>
-            <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>{tipoNovo === "adesao"
-              ? "Para quem já tem cadastro. Contrato novo, com taxa de adesão, preenchido com os dados do último contrato do membro. Ele abre em revisão: você confere, escolhe a forma de pagamento e envia para assinatura."
-              : "Só para membro novo. Ele recebe no WhatsApp o link para preencher os dados do contrato."}</p>
+            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Enviar formulário do contrato</h2>
+            <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>Só para membro novo. Ele recebe no WhatsApp o link para preencher os dados do contrato.</p>
             <label style={ui.label}>Membro</label>
             <select style={{ ...ui.input, marginBottom: 14 }} value={novo} onChange={(e) => setNovo(e.target.value)}>
               <option value="">Escolha...</option>
@@ -312,14 +298,9 @@ export function AdminContratos() {
             <div style={{ display: "flex", gap: 10 }}>
               <button style={{ ...ui.botaoSecundario, flex: 1 }} onClick={() => setNovo(null)}>Voltar</button>
               <button className="cta-btn" style={{ ...ui.botao, flex: 2 }} disabled={!novo || ocupado === "novo"} onClick={async () => {
-                if (tipoNovo === "adesao") {
-                  const r = await acao(null, { acao: "nova_adesao", membro_id: novo }, `Novo contrato de adesão de ${membro(novo)?.nome} gerado. Confira e envie.`);
-                  if (!r.erro) { setNovo(null); if (r.id) setAberto(String(r.id)); }
-                  return;
-                }
                 const r = await acao(null, { acao: "convidar", membro_id: novo }, `Formulário enviado para ${membro(novo)?.nome}.`);
                 if (!r.erro) setNovo(null);
-              }}>{ocupado === "novo" ? (tipoNovo === "adesao" ? "Gerando..." : "Enviando...") : tipoNovo === "adesao" ? "Gerar contrato de adesão" : "Enviar no WhatsApp"}</button>
+              }}>{ocupado === "novo" ? "Enviando..." : "Enviar no WhatsApp"}</button>
             </div>
           </div>
         </div>
@@ -463,7 +444,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           <div className="tc-nome">{nome}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
             <Etiqueta cor={ROTULO[c.status].cor}>{ROTULO[c.status].t}</Etiqueta>
-            {c.renovacao_de && <Etiqueta cor="var(--p-accent-text)">Renovação</Etiqueta>}{(c as Contrato & { origem?: string }).origem === "adesao" && <Etiqueta cor="var(--p-accent-text)">Nova adesão</Etiqueta>}
+            {c.renovacao_de && <Etiqueta cor="var(--p-accent-text)">Renovação</Etiqueta>}{c.origem === "adesao" && <Etiqueta cor="var(--p-accent-text)">Nova adesão</Etiqueta>}
             {empresa && <span className="tc-empresa">{empresa}</span>}
           </div>
         </div>
@@ -508,6 +489,24 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
 
       <div style={{ flex: 1, overflowY: "auto", padding: "18px 16px 40px" }}>
         <div style={{ maxWidth: 820, margin: "0 auto" }}>
+          {c.status === "revisao" && !editando && c.dados && (c.renovacao_de || c.origem === "adesao") && (
+            // Tipo do contrato (05/12/2026): a equipe escolhe aqui; trocar refaz o texto e mantém os dados do membro.
+            <div role="radiogroup" aria-label="Tipo do contrato" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "0 0 12px" }}>
+              {([["renovacao", "Renovação", "sem taxa de adesão · vigência emenda no contrato que venceu"],
+                 ["adesao", "Novo contrato de adesão", "com taxa de adesão · vigência a partir da data do contrato"]] as const).map(([k, t, d]) => {
+                const ativo = (k === "renovacao") === !!c.renovacao_de;
+                return (
+                  <button key={k} role="radio" aria-checked={ativo} disabled={ocupado}
+                    onClick={async () => { if (ativo) return; if (await confirmar(`Trocar para "${t}"?\n\nO texto do contrato é refeito (${d}). Os dados do membro continuam.`, { ok: "Trocar" })) onAcao(c, { acao: "trocar_tipo", id: c.id, tipo: k }, `Contrato trocado para ${t}.`); }}
+                    style={{ flex: "1 1 240px", textAlign: "left", padding: "10px 12px", borderRadius: 8, cursor: ativo ? "default" : "pointer", font: "inherit", color: "var(--p-text)",
+                      border: `1.5px solid ${ativo ? "var(--p-accent)" : "var(--p-line2)"}`, background: ativo ? "color-mix(in srgb, var(--p-accent) 10%, transparent)" : "transparent" }}>
+                    <div style={{ fontWeight: 600, fontSize: 14.5 }}>{ativo ? "✓ " : ""}{t}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 2 }}>{d}</div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {c.status !== "aguardando_formulario" && <Vigencia c={c} grande />}
           {ass.length > 0 && (
             <div style={{ ...ui.cartao, padding: "14px 16px" }}>
@@ -530,7 +529,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           {c.status === "revisao" && !editando && c.dados && <DadosContrato key={`${c.id}-${c.atualizado_em}`} c={c} onSalvo={onSalvo} setMsg={setMsg} />}
           {c.status === "revisao" && !editando && (
             <div className="tc-guia">
-              <b>{c.renovacao_de ? "Renovação, sem taxa de adesão." : "Contrato em revisão."}</b>{" "}
+              <b>{c.renovacao_de ? "Renovação, sem taxa de adesão." : c.origem === "adesao" ? "Novo contrato de adesão, com taxa." : "Contrato em revisão."}</b>{" "}
               Confira os dados acima e o texto abaixo; o que está <b style={{ color: "#C62828" }}>em vermelho</b> muda de um membro para outro, inclusive as datas da vigência (cláusula 3.2).
               Para mudar uma cláusula, use <b>⋯ › Editar texto do contrato</b>. O envio só libera quando não houver nenhum <b style={{ color: "#C62828" }}>____</b>.
             </div>

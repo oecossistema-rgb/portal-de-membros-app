@@ -11,6 +11,7 @@
 //   { acao: "enviar", id, teste? }         -> PDF + Autentique; cada assinante recebe o link pelo WhatsApp
 //   { acao: "reenviar_assinatura", id }    -> manda de novo os links de assinatura de quem ainda não assinou
 //   { acao: "verificar", id }              -> consulta as assinaturas agora
+//   { acao: "trocar_tipo", id, tipo }      -> na revisão: renovação (sem taxa) <-> novo contrato de adesão (com taxa)
 //   { acao: "nova_adesao", id }            -> novo contrato com taxa de adesão para quem já tem cadastro (nasce em revisão)
 //   { acao: "renovar", id }                -> renovação: mesma estrutura, sem a entrada, só a mensalidade (contrato antigo sem dados: começa pelo formulário)
 //   { acao: "cancelar", id }               -> cancela (e tira o documento da Autentique, se já tiver ido)
@@ -222,7 +223,7 @@ function vigenciaDoTexto(t?: string | null): Vig | null {
   return r ? { ini: `${r[3]}-${r[2]}-${r[1]}`, fim: `${r[6]}-${r[5]}-${r[4]}` } : null;
 }
 async function textoContrato(k: Reg, d: Dados): Promise<string> {
-  return k.renovacao_de ? gerarTextoRenovacao(await modelo(), d, vigenciaDoTexto(k.texto) || await vigenciaRenovacao(k.renovacao_de)) : gerarTexto(await modelo(), d);
+  return k.renovacao_de ? gerarTextoRenovacao(await modelo(), d, vigenciaDoTexto(k.texto) || await vigenciaRenovacao(k.renovacao_de)) : gerarTexto(await modelo(), d, vigenciaDoTexto(k.texto));
 }
 export function gerarTextoRenovacao(modelo: string, d: Dados, vig?: Vig | null): string {
   const dia = DIAS[d.dia_boleto || ""] || "";
@@ -246,10 +247,19 @@ export function gerarTextoRenovacao(modelo: string, d: Dados, vig?: Vig | null):
   return `${cabecalho(d.participantes)}\n\n${corpo}`;
 }
 
-export function gerarTexto(modelo: string, d: Dados): string {
+export function gerarTexto(modelo: string, d: Dados, vig?: Vig | null): string {
   const p = pagamento(d);
-  const corpo = modelo.replace("{{CLAUSULA_5_1}}", p.c51).replace("{{PAGAMENTO}}", p.bloco).replace("{{DATA}}", dataExtenso());
+  const v = vig || vigenciaNova();
+  // Vigência escrita no contrato (05/12/2026): 12 meses a partir da data do contrato, na cláusula 3.2 (fica em vermelho na revisão).
+  const corpo = modelo.replace("{{CLAUSULA_5_1}}", p.c51).replace("{{PAGAMENTO}}", p.bloco).replace("{{DATA}}", dataExtenso())
+    .split("\n\n").map((x) => /^3\.2\.\s/.test(x) ? `3.2. O presente contrato terá vigência de doze meses, de ${brData(v.ini)} a ${brData(v.fim)}.` : x).join("\n\n");
   return `${cabecalho(d.participantes)}\n\n${corpo}`;
+}
+// Hoje (horário da Bahia) até o mesmo dia do ano que vem.
+function vigenciaNova(): Vig {
+  const ini = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const [a, m, d] = ini.split("-").map(Number);
+  return { ini, fim: new Date(Date.UTC(a + 1, m - 1, d)).toISOString().slice(0, 10) };
 }
 
 // ---------- PDF ----------
@@ -893,6 +903,27 @@ Deno.serve(async (req) => {
       if (k.status !== "enviado") return resp(409, { erro: "contrato não está aguardando assinaturas" });
       const a = await avisarAssinantes(k, (k.assinaturas || []).filter((x: Assinatura) => !x.assinado_em));
       return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length });
+    }
+    if (c.acao === "trocar_tipo") {
+      // Na revisão (05/12/2026): Renovação (sem taxa de adesão; vigência emenda no contrato que venceu)
+      // ou Novo contrato de adesão (com taxa; vigência a partir da data do contrato). Os dados do membro ficam.
+      if (k.status !== "revisao" || !k.dados) return resp(409, { erro: "só dá para trocar o tipo de um contrato em revisão" });
+      const tipo = c.tipo === "adesao" ? "adesao" : "renovacao";
+      const { data: ult } = await db.from("contratos").select("id").eq("membro_id", k.membro_id).eq("status", "assinado")
+        .neq("autentique_teste", true).order("vigencia_fim", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+      if (tipo === "renovacao" && !ult) return resp(409, { erro: "esse membro não tem contrato assinado para renovar" });
+      const base = { ...k.dados, participantes: k.dados.participantes } as Dados;
+      const dados: Dados = tipo === "renovacao"
+        ? { ...base, pagamento: "renovacao" }
+        : { ...base, pagamento: base.pagamento === "renovacao" ? "boleto" : base.pagamento };
+      const texto = tipo === "renovacao"
+        ? gerarTextoRenovacao(await modelo(), dados, await vigenciaRenovacao(ult!.id))
+        : gerarTexto(await modelo(), dados);
+      const { error } = await db.from("contratos").update({
+        dados, texto, origem: tipo, renovacao_de: tipo === "renovacao" ? ult!.id : null, vigencia_inicio: null, vigencia_fim: null,
+      }).eq("id", k.id);
+      if (error) return resp(500, { erro: error.message });
+      return resp(200, { ok: true });
     }
     if (c.acao === "renovar") {
       if (k.status !== "assinado") return resp(409, { erro: "só dá para renovar um contrato assinado" });

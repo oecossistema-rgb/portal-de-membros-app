@@ -448,7 +448,8 @@ const dataOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? Str
 const somaMeses = (iso: string, n: number) => { const [a, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(a, m - 1 + n, d)); return x.toISOString().slice(0, 10); };
 async function auditarDatas(aplicar: boolean, limite = 3): Promise<Reg[]> {
   let novas = 0; // leituras novas por chamada (cada PDF pesa; o resto fica para a próxima chamada)
-  const { data: lista } = await db.from("contratos").select("*").eq("status", "assinado").is("texto", null);
+  // Também os trazidos da Autentique ainda sem assinatura do membro (05/12/2026: o Rodrigo pediu para subir assim mesmo).
+  const { data: lista } = await db.from("contratos").select("*").in("status", ["assinado", "enviado"]).is("texto", null).not("autentique_id", "is", null);
   const out: Reg[] = [];
   for (const k of lista || []) {
     try {

@@ -203,7 +203,22 @@ function pagamento(d: Dados): { c51: string; bloco: string } {
 
 // Renovação (item 6.8: quem renova não paga a taxa de adesão): mesma estrutura do contrato, só sem a entrada.
 // Fica só a mensalidade: 12x de R$ 1.835,00 no boleto (R$ 22.020,00), no dia escolhido pelo membro.
-export function gerarTextoRenovacao(modelo: string, d: Dados): string {
+// Renovação (05/12/2026, Rodrigo): a vigência emenda no contrato que venceu — começa no dia em que o anterior terminou —
+// e fica ESCRITA na cláusula 3.2. O portal lê a vigência dali (gatilho contrato_vigencia), não da assinatura.
+type Vig = { ini: string; fim: string };
+const brData = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+async function vigenciaRenovacao(anteriorId: string): Promise<Vig | null> {
+  const { data } = await db.from("contratos").select("vigencia_fim").eq("id", anteriorId).maybeSingle();
+  if (!data?.vigencia_fim) return null;
+  const ini = String(data.vigencia_fim).slice(0, 10);
+  const [a, m, d] = ini.split("-").map(Number);
+  const f = new Date(Date.UTC(a + 1, m - 1, d));
+  return { ini, fim: f.toISOString().slice(0, 10) };
+}
+async function textoContrato(k: Reg, d: Dados): Promise<string> {
+  return k.renovacao_de ? gerarTextoRenovacao(await modelo(), d, await vigenciaRenovacao(k.renovacao_de)) : gerarTexto(await modelo(), d);
+}
+export function gerarTextoRenovacao(modelo: string, d: Dados, vig?: Vig | null): string {
   const dia = DIAS[d.dia_boleto || ""] || "";
   const c51 = "5.1. A remuneração pelo acesso ao ECOSSISTEMA na modalidade EXCLUSIVE, em renovação, se dará através do pagamento do valor total de R$ 22.020,00 (vinte e dois mil e vinte reais), sem taxa de adesão, nos termos do item 6.8.";
   const bloco = [
@@ -219,6 +234,7 @@ export function gerarTextoRenovacao(modelo: string, d: Dados): string {
       if (/^7\.1\.\s/.test(p) && /taxa de adesão/i.test(p)) return "7.1. A inadimplência da primeira parcela em até 5 (cinco) dias após o seu vencimento impedirá a continuidade do membro no Ecossistema.";
       if (/^11\.2\.\s/.test(p) && /taxa de adesão/i.test(p)) return "11.2. A categoria EXCLUSIVE garante ao participante acesso total a todos os eventos, reuniões e encontros da CONTRATADA e, em renovação, é remunerada pelo valor de R$ 22.020,00 (vinte e dois mil e vinte reais), sem taxa de adesão, nos termos do item 6.8.";
       if (/^8\.4\.\s/.test(p)) return p.replace(/devolução da taxa de adesão ou /i, "");
+      if (vig && /^3\.2\.\s/.test(p)) return `3.2. Por se tratar de renovação, o presente contrato terá vigência de doze meses, de ${brData(vig.ini)} a ${brData(vig.fim)}, em continuidade ao contrato anterior.`;
       return p;
     }).join("\n\n");
   return `${cabecalho(d.participantes)}\n\n${corpo}`;
@@ -730,7 +746,7 @@ Deno.serve(async (req) => {
       if (k.formulario_respondido_em) return resp(409, { erro: "Este formulário já foi enviado. Se precisar corrigir algo, fale com a equipe." });
       const v = validar(c.dados, !!k.renovacao_de);
       if (!v.dados) return resp(400, { erro: v.erro });
-      const texto = k.renovacao_de ? gerarTextoRenovacao(await modelo(), v.dados) : gerarTexto(await modelo(), v.dados);
+      const texto = await textoContrato(k, v.dados);
       await db.from("contratos").update({
         dados: v.dados, socio: v.dados.participantes.length > 1, texto, status: "revisao", formulario_respondido_em: new Date().toISOString(),
       }).eq("id", k.id);
@@ -803,13 +819,13 @@ Deno.serve(async (req) => {
       if (k.status !== "revisao") return resp(409, { erro: "só dá para editar um contrato em revisão" });
       const v = validar(c.dados, !!k.renovacao_de);
       if (!v.dados) return resp(400, { erro: v.erro });
-      const texto = k.renovacao_de ? gerarTextoRenovacao(await modelo(), v.dados) : gerarTexto(await modelo(), v.dados);
+      const texto = await textoContrato(k, v.dados);
       await db.from("contratos").update({ dados: v.dados, socio: v.dados.participantes.length > 1, texto }).eq("id", k.id);
       return resp(200, { ok: true });
     }
     if (c.acao === "regerar") {
       if (!k.dados || k.status !== "revisao") return resp(409, { erro: "só dá para refazer um contrato em revisão" });
-      const texto = k.renovacao_de ? gerarTextoRenovacao(await modelo(), k.dados) : gerarTexto(await modelo(), k.dados);
+      const texto = await textoContrato(k, k.dados);
       await db.from("contratos").update({ texto }).eq("id", k.id);
       return resp(200, { ok: true, texto });
     }
@@ -853,7 +869,7 @@ Deno.serve(async (req) => {
             const dadosRenov: Dados = { participantes, pagamento: "renovacao" };
             const { data: n, error } = await db.from("contratos").insert({
               membro_id: k.membro_id, status: "revisao", origem: "renovacao", renovacao_de: k.id, dados: dadosRenov, socio: participantes.length > 1 || k.socio,
-              texto: gerarTextoRenovacao(await modelo(), dadosRenov), formulario_respondido_em: new Date().toISOString(),
+              texto: gerarTextoRenovacao(await modelo(), dadosRenov, await vigenciaRenovacao(k.id)), formulario_respondido_em: new Date().toISOString(),
               google_enviado_em: new Date().toISOString(), criado_por: admin,
             }).select("id").single();
             if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar a renovação" });
@@ -871,7 +887,7 @@ Deno.serve(async (req) => {
       const dadosRenov: Dados = { participantes: k.dados.participantes, pagamento: "renovacao", ...(k.dados.dia_boleto ? { dia_boleto: k.dados.dia_boleto } : {}) };
       const { data: n, error } = await db.from("contratos").insert({
         membro_id: k.membro_id, status: "revisao", origem: "renovacao", renovacao_de: k.id, dados: dadosRenov, socio: k.socio,
-        texto: gerarTextoRenovacao(await modelo(), dadosRenov), formulario_respondido_em: new Date().toISOString(),
+        texto: gerarTextoRenovacao(await modelo(), dadosRenov, await vigenciaRenovacao(k.id)), formulario_respondido_em: new Date().toISOString(),
         google_enviado_em: new Date().toISOString(), criado_por: admin,
       }).select("id").single();
       if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar a renovação" });

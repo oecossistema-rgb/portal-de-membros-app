@@ -59,7 +59,7 @@ export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigen
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const doc = dataDoTexto(c.texto);
   const ini = c.vigencia_inicio ? diaLocal(c.vigencia_inicio) : doc ? diaLocal(doc) : c.assinado_em ? diaLocal(new Date(c.assinado_em).toLocaleDateString("sv-SE")) : null;
-  const previsto = !(c.vigencia_inicio || c.assinado_em);
+  const previsto = c.status !== "assinado" && !c.assinado_em;
   const inicio = ini || hoje;
   const fim = c.vigencia_fim ? diaLocal(c.vigencia_fim) : maisMeses(inicio, MESES_VIGENCIA);
   const diasTotal = Math.round((fim.getTime() - hoje.getTime()) / 86400000);
@@ -85,7 +85,7 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
   );
   if (!grande) return (
     <div style={{ fontSize: 12, fontWeight: 500, color: "var(--p-muted)", marginTop: 4, lineHeight: 1.45 }}>
-      {v.previsto ? "Previsto (pela data escrita no contrato): " : ""}{v.inicio} → {v.fim}
+      {v.previsto ? "Pelo que está escrito no contrato: " : ""}{v.inicio} → {v.fim}
       <div style={{ color: v.cor, fontWeight: 650 }}>{v.previsto ? "Duração: 12 meses" : `Faltam ${v.falta}`}</div>
     </div>
   );
@@ -97,7 +97,7 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>Data final</span><b>{v.fim}</b></div>
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>{v.previsto ? "Duração" : "Tempo restante"}</span><b style={{ color: v.cor }}>{v.previsto ? "12 meses" : v.falta}</b></div>
       </div>
-      {v.previsto && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 8 }}>A vigência começa na data escrita no fim do contrato e vale por 12 meses, não no dia da assinatura.</div>}
+      {v.previsto && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 8 }}>Vale a vigência escrita no contrato (cláusula 3.2). Na renovação, ela emenda no contrato que venceu: começa no dia em que o anterior terminou.</div>}
     </div>
   );
 }

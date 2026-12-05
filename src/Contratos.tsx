@@ -138,13 +138,33 @@ export function AdminContratos() {
   useEffect(() => { carregar(); }, []);
 
   const membro = (id: string) => membros.find((m) => m.id === id);
+  // Um membro, uma linha (05/12/2026): os contratos de um mesmo cadastro ficam juntos.
+  // Linha do membro = o contrato em andamento (revisão, assinatura, formulário) ou, sem ele, o assinado mais recente.
+  // Os assinados mais antigos viram "contratos anteriores" no menu ⋯ da linha.
+  const { principais, anteriores, atualDe } = useMemo(() => {
+    const ativos = contratos.filter((c) => c.status !== "cancelado");
+    const fim = (c: Contrato) => c.vigencia_fim || c.vigencia_inicio || c.criado_em;
+    const atualDe: Record<string, Contrato> = {};
+    const anteriores: Record<string, Contrato[]> = {};
+    const principais: Contrato[] = [];
+    const membrosIds = [...new Set(ativos.map((c) => c.membro_id))];
+    for (const id of membrosIds) {
+      const doMembro = ativos.filter((c) => c.membro_id === id);
+      const assinados = doMembro.filter((c) => c.status === "assinado").sort((a, b) => fim(b).localeCompare(fim(a)));
+      const andamento = doMembro.filter((c) => c.status !== "assinado").sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+      if (assinados[0]) atualDe[id] = assinados[0];
+      anteriores[id] = andamento.length ? assinados : assinados.slice(1);
+      principais.push(...(andamento.length ? andamento : assinados.slice(0, 1)));
+    }
+    return { principais, anteriores, atualDe };
+  }, [contratos]);
   const contagem = useMemo(() => {
     const t: Record<string, number> = {};
-    contratos.forEach((c) => { t[c.status] = (t[c.status] || 0) + 1; });
+    contratos.forEach((c) => { if (c.status !== "assinado" || atualDe[c.membro_id]?.id === c.id) t[c.status] = (t[c.status] || 0) + 1; });
     return t;
-  }, [contratos]);
-  const visiveis = contratos.filter((c) => (filtro === "todos" ? c.status !== "cancelado" : c.status === filtro)
-    && (!busca.trim() || `${membro(c.membro_id)?.nome} ${membro(c.membro_id)?.empresa}`.toLowerCase().includes(busca.trim().toLowerCase())));
+  }, [contratos, atualDe]);
+  const visiveis = (filtro === "todos" ? principais : contratos.filter((c) => c.status === filtro && (c.status !== "assinado" || atualDe[c.membro_id]?.id === c.id)))
+    .filter((c) => !busca.trim() || `${membro(c.membro_id)?.nome} ${membro(c.membro_id)?.empresa}`.toLowerCase().includes(busca.trim().toLowerCase()));
 
   async function acao(c: Contrato | null, corpo: Record<string, unknown>, okTexto: string) {
     setOcupado(c?.id || "novo"); setMsg(null);
@@ -163,7 +183,7 @@ export function AdminContratos() {
   return (
     <main style={ui.largo}>
       <style>{CSS_LISTA}</style>
-      <Abas itens={[["todos", "Todos", contratos.filter((x) => x.status !== "cancelado").length], ...(["revisao", "enviado", "aguardando_formulario", "assinado"] as const).map((st) => [st, ROTULO[st].t, contagem[st] || 0] as const)]}
+      <Abas itens={[["todos", "Todos", principais.length], ...(["revisao", "enviado", "aguardando_formulario", "assinado"] as const).map((st) => [st, ROTULO[st].t, contagem[st] || 0] as const)]}
         ativa={filtro} onTrocar={(f) => setFiltro(f as Status | "todos")} />
       <div className="ct-barra">
         <label className="ct-busca"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -193,7 +213,10 @@ export function AdminContratos() {
             const ass = (c.assinaturas || []);
             const feitas = ass.filter((a) => a.assinado_em).length;
             const renovacao = contratos.find((x) => x.renovacao_de === c.id && x.status !== "cancelado");
-            const v = c.status === "assinado" || c.status === "enviado" ? vigencia(c) : null;
+            // Renovação em andamento: a coluna de vigência mostra o contrato que está valendo (o anterior).
+            const atual = c.status !== "assinado" ? atualDe[c.membro_id] : undefined;
+            const v = c.status === "assinado" ? vigencia(c) : atual ? vigencia(atual) : c.status === "enviado" ? vigencia(c) : null;
+            const antigos = anteriores[c.membro_id] || [];
             const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
             const podeRenovar = c.status === "assinado" && !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada);
             const situacao = `${ROTULO[c.status].t}${c.status === "enviado" && ass.length ? ` · ${feitas}/${ass.length}` : ""}`;
@@ -219,6 +242,7 @@ export function AdminContratos() {
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
               ...(c.texto && principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path && principal?.[0] !== "PDF" ? [{ t: "PDF assinado", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
+              ...antigos.map((a) => ({ t: `Contrato anterior · ${a.vigencia_inicio ? `${dataBR(a.vigencia_inicio)} a ${dataBR(a.vigencia_fim)}` : dataBR(a.criado_em)}`, f: () => a.texto ? setAberto(a.id) : a.assinado_path ? abrirPdfAssinado(a.assinado_path) : undefined })),
               ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: async () => { if (await confirmar(`Cancelar o contrato de ${m?.nome}?`, { ok: "Cancelar contrato", cancelar: "Voltar", perigo: true })) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
             ];
             return (
@@ -240,6 +264,8 @@ export function AdminContratos() {
                     <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
                   </> : <span className="ct-sub">—</span>}
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
+                  {atual && v && <div className="ct-sub">contrato atual</div>}
+                  {antigos.length > 0 && <div className="ct-sub">{antigos.length} contrato{antigos.length > 1 ? "s" : ""} anterior{antigos.length > 1 ? "es" : ""} (menu ⋯)</div>}
                 </div>
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
                   {principal && <button className={`ct-btn${podeRenovar || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}

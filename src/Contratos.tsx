@@ -46,11 +46,20 @@ const VERDE = "#1f9d55";
 const diaLocal = (s: string) => { const [a, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(a, m - 1, d); };
 const maisMeses = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
 const fmt = (d: Date) => d.toLocaleDateString("pt-BR");
-export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigencia_fim" | "assinado_em">) {
+// Data escrita no fim do contrato ("Salvador, 1 de dezembro de 2026"): é ela que vale para a vigência (regra de 05/12/2026).
+const MESES_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export function dataDoTexto(t?: string | null): string | null {
+  const ms = [...(t || "").matchAll(/(\d{1,2})\s+de\s+([A-Za-zçÇ]+)\s+de\s+(\d{4})/g)];
+  const r = ms.at(-1); if (!r) return null;
+  const mes = MESES_PT.indexOf(r[2].toLowerCase()); if (mes < 0) return null;
+  return `${r[3]}-${String(mes + 1).padStart(2, "0")}-${r[1].padStart(2, "0")}`;
+}
+export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigencia_fim" | "assinado_em"> & { texto?: string | null }) {
   if (c.status === "cancelado") return null;
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-  const ini = c.vigencia_inicio ? diaLocal(c.vigencia_inicio) : c.assinado_em ? diaLocal(new Date(c.assinado_em).toLocaleDateString("sv-SE")) : null;
-  const previsto = !ini;
+  const doc = dataDoTexto(c.texto);
+  const ini = c.vigencia_inicio ? diaLocal(c.vigencia_inicio) : doc ? diaLocal(doc) : c.assinado_em ? diaLocal(new Date(c.assinado_em).toLocaleDateString("sv-SE")) : null;
+  const previsto = !(c.vigencia_inicio || c.assinado_em);
   const inicio = ini || hoje;
   const fim = c.vigencia_fim ? diaLocal(c.vigencia_fim) : maisMeses(inicio, MESES_VIGENCIA);
   const diasTotal = Math.round((fim.getTime() - hoje.getTime()) / 86400000);
@@ -76,7 +85,7 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
   );
   if (!grande) return (
     <div style={{ fontSize: 12, fontWeight: 500, color: "var(--p-muted)", marginTop: 4, lineHeight: 1.45 }}>
-      {v.previsto ? "Previsto (se o membro assinar hoje): " : ""}{v.inicio} → {v.fim}
+      {v.previsto ? "Previsto (pela data escrita no contrato): " : ""}{v.inicio} → {v.fim}
       <div style={{ color: v.cor, fontWeight: 650 }}>{v.previsto ? "Duração: 12 meses" : `Faltam ${v.falta}`}</div>
     </div>
   );
@@ -88,7 +97,7 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>Data final</span><b>{v.fim}</b></div>
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>{v.previsto ? "Duração" : "Tempo restante"}</span><b style={{ color: v.cor }}>{v.previsto ? "12 meses" : v.falta}</b></div>
       </div>
-      {v.previsto && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 8 }}>A vigência começa no dia em que o membro assina (com sócio, quando os dois assinarem). As datas ficam fixas nesse momento.</div>}
+      {v.previsto && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 8 }}>A vigência começa na data escrita no fim do contrato e vale por 12 meses, não no dia da assinatura.</div>}
     </div>
   );
 }
@@ -189,8 +198,8 @@ export function AdminContratos() {
             const podeRenovar = c.status === "assinado" && !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada);
             const situacao = `${ROTULO[c.status].t}${c.status === "enviado" && ass.length ? ` · ${feitas}/${ass.length}` : ""}`;
             const detalhe = c.status === "aguardando_formulario" ? (c.whatsapp_erro ? `WhatsApp não enviado` : c.formulario_enviado_em ? `link enviado em ${dataBR(c.formulario_enviado_em)}` : "link ainda não enviado")
-              : c.status === "revisao" ? (c.formulario_respondido_em ? `preenchido em ${dataBR(c.formulario_respondido_em)}` : "")
-              : c.status === "enviado" ? (c.enviado_em ? `enviado em ${dataBR(c.enviado_em)}` : "")
+              : c.status === "revisao" ? [dataDoTexto(c.texto) && `contrato de ${dataBR(dataDoTexto(c.texto)!)}`, c.formulario_respondido_em && `preenchido em ${dataBR(c.formulario_respondido_em)}`].filter(Boolean).join(" · ")
+              : c.status === "enviado" ? [dataDoTexto(c.texto) && `contrato de ${dataBR(dataDoTexto(c.texto)!)}`, c.enviado_em && `enviado em ${dataBR(c.enviado_em)}`].filter(Boolean).join(" · ")
               : c.status === "assinado" ? (c.documento_lido?.data_documento ? `contrato de ${dataBR(c.documento_lido.data_documento)}` : c.vigencia_inicio ? `contrato de ${dataBR(c.vigencia_inicio)}` : "") : "";
             const tom = !v || v.previsto ? "neutro" : v.dias < 0 ? "vencido" : v.dias <= 60 ? "perto" : "ok";
             const renovar = async () => {

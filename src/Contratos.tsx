@@ -378,20 +378,19 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
   const [aberto, setAberto] = useState(faltando);
 
   async function gerar() {
+    // Salva sempre (05/12/2026): incompleto também. O que falta continua em vermelho e o envio só libera com tudo certo.
     setErro("");
     const pessoas = socio ? [p1, p2] : [p1];
-    for (const [i, p] of pessoas.entries()) {
-      const falta = CAMPOS_FORM.find(([k]) => erroCampo(k, p[k]) !== null); // vermelho no formulário = não deixa seguir
-      if (falta) { setErro(`Corrija "${falta[1]}" (${erroCampo(falta[0], p[falta[0]])})${socio ? ` do ${i + 1}º participante` : ""}.`); return; }
-    }
-    if (!pagamento) { setErro("Escolha a forma de pagamento."); return; }
-    if ((pagamento === "boleto" || pagamento === "renovacao") && !dia) { setErro("Escolha o dia do boleto."); return; }
     setSalvando(true);
     const r = await chamar({ acao: "salvar_dados", id: c.id, dados: { participantes: pessoas, pagamento, dia_boleto: dia || undefined } });
     setSalvando(false);
     if (r.erro) { setErro(r.erro); return; }
-    setAberto(false);
-    setMsg({ tipo: "ok", texto: "Contrato gerado com os dados. Confira o texto abaixo e envie para assinatura." });
+    const pendentes: string[] = [];
+    pessoas.forEach((p, i) => CAMPOS_FORM.forEach(([k, rot]) => { if (erroCampo(k, p[k]) !== null) pendentes.push(`${rot}${socio ? ` (${i + 1}º)` : ""}`); }));
+    if (!pagamento) pendentes.push("Forma de pagamento");
+    if ((pagamento === "boleto" || pagamento === "renovacao") && !dia) pendentes.push("Dia do boleto");
+    if (pendentes.length) setMsg({ tipo: "ok", texto: `Salvo. Ainda falta corrigir: ${pendentes.join(", ")}. Dá para sair e voltar depois: o que foi digitado fica guardado.` });
+    else { setAberto(false); setMsg({ tipo: "ok", texto: "Salvo. Confira o texto abaixo e envie para assinatura." }); }
     await onSalvo();
   }
 

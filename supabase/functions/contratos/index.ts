@@ -916,11 +916,24 @@ Deno.serve(async (req) => {
     if (c.acao === "salvar_dados") {
       // Equipe edita os dados do contrato em revisão (mesmos campos do formulário do membro) e o portal gera o texto de novo.
       if (k.status !== "revisao") return resp(409, { erro: "só dá para editar um contrato em revisão" });
+      // Salvar sempre (05/12/2026, pedido do Rodrigo): mesmo incompleto ou com dado errado, grava o que foi digitado
+      // para a equipe poder sair, buscar a informação e voltar. O que falta vira "____" no texto e o ENVIO continua barrado.
       const v = validar(c.dados, !!k.renovacao_de);
-      if (!v.dados) return resp(400, { erro: v.erro });
-      const texto = await textoContrato(k, v.dados);
-      await db.from("contratos").update({ dados: v.dados, socio: v.dados.participantes.length > 1, texto }).eq("id", k.id);
-      return resp(200, { ok: true });
+      let dados = v.dados;
+      if (!dados) {
+        const ps = (Array.isArray(c.dados?.participantes) ? c.dados.participantes : []).slice(0, 2);
+        const participantes: Participante[] = (ps.length ? ps : [{}]).map((p: Reg) => {
+          const x = {} as Participante;
+          for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300) || "____";
+          return x;
+        });
+        const pg = String(c.dados?.pagamento || "") || (k.renovacao_de ? "renovacao" : "boleto");
+        const dia = String(c.dados?.dia_boleto || "");
+        dados = { participantes, pagamento: pg as Dados["pagamento"], ...(dia ? { dia_boleto: dia } : {}) };
+      }
+      const texto = await textoContrato(k, dados);
+      await db.from("contratos").update({ dados, socio: dados.participantes.length > 1, texto }).eq("id", k.id);
+      return resp(200, { ok: true, incompleto: v.dados ? null : v.erro });
     }
     if (c.acao === "regerar") {
       if (!k.dados || k.status !== "revisao") return resp(409, { erro: "só dá para refazer um contrato em revisão" });

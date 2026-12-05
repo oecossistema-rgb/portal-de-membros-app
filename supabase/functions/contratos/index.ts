@@ -11,6 +11,7 @@
 //   { acao: "enviar", id, teste? }         -> PDF + Autentique; cada assinante recebe o link pelo WhatsApp
 //   { acao: "reenviar_assinatura", id }    -> manda de novo os links de assinatura de quem ainda não assinou
 //   { acao: "verificar", id }              -> consulta as assinaturas agora
+//   { acao: "voltar_revisao", id }         -> contrato enviado volta para revisão para editar (apaga o documento na Autentique)
 //   { acao: "trocar_tipo", id, tipo }      -> na revisão: renovação (sem taxa) <-> novo contrato de adesão (com taxa)
 //   { acao: "nova_adesao", id }            -> novo contrato com taxa de adesão para quem já tem cadastro (nasce em revisão)
 //   { acao: "renovar", id }                -> renovação: mesma estrutura, sem a entrada, só a mensalidade (contrato antigo sem dados: começa pelo formulário)
@@ -1037,6 +1038,47 @@ Deno.serve(async (req) => {
       return resp(200, { ok: true, id: n.id });
     }
     if (c.acao === "verificar") return resp(200, { ok: true, contrato: await verificar(k) });
+    if (c.acao === "voltar_revisao") {
+      // Editar contrato já enviado (05/12/2026, pedido do Rodrigo): volta para "Em revisão" para conferir e mandar de novo.
+      // O documento na Autentique é apagado (os links enviados param de funcionar). Contrato trazido da Autentique, que não
+      // tem texto no portal, ganha texto pelo modelo, com os dados lidos do PDF (ou do cadastro) e o que faltar em "____".
+      if (k.status !== "enviado") return resp(409, { erro: "só contrato aguardando assinaturas volta para revisão" });
+      let dados = k.dados as Dados | null;
+      let texto = k.texto as string | null;
+      if (!texto || !dados?.participantes?.length) {
+        const m = await membro(k.membro_id);
+        let participantes: Participante[] = [];
+        try {
+          const L = k.assinado_path ? await lerDocumento(k) : null;
+          participantes = (Array.isArray(L?.participantes) ? L!.participantes : []).filter((p: Reg) => p?.nome).slice(0, 2).map((p: Reg) => {
+            const x = {} as Participante;
+            for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300);
+            return x;
+          });
+        } catch (e) { console.error("leitura do contrato", e); }
+        if (!participantes.length) participantes = [{ nome: m?.nome || "" } as Participante];
+        participantes = participantes.map((p, i) => {
+          const x = { ...p } as Participante;
+          if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
+          if (i === 0 && !x.email && m?.email) x.email = m.email;
+          if (i === 0 && !x.cidade && m?.cidade) x.cidade = m.cidade;
+          if (i === 0 && !x.estado && m?.estado) x.estado = m.estado;
+          for (const f of CAMPOS) if (!String(x[f] ?? "").trim()) x[f] = "____";
+          return x;
+        });
+        dados = { participantes, pagamento: k.renovacao_de ? "renovacao" : "boleto" } as Dados;
+        const vig = k.vigencia_inicio && k.vigencia_fim ? { ini: String(k.vigencia_inicio), fim: String(k.vigencia_fim) } : null;
+        texto = k.renovacao_de ? gerarTextoRenovacao(await modelo(), dados, vig) : gerarTexto(await modelo(), dados, vig);
+      }
+      if (k.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${k.autentique_id}") }`); } catch (e) { console.error("apagar na Autentique", e); } }
+      const { error } = await db.from("contratos").update({
+        status: "revisao", dados, texto, socio: (dados?.participantes?.length || 1) > 1, autentique_id: null, assinaturas: null, enviado_em: null,
+        formulario_respondido_em: k.formulario_respondido_em || new Date().toISOString(),
+        observacoes: [k.observacoes, `Voltou para revisão em ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Bahia" })} (documento anterior apagado da Autentique)`].filter(Boolean).join(" · "),
+      }).eq("id", k.id);
+      if (error) return resp(500, { erro: error.message });
+      return resp(200, { ok: true, id: k.id });
+    }
     if (c.acao === "cancelar") {
       if (k.status === "assinado") return resp(409, { erro: "contrato já assinado" });
       if (k.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${k.autentique_id}") }`); } catch (e) { console.error("apagar na Autentique", e); } }

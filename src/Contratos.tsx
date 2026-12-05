@@ -273,6 +273,12 @@ export function AdminContratos() {
               ...(principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path ? [{ t: c.status === "assinado" ? "PDF assinado" : "PDF do contrato", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
               ...antigos.map((a) => ({ t: `Contrato anterior · ${a.vigencia_inicio ? `${dataBR(a.vigencia_inicio)} a ${dataBR(a.vigencia_fim)}` : dataBR(a.criado_em)}`, f: () => a.texto ? setAberto(a.id) : a.assinado_path ? abrirPdfAssinado(a.assinado_path) : undefined })),
+              ...(c.status === "enviado" ? [{ t: "Editar (voltar para revisão)", f: async () => {
+                const alguem = (c.assinaturas || []).some((x) => x.assinado_em);
+                if (!(await confirmar(`Voltar o contrato de ${m?.nome} para revisão?\n\nO documento enviado é apagado da Autentique e os links mandados param de funcionar.${alguem ? " ATENÇÃO: alguém já assinou; essa assinatura será perdida." : ""}\n\nDepois de conferir e editar, clique em Enviar para assinatura de novo.`, { ok: "Voltar para revisão", perigo: alguem }))) return;
+                const r = await acao(c, { acao: "voltar_revisao", id: c.id }, "Contrato de volta em revisão. Confira o que está em vermelho, edite e envie de novo.");
+                if (!r.erro) setAberto(c.id);
+              } }] : []),
               ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: async () => { if (await confirmar(`Cancelar o contrato de ${m?.nome}?`, { ok: "Cancelar contrato", cancelar: "Voltar", perigo: true })) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
             ];
             return (
@@ -503,6 +509,12 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           {!editando && (() => {
             const extras: [string, () => void][] = [
               ...(c.status === "revisao" ? [["Editar texto do contrato", () => { setMsg(null); setEditando(true); setMenu(false); }] as [string, () => void]] : []),
+              ...(c.status === "enviado" ? [["Editar (voltar para revisão)", async () => {
+                setMenu(false);
+                const alguem = (c.assinaturas || []).some((x) => x.assinado_em);
+                if (!(await confirmar(`Voltar o contrato de ${nome} para revisão?\n\nO documento enviado é apagado da Autentique e os links mandados param de funcionar.${alguem ? " ATENÇÃO: alguém já assinou; essa assinatura será perdida." : ""}\n\nDepois de conferir e editar, clique em Enviar para assinatura de novo.`, { ok: "Voltar para revisão", perigo: alguem }))) return;
+                await onAcao(c, { acao: "voltar_revisao", id: c.id }, "Contrato de volta em revisão. Confira o que está em vermelho, edite e envie de novo.");
+              }] as [string, () => void]] : []),
               ...(c.status === "enviado" ? [["Reenviar links de assinatura", async () => {
                 setMenu(false);
                 // Diz o que de fato aconteceu (05/12/2026): quantos receberam e quem ficou sem WhatsApp.

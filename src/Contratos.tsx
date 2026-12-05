@@ -27,6 +27,22 @@ async function abrirPdfAssinado(caminho: string) {
   const { data } = await supabase.storage.from("contratos").createSignedUrl(caminho, 300);
   if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
 }
+function PdfDoContrato({ caminho }: { caminho: string | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!caminho) return;
+    supabase.storage.from("contratos").createSignedUrl(caminho, 3600).then(({ data }) => setUrl(data?.signedUrl || null));
+  }, [caminho]);
+  const caixa = { background: "var(--p-card)", border: "1px solid var(--p-line)", borderRadius: 10, padding: 18, color: "var(--p-muted)", fontSize: 14.5 } as const;
+  if (!caminho) return <div style={caixa}>Este contrato veio da Autentique sem PDF: ninguém assinou o documento lá. Para ter o texto no portal, cancele este e use <b>Novo contrato › Gerar contrato</b>.</div>;
+  if (!url) return <div style={caixa}>Carregando o PDF…</div>;
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <iframe title="PDF do contrato" src={url} style={{ width: "100%", height: "78vh", border: "1px solid var(--p-line)", borderRadius: 10, background: "#fff" }} />
+      <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13.5, color: "var(--p-accent-text)" }}>Abrir o PDF em outra aba</a>
+    </div>
+  );
+}
 type Membro = { id: string; nome: string | null; empresa: string | null; foto_url: string | null; telefone_whatsapp: string | null };
 
 const ROTULO: Record<Status, { t: string; cor: string }> = {
@@ -67,7 +83,7 @@ export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigen
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const doc = dataDoTexto(c.texto);
   const ini = c.vigencia_inicio ? diaLocal(c.vigencia_inicio) : doc ? diaLocal(doc) : c.assinado_em ? diaLocal(new Date(c.assinado_em).toLocaleDateString("sv-SE")) : null;
-  const previsto = c.status !== "assinado" && !c.assinado_em;
+  const previsto = c.status !== "assinado" && !c.assinado_em && !!c.texto; // trazido da Autentique: vale a vigência lida do documento
   const inicio = ini || hoje;
   const fim = c.vigencia_fim ? diaLocal(c.vigencia_fim) : maisMeses(inicio, MESES_VIGENCIA);
   const diasTotal = Math.round((fim.getTime() - hoje.getTime()) / 86400000);
@@ -158,8 +174,10 @@ export function AdminContratos() {
     const membrosIds = [...new Set(ativos.map((c) => c.membro_id))];
     for (const id of membrosIds) {
       const doMembro = ativos.filter((c) => c.membro_id === id);
-      const assinados = doMembro.filter((c) => c.status === "assinado").sort((a, b) => fim(b).localeCompare(fim(a)));
-      const andamento = doMembro.filter((c) => c.status !== "assinado").sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+      // Trazido da Autentique sem assinatura conta como o contrato que vale (não como "em andamento"), senão a renovação dele duplica a linha.
+      const vale = (c: Contrato) => c.status === "assinado" || (c.status === "enviado" && !c.texto);
+      const assinados = doMembro.filter(vale).sort((a, b) => fim(b).localeCompare(fim(a)));
+      const andamento = doMembro.filter((c) => !vale(c)).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
       if (assinados[0]) atualDe[id] = assinados[0];
       anteriores[id] = andamento.length ? assinados : assinados.slice(1);
       principais.push(...(andamento.length ? andamento : assinados.slice(0, 1)));
@@ -227,7 +245,8 @@ export function AdminContratos() {
             const v = c.status === "assinado" ? vigencia(c) : atual ? vigencia(atual) : c.status === "enviado" ? vigencia(c) : null;
             const antigos = anteriores[c.membro_id] || [];
             const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
-            const podeRenovar = c.status === "assinado" && !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada);
+            // Contrato trazido da Autentique ainda sem assinatura do membro também renova (05/12/2026, pedido do Rodrigo).
+            const podeRenovar = (c.status === "assinado" || (c.status === "enviado" && !c.texto)) && !!v && !v.previsto && v.dias <= 60 && (!renovacao || renovacaoParada);
             const situacao = `${ROTULO[c.status].t}${c.status === "enviado" && ass.length ? ` · ${feitas}/${ass.length}` : ""}`;
             const detalhe = c.status === "aguardando_formulario" ? (c.whatsapp_erro ? `WhatsApp não enviado` : c.formulario_enviado_em ? `link enviado em ${dataBR(c.formulario_enviado_em)}` : "link ainda não enviado")
               : c.status === "revisao" ? [dataDoTexto(c.texto) && `contrato de ${dataBR(dataDoTexto(c.texto)!)}`, c.formulario_respondido_em && `preenchido em ${dataBR(c.formulario_respondido_em)}`].filter(Boolean).join(" · ")
@@ -245,17 +264,16 @@ export function AdminContratos() {
               podeRenovar ? [ocupado === c.id ? "Lendo o contrato…" : "Revisar e renovar", renovar]
               : c.status === "revisao" ? ["Revisar", () => setAberto(c.id)]
               : c.status === "aguardando_formulario" ? [ocupado === c.id ? "Enviando…" : c.formulario_enviado_em ? "Reenviar link" : "Enviar link", () => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)]
-              : c.texto ? ["Abrir", () => setAberto(c.id)]
-              : c.assinado_path ? ["PDF", () => abrirPdfAssinado(c.assinado_path!)] : null;
+              : ["Abrir", () => setAberto(c.id)];
             const extras = [
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
-              ...(c.texto && principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
-              ...(c.assinado_path && principal?.[0] !== "PDF" ? [{ t: "PDF assinado", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
+              ...(principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
+              ...(c.assinado_path ? [{ t: c.status === "assinado" ? "PDF assinado" : "PDF do contrato", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
               ...antigos.map((a) => ({ t: `Contrato anterior · ${a.vigencia_inicio ? `${dataBR(a.vigencia_inicio)} a ${dataBR(a.vigencia_fim)}` : dataBR(a.criado_em)}`, f: () => a.texto ? setAberto(a.id) : a.assinado_path ? abrirPdfAssinado(a.assinado_path) : undefined })),
               ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: async () => { if (await confirmar(`Cancelar o contrato de ${m?.nome}?`, { ok: "Cancelar contrato", cancelar: "Voltar", perigo: true })) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
             ];
             return (
-              <div key={c.id} role="listitem" className={`ct-linha${c.texto ? " clicavel" : ""}`} onClick={() => c.texto && setAberto(c.id)}>
+              <div key={c.id} role="listitem" className="ct-linha clicavel" onClick={() => setAberto(c.id)}>
                 <div className="ct-quem">
                   {m?.foto_url ? <img src={m.foto_url} alt="" /> : <span className="ct-ini">{(m?.nome || "?")[0]}</span>}
                   <div style={{ minWidth: 0 }}>
@@ -561,6 +579,9 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
                 });
               })()}
             </div>
+          ) : !c.texto ? (
+            // Contrato trazido da Autentique (sem texto no portal): mostra o PDF aqui mesmo.
+            <PdfDoContrato caminho={c.assinado_path} />
           ) : (
             <article style={{ background: "#fff", color: "#1a1a1a", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(20px, 5vw, 56px)", fontSize: 14.5, lineHeight: 1.65 }}>
               {(() => {

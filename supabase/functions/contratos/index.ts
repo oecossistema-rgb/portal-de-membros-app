@@ -929,7 +929,8 @@ Deno.serve(async (req) => {
       return resp(200, { ok: true });
     }
     if (c.acao === "renovar") {
-      if (k.status !== "assinado") return resp(409, { erro: "só dá para renovar um contrato assinado" });
+      // Trazido da Autentique sem a assinatura do membro também renova (05/12/2026, pedido do Rodrigo).
+      if (k.status !== "assinado" && !(k.status === "enviado" && !k.texto && k.autentique_id)) return resp(409, { erro: "só dá para renovar um contrato assinado" });
       const { data: ja } = await db.from("contratos").select("id, status").eq("renovacao_de", k.id).neq("status", "cancelado").limit(1).maybeSingle();
       // Renovação antiga parada no formulário (de contrato sem dados): troca pela versão lida do documento.
       if (ja && ja.status === "aguardando_formulario" && !k.dados) await db.from("contratos").update({ status: "cancelado" }).eq("id", ja.id);

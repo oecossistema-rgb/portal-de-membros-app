@@ -358,7 +358,7 @@ export function AdminContratos() {
 // Tela inteira do contrato: ler, Editar -> Salvar, Enviar para assinatura, acompanhar as assinaturas.
 // Dados do contrato em revisão: os mesmos campos do formulário do membro, já preenchidos (na renovação de contrato antigo,
 // com o que o portal leu do PDF assinado). "Gerar contrato" refaz o texto com os dados novos.
-function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Promise<void>; setMsg: (m: { tipo: "ok" | "erro"; texto: string } | null) => void }) {
+function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: () => Promise<void>; setMsg: (m: { tipo: "ok" | "erro"; texto: string } | null) => void; onSujo: (sujo: boolean) => void }) {
   const limpa = (p?: Partial<P>): P => { const x = { ...VAZIO }; for (const [k] of CAMPOS_FORM) { const v = String(p?.[k] ?? ""); x[k] = v.replace(/_{3,}/g, "").trim() ? v : ""; } return x; };
   const ps = c.dados?.participantes || [];
   const [p1, setP1] = useState<P>(limpa(ps[0]));
@@ -367,6 +367,11 @@ function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Pro
   const renov = !!c.renovacao_de;
   const [pagamento, setPagamento] = useState(c.dados?.pagamento || (renov ? "renovacao" : ""));
   const [dia, setDia] = useState(c.dados?.dia_boleto || "");
+  // Salvar antes de enviar (05/12/2026, pedido do Rodrigo): avisa a tela quando há mudança não salva nos dados.
+  const foto = (a: P, b: P, s: boolean, pg: string, d: string) => JSON.stringify([a, s ? b : null, pg, d]);
+  const [inicial] = useState(() => foto(limpa(ps[0]), limpa(ps[1]), ps.length > 1, c.dados?.pagamento || (renov ? "renovacao" : ""), c.dados?.dia_boleto || ""));
+  const sujo = foto(p1, p2, socio, pagamento, dia) !== inicial;
+  useEffect(() => { onSujo(sujo); }, [sujo, onSujo]);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const faltando = [p1, ...(socio ? [p2] : [])].some((p) => pessoaComErro(p)) || ((pagamento === "boleto" || pagamento === "renovacao") && !dia);
@@ -400,7 +405,7 @@ function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Pro
     <div style={{ ...ui.cartao, padding: "18px 16px" }}>
       <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>Dados do contrato{renov ? " · renovação" : ""}</div>
       <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>
-        {renov ? "Preenchido com o que estava no contrato assinado. Confira, complete o que faltar e clique em Gerar contrato." : "Confira e ajuste os dados. Ao gerar, o texto do contrato é refeito."}
+        {renov ? "Preenchido com o que estava no contrato assinado. Confira, complete o que faltar e clique em Salvar." : "Confira e ajuste os dados e clique em Salvar: o texto do contrato é refeito com eles."}
       </div>
       <Pessoa p={p1} onChange={setP1} titulo={socio ? "1º participante" : undefined} />
       <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, cursor: "pointer", margin: "0 0 12px" }}>
@@ -427,7 +432,7 @@ function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Pro
       </div>
       {erro && <div style={ui.erro}>{erro}</div>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <button className="cta-btn" style={{ ...ui.botao, padding: "11px 20px" }} disabled={salvando} onClick={gerar}>{salvando ? "Gerando..." : "Gerar contrato"}</button>
+        <button className="cta-btn" style={{ ...ui.botao, padding: "11px 20px" }} disabled={salvando} onClick={gerar}>{salvando ? "Salvando..." : "Salvar"}</button>
         {!faltando && <button style={ui.botaoSecundario} onClick={() => setAberto(false)}>Fechar</button>}
       </div>
     </div>
@@ -440,6 +445,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
   onCopiar: (t: string) => void; onSalvo: () => Promise<void>; setMsg: (m: { tipo: "ok" | "erro"; texto: string } | null) => void;
 }) {
   const [editando, setEditando] = useState(false);
+  const [dadosSujos, setDadosSujos] = useState(false);
   const [texto, setTexto] = useState(c.texto || "");
   const [salvando, setSalvando] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -490,6 +496,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
         <div className="tc-acoes">
           {c.status === "revisao" && !editando && (
             <button className="cta-btn" style={{ ...ui.botao, padding: "10px 20px", fontSize: 14.5 }} disabled={ocupado} onClick={async () => {
+              if (dadosSujos) { await confirmar("Você mudou os dados do contrato e ainda não salvou.\n\nClique em Salvar (embaixo dos dados) antes de enviar para assinatura.", { ok: "Entendi", so_ok: true }); return; }
               if (await confirmar(`Enviar o contrato de ${nome} para assinatura?\n\nVai para a Autentique e cada assinante (membro, Mennandro e testemunhas) recebe o link no WhatsApp.`, { ok: "Enviar" }))
                 onAcao(c, { acao: "enviar", id: c.id }, "Contrato enviado para assinatura.");
             }}>{ocupado ? "Enviando..." : "Enviar para assinatura"}</button>
@@ -580,7 +587,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
               {c.verificado_em && <div style={{ fontSize: 12, color: "var(--p-muted)", marginTop: 6 }}>Conferido na Autentique em {dataBR(c.verificado_em, true)}. O portal confere sozinho a cada 10 minutos.</div>}
             </div>
           )}
-          {c.status === "revisao" && !editando && c.dados && <DadosContrato key={`${c.id}-${c.atualizado_em}`} c={c} onSalvo={onSalvo} setMsg={setMsg} />}
+          {c.status === "revisao" && !editando && c.dados && <DadosContrato key={`${c.id}-${c.atualizado_em}`} c={c} onSalvo={onSalvo} setMsg={setMsg} onSujo={setDadosSujos} />}
           {c.status === "revisao" && !editando && (
             <div className="tc-guia">
               <b>{c.renovacao_de ? "Renovação, sem taxa de adesão." : c.origem === "adesao" ? "Novo contrato de adesão, com taxa." : "Contrato em revisão."}</b>{" "}

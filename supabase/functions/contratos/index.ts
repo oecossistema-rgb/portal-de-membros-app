@@ -939,7 +939,7 @@ Deno.serve(async (req) => {
         const e = erroParticipante(p);
         return e ? `${nomeBonito(p.nome || "participante")}: ${e}` : null;
       }).filter(Boolean);
-      if (problemas.length) return resp(409, { erro: `Não dá para enviar ainda. ${problemas.join("; ")}. Corrija em Dados do contrato e clique em Gerar contrato.` });
+      if (problemas.length) return resp(409, { erro: `Não dá para enviar ainda. ${problemas.join("; ")}. Corrija em Dados do contrato e clique em Salvar.` });
       try {
         const n = await enviarAutentique(k, !!c.teste);
         return resp(200, { ok: true, contrato: n });

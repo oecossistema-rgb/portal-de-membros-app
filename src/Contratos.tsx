@@ -300,14 +300,8 @@ export function AdminContratos() {
                 </div>
                 <div className="ct-vig" title={v ? `Início ${v.inicio} · fim ${v.fim}${c.documento_lido?.corrigido_em ? " · datas pelo que está escrito no contrato" : ""}${c.assinado_em ? ` · assinatura eletrônica em ${dataBR(c.assinado_em)}` : ""}` : undefined}>
                   {v ? <>
-                    {/* Contagem (05/12/2026): contrato ainda sem assinatura não conta dias; mostra quando começa. */}
-                    {!atual && v.previsto ? <>
-                      <div>Começa em {v.inicio}</div>
-                      <div className="ct-sub">aguardando assinaturas</div>
-                    </> : <>
-                      <div>{atual ? "Atual até " : "Até "}{v.fim}</div>
-                      <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
-                    </>}
+                    <div>{atual ? "Atual até " : v.previsto ? "Prevista até " : "Até "}{v.fim}</div>
+                    <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
                   </> : <span className="ct-sub">{c.status === "assinado" || (c.status === "enviado" && !c.texto) ? "sem data de vigência no documento" : "—"}</span>}
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
                 </div>

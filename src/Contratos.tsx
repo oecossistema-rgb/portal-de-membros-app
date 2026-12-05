@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLembrar } from "./lembrar";
 import { Avatar } from "./Visao";
 import { Abas, Etiqueta, MaisAcoes } from "./Cabecalho";
-import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, type P } from "./FormularioContrato";
+import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, pessoaComErro, erroCampo, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -290,8 +290,14 @@ export function AdminContratos() {
                 </div>
                 <div className="ct-vig" title={v ? `Início ${v.inicio} · fim ${v.fim}${c.documento_lido?.corrigido_em ? " · datas pelo que está escrito no contrato" : ""}${c.assinado_em ? ` · assinatura eletrônica em ${dataBR(c.assinado_em)}` : ""}` : undefined}>
                   {v ? <>
-                    <div>{atual ? "Atual até " : v.previsto ? "Prevista até " : "Até "}{v.fim}</div>
-                    <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
+                    {/* Contagem (05/12/2026): contrato ainda sem assinatura não conta dias; mostra quando começa. */}
+                    {!atual && v.previsto ? <>
+                      <div>Começa em {v.inicio}</div>
+                      <div className="ct-sub">aguardando assinaturas</div>
+                    </> : <>
+                      <div>{atual ? "Atual até " : "Até "}{v.fim}</div>
+                      <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
+                    </>}
                   </> : <span className="ct-sub">—</span>}
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
                 </div>
@@ -359,15 +365,15 @@ function DadosContrato({ c, onSalvo, setMsg }: { c: Contrato; onSalvo: () => Pro
   const [dia, setDia] = useState(c.dados?.dia_boleto || "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const faltando = [p1, ...(socio ? [p2] : [])].some((p) => CAMPOS_FORM.some(([k]) => !p[k].trim())) || ((pagamento === "boleto" || pagamento === "renovacao") && !dia);
+  const faltando = [p1, ...(socio ? [p2] : [])].some((p) => pessoaComErro(p)) || ((pagamento === "boleto" || pagamento === "renovacao") && !dia);
   const [aberto, setAberto] = useState(faltando);
 
   async function gerar() {
     setErro("");
     const pessoas = socio ? [p1, p2] : [p1];
     for (const [i, p] of pessoas.entries()) {
-      const falta = CAMPOS_FORM.find(([k]) => !p[k].trim());
-      if (falta) { setErro(`Preencha "${falta[1]}"${socio ? ` do ${i + 1}º participante` : ""}.`); return; }
+      const falta = CAMPOS_FORM.find(([k]) => erroCampo(k, p[k]) !== null); // vermelho no formulário = não deixa seguir
+      if (falta) { setErro(`Corrija "${falta[1]}" (${erroCampo(falta[0], p[falta[0]])})${socio ? ` do ${i + 1}º participante` : ""}.`); return; }
     }
     if (!pagamento) { setErro("Escolha a forma de pagamento."); return; }
     if ((pagamento === "boleto" || pagamento === "renovacao") && !dia) { setErro("Escolha o dia do boleto."); return; }

@@ -384,6 +384,28 @@ function validar(bruto: Reg, renovacao = false): { dados?: Dados; erro?: string 
   return { dados: { participantes, pagamento: pg as Dados["pagamento"], ...(comDia ? { dia_boleto: dia } : {}) } };
 }
 
+// Conferência dos dados de quem assina (05/12/2026): o mesmo critério do formulário (verde/vermelho).
+function cpfOk(c: string) {
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const dv = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); return ((s * 10) % 11) % 10; };
+  return dv(9) === +c[9] && dv(10) === +c[10];
+}
+function cnpjOk(c: string) {
+  if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const dv = (n: number) => { const w = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; let s = 0; for (let i = 0; i < n; i++) s += +c[i] * w[i]; const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === +c[12] && dv(13) === +c[13];
+}
+function erroParticipante(p: Participante): string | null {
+  const d = String(p.documento || "").replace(/\D/g, "");
+  if (d.length === 11 && !cpfOk(d)) return "CPF inválido (os números não conferem)";
+  if (d.length === 14 && !cnpjOk(d)) return "CNPJ inválido (os números não conferem)";
+  if (d.length !== 11 && d.length !== 14) return `CPF/CNPJ com ${d.length} números (CPF tem 11, CNPJ 14)`;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(p.email || "").trim())) return "e-mail inválido";
+  const f = String(p.whatsapp || "").replace(/\D/g, "").length;
+  if (f < 10 || f > 13) return "telefone inválido (com DDD)";
+  return null;
+}
+
 // ---------- leitura do documento assinado (01/12/2026) ----------
 // Lê o PDF assinado (ou o original da Autentique) e tira, com IA: participantes e as datas escritas no contrato.
 // O resultado fica guardado em contratos.documento_lido (não lê de novo à toa).
@@ -911,8 +933,20 @@ Deno.serve(async (req) => {
       const brancos = (k.texto || "").split("\n").filter((l: string) => l.includes("____") && l.replace(/_/g, "").trim() !== "");
       if (brancos.length) return resp(409, { erro: `Ainda há campos em branco (____) no contrato, por exemplo: "${brancos[0].trim().slice(0, 80)}". Clique em Editar e preencha os valores antes de enviar.` });
       if (k.status === "enviado" && k.autentique_teste && k.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${k.autentique_id}") }`); } catch { /* */ } }
-      const n = await enviarAutentique(k, !!c.teste);
-      return resp(200, { ok: true, contrato: n });
+      // Confere antes de mandar (05/12/2026): a Autentique só responde "validation"; aqui o erro diz quem e o quê.
+      const problemas = ((k.dados?.participantes || []) as Participante[]).map((p) => {
+        const e = erroParticipante(p);
+        return e ? `${nomeBonito(p.nome || "participante")}: ${e}` : null;
+      }).filter(Boolean);
+      if (problemas.length) return resp(409, { erro: `Não dá para enviar ainda. ${problemas.join("; ")}. Corrija em Dados do contrato e clique em Gerar contrato.` });
+      try {
+        const n = await enviarAutentique(k, !!c.teste);
+        return resp(200, { ok: true, contrato: n });
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        if (/validation/i.test(m)) return resp(409, { erro: "A Autentique recusou o documento por dado inválido de algum assinante (CPF, e-mail ou telefone). Confira os dados do membro, do sócio e da equipe." });
+        throw e;
+      }
     }
     if (c.acao === "reenviar_assinatura") {
       if (k.status !== "enviado") return resp(409, { erro: "contrato não está aguardando assinaturas" });

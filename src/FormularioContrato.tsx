@@ -28,17 +28,48 @@ async function chamar(corpo: Record<string, unknown>) {
   return data;
 }
 
+// Conferência campo a campo (05/12/2026, pedido do Rodrigo): verde = certo; vermelho = errado ou faltando, com o motivo.
+const so = (v: string) => v.replace(/\D/g, "");
+function cpfOk(c: string) {
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const dv = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); return ((s * 10) % 11) % 10; };
+  return dv(9) === +c[9] && dv(10) === +c[10];
+}
+function cnpjOk(c: string) {
+  if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const dv = (n: number) => { const w = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; let s = 0; for (let i = 0; i < n; i++) s += +c[i] * w[i]; const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === +c[12] && dv(13) === +c[13];
+}
+/** null = certo; texto = o que está errado ou faltando. */
+export function erroCampo(k: keyof P, valor: string): string | null {
+  const v = (valor || "").trim();
+  if (!v || /_{3,}/.test(v)) return "Falta preencher";
+  if (k === "documento") { const d = so(v); return d.length === 11 ? (cpfOk(d) ? null : "CPF inválido: confira os números") : d.length === 14 ? (cnpjOk(d) ? null : "CNPJ inválido: confira os números") : `CPF tem 11 números e CNPJ 14 (aqui tem ${d.length})`; }
+  if (k === "email") return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? null : "E-mail inválido";
+  if (k === "whatsapp") { const n = so(v).length; return n >= 10 && n <= 13 ? null : "Telefone com DDD (10 ou 11 números)"; }
+  if (k === "cep") return so(v).length === 8 ? null : "CEP tem 8 números";
+  if (k === "nome") return v.split(/\s+/).length >= 2 ? null : "Nome completo (nome e sobrenome)";
+  return null;
+}
+export const pessoaComErro = (p: P) => CAMPOS.some(([k]) => erroCampo(k, p[k]) !== null);
+
 export function Pessoa({ p, onChange, titulo }: { p: P; onChange: (p: P) => void; titulo?: string }) {
   return (
     <div style={{ ...ui.cartao, padding: "20px 18px" }}>
       {titulo && <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12 }}>{titulo}</div>}
-      {CAMPOS.map(([k, r, tipo]) => (
-        <div key={k} style={{ marginBottom: 12 }}>
-          <label style={ui.label} htmlFor={`${titulo || "p1"}-${k}`}>{r} *</label>
-          <input id={`${titulo || "p1"}-${k}`} style={ui.input} type={tipo || "text"} value={p[k]} autoComplete="off"
-            onChange={(e) => onChange({ ...p, [k]: e.target.value })} />
-        </div>
-      ))}
+      {CAMPOS.map(([k, r, tipo]) => {
+        const erro = erroCampo(k, p[k]);
+        const id = `${titulo || "p1"}-${k}`;
+        return (
+          <div key={k} style={{ marginBottom: 12 }}>
+            <label style={ui.label} htmlFor={id}>{r} *</label>
+            <input id={id} style={{ ...ui.input, borderColor: erro ? "#C62828" : "#2E7D32", boxShadow: `inset 3px 0 0 ${erro ? "#C62828" : "#2E7D32"}` }}
+              type={tipo || "text"} value={p[k]} autoComplete="off" aria-invalid={!!erro} aria-describedby={erro ? `${id}-erro` : undefined}
+              onChange={(e) => onChange({ ...p, [k]: e.target.value })} />
+            <div id={`${id}-erro`} style={{ fontSize: 12.5, marginTop: 4, fontWeight: 500, color: erro ? "#C62828" : "#2E7D32" }}>{erro ? erro : "✓ Ok"}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -83,8 +114,8 @@ export default function FormularioContrato({ token, onSair, onEnviado }: { token
     setErro("");
     const pessoas = socio ? [p1, p2] : [p1];
     for (const [i, p] of pessoas.entries()) {
-      const falta = CAMPOS.find(([k]) => !p[k].trim());
-      if (falta) { setErro(`Preencha "${falta[1]}"${socio ? ` do ${i + 1}º participante` : ""}.`); return; }
+      const falta = CAMPOS.find(([k]) => erroCampo(k, p[k]) !== null); // vermelho no formulário = não deixa seguir
+      if (falta) { setErro(`Corrija "${falta[1]}" (${erroCampo(falta[0], p[falta[0]])})${socio ? ` do ${i + 1}º participante` : ""}.`); return; }
     }
     if (!pagamento) { setErro("Escolha a forma de pagamento."); return; }
     if ((pagamento === "boleto" || pagamento === "renovacao") && !dia) { setErro("Escolha a melhor data do boleto."); return; }

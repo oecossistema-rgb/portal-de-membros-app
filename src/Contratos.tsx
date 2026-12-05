@@ -240,8 +240,16 @@ export function AdminContratos() {
               if (r.id && !r.formulario) setAberto(String(r.id));
               else if (r.formulario) setMsg({ tipo: "erro", texto: "Não deu para ler o contrato assinado. A renovação ficou pelo formulário: clique em \"Enviar link\" quando quiser." });
             };
+            // Novo contrato de adesão, com taxa (05/12/2026): para quem já tem cadastro. Nasce em revisão com os dados do contrato.
+            const novaAdesao = async () => {
+              if (!(await confirmar(`Gerar um novo contrato de adesão para ${m?.nome}?\n\nContrato novo, COM taxa de adesão, usando os dados do contrato atual. Ele nasce em revisão: você confere os dados, escolhe a forma de pagamento e envia para assinatura.`, { ok: "Gerar contrato de adesão" }))) return;
+              const r = await acao(c, { acao: "nova_adesao", id: c.id }, "Novo contrato de adesão gerado. Confira e envie.");
+              if (r.id) setAberto(String(r.id));
+            };
+            const vencidoHaMuito = c.status === "assinado" && !!v && !v.previsto && v.dias < -60;
             const principal: [string, () => void] | null =
               podeRenovar ? [ocupado === c.id ? "Lendo o contrato…" : "Revisar e renovar", renovar]
+              : vencidoHaMuito && !renovacao ? [ocupado === c.id ? "Gerando…" : "Novo contrato de adesão", novaAdesao]
               : c.status === "revisao" ? ["Revisar", () => setAberto(c.id)]
               : c.status === "aguardando_formulario" ? [ocupado === c.id ? "Enviando…" : c.formulario_enviado_em ? "Reenviar link" : "Enviar link", () => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)]
               : c.texto ? ["Abrir", () => setAberto(c.id)]
@@ -250,6 +258,7 @@ export function AdminContratos() {
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
               ...(c.texto && principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path && principal?.[0] !== "PDF" ? [{ t: "PDF assinado", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
+              ...(c.status === "assinado" && !renovacao && !vencidoHaMuito ? [{ t: "Novo contrato de adesão (com taxa)", f: novaAdesao }] : []),
               ...antigos.map((a) => ({ t: `Contrato anterior · ${a.vigencia_inicio ? `${dataBR(a.vigencia_inicio)} a ${dataBR(a.vigencia_fim)}` : dataBR(a.criado_em)}`, f: () => a.texto ? setAberto(a.id) : a.assinado_path ? abrirPdfAssinado(a.assinado_path) : undefined })),
               ...(c.status !== "cancelado" && c.status !== "assinado" ? [{ t: "Cancelar contrato", perigo: true, f: async () => { if (await confirmar(`Cancelar o contrato de ${m?.nome}?`, { ok: "Cancelar contrato", cancelar: "Voltar", perigo: true })) acao(c, { acao: "cancelar", id: c.id }, "Contrato cancelado."); } }] : []),
             ];
@@ -258,7 +267,7 @@ export function AdminContratos() {
                 <div className="ct-quem">
                   {m?.foto_url ? <img src={m.foto_url} alt="" /> : <span className="ct-ini">{(m?.nome || "?")[0]}</span>}
                   <div style={{ minWidth: 0 }}>
-                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}{c.renovacao_de && <span className="ct-tag">Renovação</span>}</div>
+                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}{c.renovacao_de && <span className="ct-tag">Renovação</span>}{(c as Contrato & { origem?: string }).origem === "adesao" && <span className="ct-tag">Nova adesão</span>}</div>
                     <div className="ct-sub">{m?.empresa || ""}</div>
                   </div>
                 </div>
@@ -445,7 +454,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           <div className="tc-nome">{nome}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
             <Etiqueta cor={ROTULO[c.status].cor}>{ROTULO[c.status].t}</Etiqueta>
-            {c.renovacao_de && <Etiqueta cor="var(--p-accent-text)">Renovação</Etiqueta>}
+            {c.renovacao_de && <Etiqueta cor="var(--p-accent-text)">Renovação</Etiqueta>}{(c as Contrato & { origem?: string }).origem === "adesao" && <Etiqueta cor="var(--p-accent-text)">Nova adesão</Etiqueta>}
             {empresa && <span className="tc-empresa">{empresa}</span>}
           </div>
         </div>

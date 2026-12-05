@@ -11,6 +11,7 @@
 //   { acao: "enviar", id, teste? }         -> PDF + Autentique; cada assinante recebe o link pelo WhatsApp
 //   { acao: "reenviar_assinatura", id }    -> manda de novo os links de assinatura de quem ainda não assinou
 //   { acao: "verificar", id }              -> consulta as assinaturas agora
+//   { acao: "nova_adesao", id }            -> novo contrato com taxa de adesão para quem já tem cadastro (nasce em revisão)
 //   { acao: "renovar", id }                -> renovação: mesma estrutura, sem a entrada, só a mensalidade (contrato antigo sem dados: começa pelo formulário)
 //   { acao: "cancelar", id }               -> cancela (e tira o documento da Autentique, se já tiver ido)
 //   { acao: "auditar_datas", aplicar? }    -> lê o PDF assinado de cada contrato antigo e acerta a vigência pela data escrita no documento
@@ -608,7 +609,7 @@ async function verificar(c: Reg): Promise<Reg> {
   }
   if (tudo && !c.renovacao_de && !c.boas_vindas_em && !c.autentique_teste) {
     const m = await membro(c.membro_id);
-    await avisarGrupo(`✅ *CONTRATO ASSINADO*\n\n👤 *${(c.dados?.participantes || []).map((p: Participante) => p.nome).join(" e ")}*${linhaEmpresa(m?.empresa)}\n` +
+    await avisarGrupo(`✅ *${c.origem === "adesao" ? "NOVA ADESÃO ASSINADA" : "CONTRATO ASSINADO"}*\n\n👤 *${(c.dados?.participantes || []).map((p: Participante) => p.nome).join(" e ")}*${linhaEmpresa(m?.empresa)}\n` +
       `📅 Vigência: ${dataBR(data?.vigencia_inicio)} a ${dataBR(data?.vigencia_fim)}\n\nPortal liberado e cartão de boas-vindas enviado.`);
     const { error } = await db.rpc("contrato_boas_vindas", { p_membro_id: c.membro_id });
     if (!error) await db.from("contratos").update({ boas_vindas_em: new Date().toISOString() }).eq("id", c.id);
@@ -847,6 +848,42 @@ Deno.serve(async (req) => {
       if (k.status !== "enviado") return resp(409, { erro: "contrato não está aguardando assinaturas" });
       const a = await avisarAssinantes(k, (k.assinaturas || []).filter((x: Assinatura) => !x.assinado_em));
       return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length });
+    }
+    if (c.acao === "nova_adesao") {
+      // Novo contrato de ADESÃO (com taxa de adesão) para quem já tem cadastro (05/12/2026, pedido do Rodrigo).
+      // Usa os dados do contrato escolhido (ou do PDF assinado, lido pela IA); nasce "Em revisão" com o pagamento
+      // padrão (adesão + boleto). A equipe confere os dados, escolhe a forma de pagamento e envia.
+      const { data: ja } = await db.from("contratos").select("id").eq("membro_id", k.membro_id)
+        .in("status", ["revisao", "enviado", "aguardando_formulario"]).limit(1).maybeSingle();
+      if (ja) return resp(409, { erro: "esse membro já tem um contrato em andamento; conclua ou cancele antes" });
+      const m = await membro(k.membro_id);
+      let participantes: Participante[] = (k.dados?.participantes || []) as Participante[];
+      if (!participantes.length) {
+        try {
+          const L = await lerDocumento(k);
+          participantes = (Array.isArray(L?.participantes) ? L!.participantes : []).filter((p: Reg) => p?.nome).slice(0, 2).map((p: Reg) => {
+            const x = {} as Participante;
+            for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300);
+            return x;
+          });
+        } catch (e) { console.error("leitura do contrato", e); }
+      }
+      if (!participantes.length) participantes = [{ nome: m?.nome || "" } as Participante];
+      participantes = participantes.map((p, i) => {
+        const x = { ...p } as Participante;
+        if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
+        if (i === 0 && !x.email && m?.email) x.email = m.email;
+        for (const f of CAMPOS) if (!String(x[f] ?? "").trim()) x[f] = "____";
+        return x;
+      });
+      const d: Dados = { participantes, pagamento: "boleto", ...(k.dados?.dia_boleto ? { dia_boleto: k.dados.dia_boleto } : {}) };
+      const { data: n, error } = await db.from("contratos").insert({
+        membro_id: k.membro_id, status: "revisao", origem: "adesao", dados: d, socio: participantes.length > 1,
+        texto: gerarTexto(await modelo(), d), formulario_respondido_em: new Date().toISOString(),
+        google_enviado_em: new Date().toISOString(), criado_por: admin,
+      }).select("id").single();
+      if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar o contrato" });
+      return resp(200, { ok: true, id: n.id });
     }
     if (c.acao === "renovar") {
       if (k.status !== "assinado") return resp(409, { erro: "só dá para renovar um contrato assinado" });

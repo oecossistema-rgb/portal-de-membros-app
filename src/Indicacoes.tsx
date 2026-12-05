@@ -1,7 +1,7 @@
 // Indicações (Fase 2 · Etapa 3, parte 1 — 29/11/2026). Sem cashback ainda (etapa 9) e sem Kommo ainda (etapa 1.2).
 // Membro: indicar, compartilhar com textos prontos, acompanhar o status de cada indicação e ver o ranking.
 // Equipe (Administração › Indicações): todas as indicações, mudar o status e anotar; dados-modelo marcados "Exemplo".
-import { AdminCashback, MeuCashback, REGRAS_RESUMO } from "./Cashback";
+import { AdminCashback, MeuCashback, REGRAS_RESUMO, POTENCIAL_POR_INDICACAO, brl } from "./Cashback";
 import { useLembrar } from "./lembrar";
 import { Cabecalho, Abas } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
@@ -12,6 +12,8 @@ type Status = "indicado" | "em_conversa" | "visitou" | "virou_membro" | "nao_ava
 type Indicacao = { id: string; membro_id: string; nome: string; whatsapp: string; empresa: string | null; motivo: string | null; status: Status;
   observacao_equipe?: string | null; exemplo: boolean; criado_em: string; atualizado_em: string };
 type Ranking = { id: string; nome: string; foto_url: string | null; convertidas: number; total: number };
+// Indicação conta no potencial enquanto está em andamento e dentro dos 12 meses do registro (regulamento, item 5).
+const emAberto = (i: { status: string; criado_em: string }) => !["virou_membro", "nao_avancou"].includes(i.status) && Date.now() - new Date(i.criado_em).getTime() < 365 * 86400000;
 type Textos = { link_base: string; codigo: string; politica: string; textos: { nome: string; texto: string }[]; membro_nome?: string; membro_whatsapp?: string | null; whatsapp_ecossistema?: string | null };
 
 export const ETAPAS: { id: Status; rotulo: string }[] = [
@@ -55,6 +57,13 @@ const CSS = `
 .in-form label{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:12px 0 6px }
 .in-form label.in-check{ font-weight:400; margin:14px 0 0 }
 .in-check{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14px; line-height:1.45; color:var(--p-text2); cursor:pointer }
+.in-etapa{ display:flex; align-items:center; gap:10px; margin:6px 0 8px; font-size:15px }
+.in-num{ width:24px; height:24px; border-radius:50%; background:var(--p-accent-bg); color:var(--p-accent-text); display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex:0 0 auto }
+.in-num.ok{ background:#2E7D32; color:#fff }
+.in-campos label{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:12px 0 6px }
+.in-campos label.in-check{ font-weight:400; margin:14px 0 0; display:flex }
+.in-bloco{ margin-top:16px; padding-top:14px; border-top:1px solid var(--p-line) }
+.in-bloco.off{ opacity:.45 }
 .in-rank{ display:flex; align-items:center; gap:12px; padding:9px 0 }
 .in-pos{ width:26px; text-align:center; font-weight:800; color:var(--p-muted) }
 .in-pos.p1{ color:#D4A017 } .in-pos.p2{ color:#9CA3AF } .in-pos.p3{ color:#B87333 }
@@ -78,21 +87,20 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
   const [ranking, setRanking] = useState<Ranking[]>([]);
   const [tx, setTx] = useState<Textos | null>(null);
   const [modelo, setModelo] = useState(0);
-  const [nomeTexto, setNomeTexto] = useState("");
   const [proprio, setProprio] = useState("");
   const [usarProprio, setUsarProprio] = useState(false);
-  const [copiado, setCopiado] = useState(false);
   const [form, setForm] = useState<{ nome: string; whatsapp: string; empresa: string; motivo: string; sabe: boolean } | null>(null);
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [cashbackAberto, setCashbackAberto] = useState(false);
+  const [realizados, setRealizados] = useState<Record<string, number>>({});
   useEffect(() => { supabase.rpc("meu_cashback").then(({ data }) => setCashbackAberto(!!(data as { liberado?: boolean } | null)?.liberado)); }, []);
 
   async function carregar() {
     let q = supabase.from("indicacoes").select("*").eq("exemplo", false).order("criado_em", { ascending: false });
     if (membroId) q = q.eq("membro_id", membroId);
-    const [{ data: l }, { data: r }, { data: t }] = await Promise.all([q, supabase.rpc("ranking_indicacoes"), supabase.rpc("indicacao_textos")]);
+    const [{ data: l }, { data: r }, { data: t }] = await Promise.all([q, supabase.rpc("ranking_indicacoes_v2"), supabase.rpc("indicacao_textos")]);
     setLista((l as Indicacao[]) || []);
     setRanking((r as Ranking[]) || []);
     if (t) setTx(t as Textos);
@@ -104,27 +112,32 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
   const link = !tx ? "" : tx.whatsapp_ecossistema
     ? `https://wa.me/${tx.whatsapp_ecossistema}?text=${encodeURIComponent(`Olá! Vim pela indicação de ${tx.membro_nome || "um membro"}${tx.membro_whatsapp ? ` (${foneBonito(tx.membro_whatsapp)})` : ""} e quero conhecer o Ecossistema Master Business.`)}`
     : `${tx.link_base}${tx.link_base.includes("?") ? "&" : "?"}indicacao=${tx.codigo}`;
-  const textoFinal = useMemo(() => {
+  const convertidas = lista.filter((i) => i.status === "virou_membro").length;
+
+  // Fluxo (05/12/2026, pedido do Rodrigo + regulamento, itens 3 e 4.1): 1) preenche a indicação; 2) escolhe a mensagem;
+  // 3) "Enviar pelo WhatsApp" registra a indicação e abre o WhatsApp no número do indicado com a mensagem pronta.
+  const f = form || { nome: "", whatsapp: "", empresa: "", motivo: "", sabe: false };
+  const passo1ok = f.nome.trim().length >= 2 && soNum(f.whatsapp).length >= 10 && f.sabe;
+  const msgIndicado = useMemo(() => {
     const base = usarProprio ? proprio : (tx?.textos[modelo]?.texto || "");
-    const n = primeiro(nomeTexto);
+    const n = primeiro(f.nome);
     const comNome = n ? base.replaceAll("{nome}", n)
       : base.replace(/^\{nome\},\s*(\S)/, (_m, c: string) => c.toUpperCase()).replace(/,\s*\{nome\}/g, "").replaceAll("{nome}", "");
     return comNome.trim() ? `${comNome.trim()}\n\n${link}` : "";
-  }, [usarProprio, proprio, tx, modelo, nomeTexto, link]);
-  const convertidas = lista.filter((i) => i.status === "virou_membro").length;
-
-  async function copiar() {
-    try { await navigator.clipboard.writeText(textoFinal); setCopiado(true); window.setTimeout(() => setCopiado(false), 1800); } catch { /* sem permissão */ }
-  }
-  async function indicar() {
-    if (!form) return;
+  }, [usarProprio, proprio, tx, modelo, f.nome, link]);
+  async function indicarEEnviar() {
+    if (!passo1ok || !msgIndicado) return;
+    const fone = soNum(f.whatsapp);
+    const url = `https://wa.me/${fone.length <= 11 ? "55" : ""}${fone}?text=${encodeURIComponent(msgIndicado)}`;
+    const janela = window.open("", "_blank"); // abre já no clique (o navegador bloqueia janela aberta depois de esperar)
     setEnviando(true); setMsg("");
-    const { data: r, error } = await supabase.rpc("indicar", { p_nome: form.nome, p_whatsapp: form.whatsapp, p_empresa: form.empresa, p_motivo: form.motivo, p_sabe: form.sabe });
+    const { data: r, error } = await supabase.rpc("indicar", { p_nome: f.nome, p_whatsapp: f.whatsapp, p_empresa: f.empresa, p_motivo: f.motivo, p_sabe: f.sabe });
     setEnviando(false);
     const res = r as { ok?: boolean; erro?: string } | null;
-    if (error || !res?.ok) { setMsg(res?.erro || "Não foi possível registrar agora. Tente de novo em instantes."); return; }
-    setOk(`Indicação de ${primeiro(form.nome)} registrada. A equipe do Ecossistema vai fazer o contato e você acompanha tudo aqui.`);
-    setForm(null); carregar();
+    if (error || !res?.ok) { janela?.close(); setMsg(res?.erro || "Não foi possível registrar agora. Tente de novo em instantes."); return; }
+    if (janela) janela.location.href = url; else window.location.href = url;
+    setOk(`Indicação de ${primeiro(f.nome)} registrada. Envie a mensagem no WhatsApp que abriu; a equipe do Ecossistema faz o contato e você acompanha aqui.`);
+    setForm(null); setUsarProprio(false); setProprio(""); carregar();
   }
 
   return (
@@ -132,28 +145,47 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
       <style>{CSS}</style>
       <Cabecalho caminho={["Portal", "Negócios"]} titulo="Indicações"
         descricao="Conhece um empresário que tem tudo a ver com o Ecossistema? Indique aqui. A equipe faz o contato e você acompanha cada passo."
-        acao={!somenteVer && <button style={ui.botao} onClick={() => { setMsg(""); setOk(""); setForm({ nome: "", whatsapp: "", empresa: "", motivo: "", sabe: false }); }}>Indicar alguém</button>} />
+        acao={!somenteVer && <button style={ui.botao} onClick={() => document.getElementById("in-indicar")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Indicar alguém</button>} />
       {ok && <div style={{ ...ui.ok, marginTop: 14 }}>{ok}</div>}
 
       <div className="in-grade">
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <section className="in-card">
-            <h2>Compartilhar</h2>
-            <p className="in-sub">Escolha um texto pronto ou escreva o seu. O seu link vai junto: quem receber toca nele e fala direto com o Ecossistema no WhatsApp, já dizendo que veio por você.</p>
-            <div className="in-chips">
-              {(tx?.textos || []).map((t, i) => <button key={t.nome} className={`in-chip${!usarProprio && modelo === i ? " on" : ""}`} onClick={() => { setUsarProprio(false); setModelo(i); }}>{t.nome}</button>)}
-              <button className={`in-chip${usarProprio ? " on" : ""}`} onClick={() => setUsarProprio(true)}>Meu texto</button>
+          {!somenteVer && <section className="in-card" id="in-indicar">
+            <h2>Indicar alguém</h2>
+            <p className="in-sub">Primeiro registre a indicação, depois envie a mensagem. A indicação só vale registrada antes do contato da pessoa com o Ecossistema.</p>
+
+            <div className="in-etapa"><span className={`in-num${passo1ok ? " ok" : ""}`}>{passo1ok ? "✓" : "1"}</span><b>Quem você está indicando</b></div>
+            <div className="in-campos">
+              <label>Nome</label>
+              <input style={ui.input} value={f.nome} onChange={(e) => setForm({ ...f, nome: e.target.value })} />
+              <label>WhatsApp (com DDD)</label>
+              <input style={ui.input} inputMode="tel" value={f.whatsapp} onChange={(e) => setForm({ ...f, whatsapp: soNum(e.target.value).slice(0, 13) })} placeholder="71 99999-9999" />
+              {f.whatsapp && <div style={{ fontSize: 12.5, color: soNum(f.whatsapp).length >= 10 ? "var(--p-muted)" : "var(--p-danger)", marginTop: 4 }}>{foneBonito(f.whatsapp)}</div>}
+              <label>Empresa (opcional)</label>
+              <input style={ui.input} value={f.empresa} onChange={(e) => setForm({ ...f, empresa: e.target.value })} />
+              <label>Por que essa pessoa combina com o Ecossistema? (opcional)</label>
+              <textarea style={{ ...ui.input, minHeight: 70, resize: "vertical" }} value={f.motivo} onChange={(e) => setForm({ ...f, motivo: e.target.value })} />
+              <label className="in-check"><input type="checkbox" checked={f.sabe} onChange={(e) => setForm({ ...f, sabe: e.target.checked })} style={{ marginTop: 3 }} />
+                <span>A pessoa sabe que estou indicando ela e topa receber o contato da equipe.</span></label>
             </div>
-            <label style={{ ...ui.label, marginTop: 4 }}>Primeiro nome de quem vai receber (opcional)</label>
-            <input style={ui.input} value={nomeTexto} onChange={(e) => setNomeTexto(e.target.value)} placeholder="Ex.: Carla" />
-            {usarProprio && <textarea style={{ ...ui.input, minHeight: 110, marginTop: 10, resize: "vertical" }} value={proprio} onChange={(e) => setProprio(e.target.value)} placeholder="Escreva com as suas palavras. Use {nome} para colocar o nome da pessoa." />}
-            <div className="in-texto" style={{ marginTop: 12 }}>{textoFinal || "Escreva o seu texto acima."}</div>
-            <div className="in-acoes">
-              <a style={{ ...ui.botao, textDecoration: "none", background: "#25D366", color: "#fff", opacity: textoFinal ? 1 : .5, pointerEvents: textoFinal ? "auto" : "none" }}
-                href={`https://wa.me/?text=${encodeURIComponent(textoFinal)}`} target="_blank" rel="noopener noreferrer">Enviar pelo WhatsApp</a>
-              <button style={ui.botaoSecundario} disabled={!textoFinal} onClick={copiar}>{copiado ? "Copiado ✓" : "Copiar texto"}</button>
+
+            <div className={`in-bloco${passo1ok ? "" : " off"}`} aria-disabled={!passo1ok}>
+              <div className="in-etapa"><span className="in-num">2</span><b>Mensagem para {primeiro(f.nome) || "a pessoa"}</b></div>
+              {!passo1ok && <div className="in-sub" style={{ margin: "0 0 8px" }}>Preencha a etapa 1 para liberar a mensagem.</div>}
+              <div className="in-chips">
+                {(tx?.textos || []).map((t, i) => <button key={t.nome} disabled={!passo1ok} className={`in-chip${!usarProprio && modelo === i ? " on" : ""}`} onClick={() => { setUsarProprio(false); setModelo(i); }}>{t.nome}</button>)}
+                <button disabled={!passo1ok} className={`in-chip${usarProprio ? " on" : ""}`} onClick={() => setUsarProprio(true)}>Meu texto</button>
+              </div>
+              {usarProprio && <textarea disabled={!passo1ok} style={{ ...ui.input, minHeight: 110, marginTop: 4, resize: "vertical" }} value={proprio} onChange={(e) => setProprio(e.target.value)} placeholder="Escreva com as suas palavras. Use {nome} para colocar o nome da pessoa." />}
+              <div className="in-texto" style={{ marginTop: 10, overflowWrap: "anywhere" }}>{msgIndicado ? (link ? msgIndicado.replace(link, "🔗 link para falar com o Ecossistema") : msgIndicado) : "Escreva o seu texto acima."}</div>
+
+              <div className="in-etapa" style={{ marginTop: 14 }}><span className="in-num">3</span><b>Enviar e registrar</b></div>
+              {msg && <div style={{ ...ui.erro, marginBottom: 10 }}>{msg}</div>}
+              <button style={{ ...ui.botao, background: "#25D366", color: "#fff", border: 0 }} disabled={!passo1ok || !msgIndicado || enviando} onClick={indicarEEnviar}>
+                {enviando ? "Registrando…" : "Enviar pelo WhatsApp"}</button>
+              <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 6 }}>Ao tocar, a indicação é registrada e o WhatsApp abre no número de {primeiro(f.nome) || "quem você indicou"} com a mensagem pronta.</div>
             </div>
-          </section>
+          </section>}
 
           <section className="in-card">
             <h2>Minhas indicações</h2>
@@ -167,6 +199,9 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
                     <span className="in-tag" style={corStatus(i.status)}>{ROTULO[i.status]}</span>
                   </div>
                   <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 2 }}>{[i.empresa, `indicado em ${data(i.criado_em)}`].filter(Boolean).join(" · ")}</div>
+                  {!somenteVer && (i.status === "virou_membro"
+                    ? <div style={{ fontSize: 12.5, marginTop: 2, color: "var(--p-accent-text)", fontWeight: 600 }}>Cashback realizado: {brl(realizados[i.id] || 0)}</div>
+                    : emAberto(i) ? <div style={{ fontSize: 12.5, marginTop: 2, color: "var(--p-muted)" }}>Cashback em potencial: {brl(POTENCIAL_POR_INDICACAO)}</div> : null)}
                   <Passos s={i.status} />
                 </div>
               </div>
@@ -175,24 +210,24 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          {!somenteVer && <MeuCashback />}
+          {!somenteVer && <MeuCashback emAndamento={lista.filter((i) => !i.exemplo && emAberto(i)).length} onDados={(d) => setRealizados(Object.fromEntries(d.historico.filter((h) => h.indicacao_id).reduce((m, h) => m.set(h.indicacao_id!, (m.get(h.indicacao_id!) || 0) + h.valor), new Map<string, number>())))} />}
           <section className="in-card">
             <h2>Ranking</h2>
-            <p className="in-sub">Membros com mais indicações que viraram membro.</p>
+            <p className="in-sub">Ordem: quem tem mais indicações que viraram membro; no empate, quem tem mais indicações em andamento.</p>
             {ranking.length === 0 && <div style={{ fontSize: 14, color: "var(--p-muted)" }}>O ranking começa com a primeira indicação que virar membro. Pode ser a sua.</div>}
             {ranking.map((r, n) => (
               <div key={r.id} className="in-rank">
                 <span className={`in-pos p${n + 1}`}>{n + 1}º</span>
                 {r.foto_url ? <img className="in-av" src={r.foto_url} alt="" /> : <span className="in-av">{iniciais(r.nome)}</span>}
                 <strong style={{ flex: 1, fontSize: 14.5 }}>{r.nome}</strong>
-                <span style={{ fontSize: 13, color: "var(--p-accent-text)", fontWeight: 700 }}>{r.convertidas}</span>
+                <span style={{ fontSize: 12.5, color: "var(--p-muted)", textAlign: "right" }}>{r.total} indicaç{r.total === 1 ? "ão" : "ões"}<br /><b style={{ color: "var(--p-accent-text)" }}>{r.convertidas} virou{r.convertidas === 1 ? "" : "ram"} membro</b></span>
               </div>
             ))}
           </section>
           <section className="in-card">
             <h2>Como funciona</h2>
             <ol style={{ margin: "4px 0 12px", paddingLeft: 20, fontSize: 14.5, lineHeight: 1.6, color: "var(--p-text2)" }}>
-              <li>Você indica com nome e WhatsApp, ou compartilha o seu texto com o link.</li>
+              <li>Você preenche a indicação e envia a mensagem pelo WhatsApp.</li>
               <li>A equipe do Ecossistema faz o contato.</li>
               <li>Você acompanha: em conversa, visitou um evento, virou membro.</li>
             </ol>
@@ -203,30 +238,6 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
         </div>
       </div>
 
-      {form && (
-        <div className="in-modal" onClick={() => setForm(null)}>
-          <div className="in-form" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <h2 style={{ margin: 0, fontSize: 21 }}>Indicar alguém</h2>
-            <p className="in-sub" style={{ marginTop: 6 }}>A equipe do Ecossistema faz o contato em seu nome.</p>
-            <label>Nome</label>
-            <input style={ui.input} value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} autoFocus />
-            <label>WhatsApp (com DDD)</label>
-            <input style={ui.input} inputMode="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: soNum(e.target.value).slice(0, 13) })} placeholder="71 99999-9999" />
-            {form.whatsapp && <div style={{ fontSize: 12.5, color: soNum(form.whatsapp).length >= 10 ? "var(--p-muted)" : "var(--p-danger)", marginTop: 4 }}>{foneBonito(form.whatsapp)}</div>}
-            <label>Empresa (opcional)</label>
-            <input style={ui.input} value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })} />
-            <label>Por que essa pessoa combina com o Ecossistema? (opcional)</label>
-            <textarea style={{ ...ui.input, minHeight: 80, resize: "vertical" }} value={form.motivo} onChange={(e) => setForm({ ...form, motivo: e.target.value })} />
-            <label className="in-check"><input type="checkbox" checked={form.sabe} onChange={(e) => setForm({ ...form, sabe: e.target.checked })} style={{ marginTop: 3 }} />
-              <span>A pessoa sabe que estou indicando ela e topa receber o contato da equipe.</span></label>
-            {msg && <div style={{ ...ui.erro, marginTop: 12 }}>{msg}</div>}
-            <div className="in-acoes" style={{ justifyContent: "flex-end", marginTop: 16 }}>
-              <button style={ui.botaoSecundario} onClick={() => setForm(null)}>Cancelar</button>
-              <button style={ui.botao} disabled={enviando || form.nome.trim().length < 2 || soNum(form.whatsapp).length < 10 || !form.sabe} onClick={indicar}>{enviando ? "Enviando…" : "Indicar"}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

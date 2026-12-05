@@ -11,7 +11,12 @@ const brl = (v: number) => (v || 0).toLocaleString("pt-BR", { style: "currency",
 const dia = (iso?: string | null) => iso ? new Date(iso).toLocaleDateString("pt-BR") : "—";
 
 type Meu = { liberado: boolean; adesao_gerado: number; adesao_aguardando: number; adesao_usado: number; renovacao_gerado: number; renovacao_usado: number;
-  historico: { quando: string; tipo: "adesao" | "renovacao"; valor: number; indicado: string | null }[] };
+  historico: { quando: string; tipo: "adesao" | "renovacao"; valor: number; indicado: string | null; indicacao_id?: string | null }[] };
+// Potencial por indicação (regulamento 2026, itens 6, 7 e 8; plano individual): 10% de R$ 8.000 + 5% de 12 × R$ 1.835.
+export const POTENCIAL_ADESAO = 800;
+export const POTENCIAL_RENOVACAO = 1101;
+export const POTENCIAL_POR_INDICACAO = POTENCIAL_ADESAO + POTENCIAL_RENOVACAO;
+export { brl };
 type Saldo = { id: string; nome: string; foto_url: string | null; adesao_disponivel: number; renovacao_acumulado: number; exemplo: boolean };
 type Pag = { id: string; status: string; valor: number; oferta: string | null; produto: string | null; cliente: string | null; pago_em: string | null;
   membro_id: string | null; ligacao: string | null; tipo: "adesao" | "mensalidade" | "outro" | "conferir"; tipo_origem: string; exemplo: boolean };
@@ -24,16 +29,31 @@ export const REGRAS_RESUMO = [
   "O crédito não vira dinheiro, não é transferível e o crédito de renovação vence se você não renovar.",
 ];
 
-export function MeuCashback() {
+export function MeuCashback({ emAndamento = 0, onDados }: { emAndamento?: number; onDados?: (d: Meu) => void }) {
   const [d, setD] = useState<Meu | null>(null);
-  useEffect(() => { supabase.rpc("meu_cashback").then(({ data }) => setD((data as Meu) || null)); }, []);
+  useEffect(() => { supabase.rpc("meu_cashback").then(({ data }) => { setD((data as Meu) || null); if (data) onDados?.(data as Meu); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d || !d.liberado) return null;
   const adesao = d.adesao_gerado - d.adesao_usado;
   const renov = d.renovacao_gerado - d.renovacao_usado;
+  const realizado = d.adesao_gerado + d.renovacao_gerado;
+  const potencial = emAndamento * POTENCIAL_POR_INDICACAO;
   return (
     <section className="in-card">
       <h2>Seu cashback</h2>
-      <p className="in-sub">Créditos das suas indicações que viraram membro. Os valores entram sozinhos quando o indicado paga.</p>
+      {/* Potencial × realizado (05/12/2026, pedido do Rodrigo): cada indicação em andamento soma o potencial; quando o indicado paga, vira realizado. */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, margin: "8px 0 12px" }}>
+        <div style={{ border: "1px dashed var(--p-line2)", borderRadius: 10, padding: 14 }}>
+          <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>Em potencial</div>
+          <div style={{ fontSize: 24, fontWeight: 700 }}>{brl(potencial)}</div>
+          <div style={{ fontSize: 12, color: "var(--p-muted)" }}>{emAndamento} indicaç{emAndamento === 1 ? "ão" : "ões"} em andamento · {brl(POTENCIAL_POR_INDICACAO)} cada</div>
+        </div>
+        <div style={{ background: "var(--p-accent-bg)", borderRadius: 10, padding: 14 }}>
+          <div style={{ fontSize: 12.5, color: "var(--p-accent-text)" }}>Realizado</div>
+          <div style={{ fontSize: 24, fontWeight: 700, color: "var(--p-accent-text)" }}>{brl(realizado)}</div>
+          <div style={{ fontSize: 12, color: "var(--p-accent-text)" }}>de quem virou membro e pagou</div>
+        </div>
+      </div>
+      <p className="in-sub">Do realizado: o crédito da adesão abate as próximas parcelas; o das mensalidades vale na sua renovação.</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <div style={{ background: "var(--p-hover)", borderRadius: 10, padding: 14 }}>
           <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>Para abater nas próximas parcelas</div>

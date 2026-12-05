@@ -497,7 +497,16 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           {!editando && (() => {
             const extras: [string, () => void][] = [
               ...(c.status === "revisao" ? [["Editar texto do contrato", () => { setMsg(null); setEditando(true); setMenu(false); }] as [string, () => void]] : []),
-              ...(c.status === "enviado" ? [["Reenviar links de assinatura", () => { setMenu(false); onAcao(c, { acao: "reenviar_assinatura", id: c.id }, "Links reenviados no WhatsApp para quem ainda não assinou."); }] as [string, () => void]] : []),
+              ...(c.status === "enviado" ? [["Reenviar links de assinatura", async () => {
+                setMenu(false);
+                // Diz o que de fato aconteceu (05/12/2026): quantos receberam e quem ficou sem WhatsApp.
+                const r = (await onAcao(c, { acao: "reenviar_assinatura", id: c.id }, "")) as Record<string, unknown>;
+                if (r.erro) return;
+                const sem = (r.sem_whatsapp as string[] | undefined) || [];
+                const n = Number(r.avisados) || 0;
+                setMsg({ tipo: n ? "ok" : "erro", texto: (n ? `Link reenviado no WhatsApp para ${n} pessoa${n > 1 ? "s" : ""}.` : "Nenhum link foi enviado pelo WhatsApp.")
+                  + (sem.length ? ` Sem WhatsApp no cadastro: ${sem.join(", ")} (o link também vai por e-mail pela Autentique).` : "") });
+              }] as [string, () => void]] : []),
               ...(c.autentique_id && (c.status === "enviado" || c.status === "assinado") ? [["Verificar na Autentique ↗", () => { setMenu(false); window.open(`https://painel.autentique.com.br/documentos/${c.autentique_id}`, "_blank", "noopener"); }] as [string, () => void]] : []),
               ...(c.arquivo_path && c.status !== "revisao" ? [["PDF enviado", () => { setMenu(false); abrirPdf(c.arquivo_path!); }] as [string, () => void]] : []),
             ];

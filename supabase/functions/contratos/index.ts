@@ -513,7 +513,14 @@ async function equipeAssinantes(): Promise<{ nome: string; acao: string; papel: 
 }
 
 async function avisarAssinantes(c: Reg, assinaturas: Assinatura[]): Promise<Assinatura[]> {
-  const d = c.dados as Dados;
+  // Contrato trazido da Autentique (05/12/2026): não tem os dados no portal nem o link guardado. Os dados vêm do cadastro
+  // do membro e o link de assinatura é pedido à Autentique na hora.
+  let d = c.dados as Dados | null;
+  if (!d?.participantes?.length) {
+    const m = await membro(c.membro_id);
+    d = { participantes: [{ nome: m?.nome || "", whatsapp: m?.telefone_whatsapp || "", email: m?.email || "" } as Participante], pagamento: "renovacao" } as Dados;
+  }
+  for (const a of assinaturas) if (!a.link && !a.assinado_em && a.public_id) a.link = await linkDe(a.public_id);
   const equipe = await equipeAssinantes();
   const nomeMembro = d.participantes.map((p) => p.nome).join(" e ");
   // Segurança: cada link de assinatura só vai para o WhatsApp da própria pessoa. Se dois assinantes do contrato tiverem o
@@ -524,8 +531,13 @@ async function avisarAssinantes(c: Reg, assinaturas: Assinatura[]): Promise<Assi
   for (const a of assinaturas) {
     if (!a.link || a.assinado_em) continue;
     const mesmo = (n?: string | null, e?: string | null) => (!!a.email && !!e && a.email.toLowerCase() === e.toLowerCase()) || (!!a.nome && a.nome === n);
-    const part = d.participantes.find((p) => mesmo(p.nome, p.email));
+    let part = d.participantes.find((p) => mesmo(p.nome, p.email));
     const eq = equipe.find((e) => mesmo(e.nome, e.email));
+    // Sócio de contrato importado (ex.: Sarah no contrato da Danila): acha o cadastro pelo e-mail da assinatura.
+    if (!part && !eq && a.email) {
+      const { data: outro } = await db.from("membros").select("nome, telefone_whatsapp, email").ilike("email", a.email).limit(1).maybeSingle();
+      if (outro?.telefone_whatsapp) part = { nome: outro.nome, whatsapp: outro.telefone_whatsapp, email: outro.email } as Participante;
+    }
     const fone = part?.whatsapp || eq?.whatsapp;
     if (!fone) continue;
     if (repetido(fone)) { a.aviso = "Mesmo WhatsApp de outro assinante: o link não foi pelo WhatsApp (só por e-mail)."; continue; }
@@ -904,8 +916,11 @@ Deno.serve(async (req) => {
     }
     if (c.acao === "reenviar_assinatura") {
       if (k.status !== "enviado") return resp(409, { erro: "contrato não está aguardando assinaturas" });
-      const a = await avisarAssinantes(k, (k.assinaturas || []).filter((x: Assinatura) => !x.assinado_em));
-      return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length });
+      const todas: Assinatura[] = k.assinaturas || [];
+      const a = await avisarAssinantes(k, todas.filter((x: Assinatura) => !x.assinado_em));
+      await db.from("contratos").update({ assinaturas: todas }).eq("id", k.id); // guarda os links pedidos à Autentique
+      const semFone = a.filter((x) => !x.avisado).map((x) => x.nome);
+      return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length, sem_whatsapp: semFone });
     }
     if (c.acao === "trocar_tipo") {
       // Na revisão (05/12/2026): Renovação (sem taxa de adesão; vigência emenda no contrato que venceu)

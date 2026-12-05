@@ -54,6 +54,13 @@ export function dataDoTexto(t?: string | null): string | null {
   const mes = MESES_PT.indexOf(r[2].toLowerCase()); if (mes < 0) return null;
   return `${r[3]}-${String(mes + 1).padStart(2, "0")}-${r[1].padStart(2, "0")}`;
 }
+// O que muda de um membro para outro: dados do cabeçalho, vigência (3.2), valores (5.1, 6.1–6.4) e a data do fim.
+function ehDadosMembro(b: string, i: number, fimCab: number) {
+  return i > 0 && (fimCab < 0 || i < fimCab) && /:\s/.test(b) && !/^De um lado/.test(b);
+}
+function ehTrechoVariavel(b: string, i: number, fimCab: number) {
+  return ehDadosMembro(b, i, fimCab) || /^(3\.2\.|5\.1\.|6\.[1-4]\.)\s/.test(b) || /^Salvador, capital/.test(b) || /_{3,}/.test(b) && !/^(_+|\(|TESTEMUNHA|CPF|ECOSSISTEMA MASTER BUSINESS LTDA)/.test(b.trim());
+}
 export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigencia_fim" | "assinado_em"> & { texto?: string | null }) {
   if (c.status === "cancelado") return null;
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -510,8 +517,25 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
             </div>
           )}
           {editando ? (
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} spellCheck
-              style={{ ...ui.input, minHeight: "70vh", fontSize: 15, lineHeight: 1.6, padding: "18px 18px", borderRadius: 10, resize: "vertical" }} />
+            // Edição parágrafo a parágrafo (05/12/2026): o que muda de um membro para outro continua em vermelho enquanto edita.
+            <div style={{ background: "#fff", color: "#1a1a1a", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(14px, 4vw, 40px)" }}>
+              {(() => {
+                const partes = texto.split(/\n{2,}/);
+                const fimCab = partes.findIndex((x) => /^De outro lado/.test(x));
+                return partes.map((b, i) => {
+                  const vermelho = ehTrechoVariavel(b, i, fimCab);
+                  return (
+                    <textarea key={i} value={b} spellCheck aria-label={`Parágrafo ${i + 1}`}
+                      onChange={(e) => { const n = [...partes]; n[i] = e.target.value; setTexto(n.join("\n\n")); }}
+                      rows={Math.max(1, b.split("\n").length + Math.floor(b.length / 95))}
+                      style={{ display: "block", width: "100%", boxSizing: "border-box", font: "inherit", fontSize: 14.5, lineHeight: 1.6, margin: "0 0 8px", resize: "vertical", outline: "none",
+                        padding: "6px 10px", borderRadius: 6, fieldSizing: "content",
+                        ...(vermelho ? { color: "#C62828", background: "#FDECEC", border: "1px solid #F3B6B6", borderLeft: "3px solid #E53935", fontWeight: 600 }
+                          : { color: "#1a1a1a", background: "transparent", border: "1px solid transparent" }) } as React.CSSProperties} />
+                  );
+                });
+              })()}
+            </div>
           ) : (
             <article style={{ background: "#fff", color: "#1a1a1a", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(20px, 5vw, 56px)", fontSize: 14.5, lineHeight: 1.65 }}>
               {(() => {
@@ -519,8 +543,8 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
                 return blocos.map((b, i) => {
                   const titulo = i === 0, forte = titulo || /^CLÁUSULA/.test(b) || /^(\dº PARTICIPANTE|De um lado|De outro lado a CONTRATADA:)/.test(b);
                   // O que muda de um membro para outro (dados do membro, valores e data) fica em vermelho para a revisão.
-                  const dadosMembro = i > 0 && (fimCabecalho < 0 || i < fimCabecalho) && /:\s/.test(b) && !/^De um lado/.test(b);
-                  const revisar = dadosMembro || /^(3\.2\.|5\.1\.|6\.[1-4]\.)\s/.test(b) || /^Salvador, capital/.test(b);
+                  const dadosMembro = ehDadosMembro(b, i, fimCabecalho);
+                  const revisar = ehTrechoVariavel(b, i, fimCabecalho);
                   const estilo = { margin: titulo ? "0 0 18px" : "0 0 10px", whiteSpace: "pre-wrap" as const, fontWeight: forte ? 700 : 400, textAlign: (titulo ? "center" : "left") as "center" | "left", fontSize: titulo ? 16.5 : undefined, marginTop: /^CLÁUSULA/.test(b) ? 18 : undefined };
                   if (!revisar) return <p key={i} style={estilo}>{b}</p>;
                   return (

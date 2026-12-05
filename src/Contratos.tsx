@@ -83,6 +83,8 @@ export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigen
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const doc = dataDoTexto(c.texto);
   const ini = c.vigencia_inicio ? diaLocal(c.vigencia_inicio) : doc ? diaLocal(doc) : c.assinado_em ? diaLocal(new Date(c.assinado_em).toLocaleDateString("sv-SE")) : null;
+  // Vigência tem que ter respaldo no documento (05/12/2026): sem data de início em lugar nenhum, não inventa (antes virava hoje + 12 meses).
+  if (!ini && !c.vigencia_fim) return null;
   const previsto = c.status !== "assinado" && !c.assinado_em && !!c.texto; // trazido da Autentique: vale a vigência lida do documento
   const inicio = ini || hoje;
   const fim = c.vigencia_fim ? diaLocal(c.vigencia_fim) : maisMeses(inicio, MESES_VIGENCIA);
@@ -178,7 +180,9 @@ export function AdminContratos() {
       const vale = (c: Contrato) => c.status === "assinado" || (c.status === "enviado" && !c.texto);
       const assinados = doMembro.filter(vale).sort((a, b) => fim(b).localeCompare(fim(a)));
       const andamento = doMembro.filter((c) => !vale(c)).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
-      if (assinados[0]) atualDe[id] = assinados[0];
+      // "Atual" só é o contrato que tem vigência com respaldo; importado sem data não vira o "atual" de ninguém.
+      const comVig = assinados.find((x) => x.vigencia_fim || x.vigencia_inicio);
+      if (comVig) atualDe[id] = comVig;
       anteriores[id] = andamento.length ? assinados : assinados.slice(1);
       principais.push(...(andamento.length ? andamento : assinados.slice(0, 1)));
     }
@@ -304,7 +308,7 @@ export function AdminContratos() {
                       <div>{atual ? "Atual até " : "Até "}{v.fim}</div>
                       <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
                     </>}
-                  </> : <span className="ct-sub">—</span>}
+                  </> : <span className="ct-sub">{c.status === "assinado" || (c.status === "enviado" && !c.texto) ? "sem data de vigência no documento" : "—"}</span>}
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
                 </div>
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>

@@ -288,19 +288,26 @@ export function AdminContratos() {
       {novo !== null && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
           <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Enviar formulário do contrato</h2>
-            <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>Só para membro novo. Ele recebe no WhatsApp o link para preencher os dados do contrato.</p>
+            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Novo contrato</h2>
+            <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>
+              <b>Gerar contrato</b>: o portal monta o contrato com os dados que já tem do membro e abre em revisão para a equipe completar e enviar.{" "}
+              <b>Enviar formulário</b>: o membro recebe o link no WhatsApp e preenche os próprios dados.</p>
             <label style={ui.label}>Membro</label>
             <select style={{ ...ui.input, marginBottom: 14 }} value={novo} onChange={(e) => setNovo(e.target.value)}>
               <option value="">Escolha...</option>
               {membros.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.empresa ? ` · ${m.empresa}` : ""}{m.telefone_whatsapp ? "" : " (sem WhatsApp)"}</option>)}
             </select>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button style={{ ...ui.botaoSecundario, flex: 1 }} onClick={() => setNovo(null)}>Voltar</button>
-              <button className="cta-btn" style={{ ...ui.botao, flex: 2 }} disabled={!novo || ocupado === "novo"} onClick={async () => {
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button style={{ ...ui.botaoSecundario, flex: "1 1 90px" }} onClick={() => setNovo(null)}>Voltar</button>
+              {/* Gerar aqui (05/12/2026): para quem não tem contrato no portal (ex.: Danila). Nasce em revisão, com taxa de adesão. */}
+              <button style={{ ...ui.botaoSecundario, flex: "2 1 160px" }} disabled={!novo || ocupado === "novo"} onClick={async () => {
                 const r = await acao(null, { acao: "convidar", membro_id: novo }, `Formulário enviado para ${membro(novo)?.nome}.`);
                 if (!r.erro) setNovo(null);
-              }}>{ocupado === "novo" ? "Enviando..." : "Enviar no WhatsApp"}</button>
+              }}>Enviar formulário</button>
+              <button className="cta-btn" style={{ ...ui.botao, flex: "2 1 160px" }} disabled={!novo || ocupado === "novo"} onClick={async () => {
+                const r = await acao(null, { acao: "nova_adesao", membro_id: novo }, `Contrato de ${membro(novo)?.nome} gerado. Confira o que está em vermelho e envie.`);
+                if (!r.erro) { setNovo(null); if (r.id) setAberto(String(r.id)); }
+              }}>{ocupado === "novo" ? "Aguarde..." : "Gerar contrato"}</button>
             </div>
           </div>
         </div>

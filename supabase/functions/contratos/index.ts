@@ -479,7 +479,7 @@ async function modelo(): Promise<string> {
   return data.valor;
 }
 async function membro(id: string): Promise<Reg | null> {
-  const { data } = await db.from("membros").select("id, nome, email, telefone_whatsapp, ativo, empresa").eq("id", id).maybeSingle();
+  const { data } = await db.from("membros").select("id, nome, email, telefone_whatsapp, ativo, empresa, cidade, estado").eq("id", id).maybeSingle();
   return data;
 }
 const linkFormulario = (token: string) => `${PORTAL}/#contrato/${token}`;
@@ -855,6 +855,8 @@ Deno.serve(async (req) => {
         const x = { ...p } as Participante;
         if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
         if (i === 0 && !x.email && m?.email) x.email = m.email;
+        if (i === 0 && !x.cidade && m?.cidade) x.cidade = m.cidade;
+        if (i === 0 && !x.estado && m?.estado) x.estado = m.estado;
         for (const f of CAMPOS) if (!String(x[f] ?? "").trim()) x[f] = "____";
         return x;
       });
@@ -944,6 +946,8 @@ Deno.serve(async (req) => {
               for (const c of CAMPOS) x[c] = String(p?.[c] ?? "").trim().slice(0, 300);
               if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
               if (i === 0 && !x.email && m?.email) x.email = m.email;
+        if (i === 0 && !x.cidade && m?.cidade) x.cidade = m.cidade;
+        if (i === 0 && !x.estado && m?.estado) x.estado = m.estado;
               // O que o documento não trouxe fica "____": o portal não deixa enviar antes de a equipe preencher.
               for (const c of CAMPOS) if (!x[c]) x[c] = "____";
               return x;

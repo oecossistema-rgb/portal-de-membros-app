@@ -250,6 +250,7 @@ export function Programadas() {
                 {(() => { const pend = ms.filter((m) => situacao(m, ajuste(e.id, m.chave)).cls === "aguarda"); return pend.length > 0 && <button className="pg-sw on" onClick={(ev) => { ev.stopPropagation(); aprovarTodas(pend.map((m) => ({ e, m })), `de ${e.titulo} (${e.quando})`); }}>Aprovar todas ({pend.length})</button>; })()}
                 {ms.length} mensagens {aberto === e.id ? "▴" : "▾"}</span>
             </div>
+            {aberto === e.id && ms.length > 0 && <div className="pg-l pg-cab" style={{ margin: "0 12px", borderTop: 0 }}><span>#</span><span>Mensagem</span><span>Quando sai · situação</span><span>Para onde</span><span>Ações</span></div>}
             {aberto === e.id && ms.map((m) => {
               const a = ajuste(e.id, m.chave);
               const ativo = (a?.ativo ?? true) && m.ativo;

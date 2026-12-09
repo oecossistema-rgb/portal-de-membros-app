@@ -38,6 +38,9 @@ const CSS = `
 .ag-ev:hover{ box-shadow:0 12px 28px -16px rgba(26,31,43,.28); transform:translateY(-1px) }
 .ag-ev.prox{ border-color:${C.oliva}; box-shadow:0 0 0 3px var(--p-accent-bg) }
 .ag-ev.passado .ag-data{ opacity:.7 }
+.ag-ev.com-arte{ grid-template-columns:76px 76px 1fr auto }
+.ag-arte{ width:76px; height:76px; border-radius:10px; overflow:hidden; background:var(--p-hover); display:flex; align-items:center; justify-content:center }
+.ag-arte img{ max-width:100%; max-height:100%; object-fit:contain; display:block }
 .ag-secao{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:34px 0 4px }
 .ag-secao h2{ margin:0; font-size:22px; font-weight:700; letter-spacing:-0.02em; color:var(--p-text) }
 .ag-btn2{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:9px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
@@ -103,6 +106,8 @@ const CSS = `
 .ag-ok:hover .ag-ok-sub{ text-decoration:underline }
 @media (max-width:640px){
   .ag-ev{ grid-template-columns:62px 1fr; gap:12px }
+  .ag-ev.com-arte{ grid-template-columns:62px 62px 1fr }
+  .ag-arte{ width:62px; height:62px }
   .ag-acao{ grid-column:1 / -1 }
   .ag-acao > *{ width:100%; justify-content:center }
   .ag-hero-in{ padding:26px 16px 22px }
@@ -175,12 +180,14 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
     const passado = !!d && d < hoje;
     const ehProx = proximo?.id === e.id;
     return (
-      <article key={e.id} className={`ag-ev${ehProx ? " prox" : ""}${passado ? " passado" : ""}`}>
+      <article key={e.id} className={`ag-ev${ehProx ? " prox" : ""}${passado ? " passado" : ""}${e.arte ? " com-arte" : ""}`}>
         <div className="ag-data" style={{ borderTop: `3px solid ${t.cor}` }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, color: C.suave }}>{d ? SEMANA[d.getDay()] : ""}</div>
           <div style={{ fontSize: 26, fontWeight: 700, color: C.tinta, lineHeight: 1.1 }}>{d ? d.getDate() : "–"}</div>
           <div style={{ fontSize: 11, fontWeight: 700, color: C.suave, textTransform: "uppercase" }}>{d ? MESES[d.getMonth()].slice(0, 3) : ""}</div>
         </div>
+        {/* Miniatura da arte do evento, inteira (sem corte e sem nada por cima). */}
+        {e.arte && <div className="ag-arte"><img src={e.arte} alt={`Arte do evento ${e.titulo}`} loading="lazy" /></div>}
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: C.suave }}>
             <Ponto cor={t.cor} />{t.rotulo}

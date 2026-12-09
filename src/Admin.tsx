@@ -56,7 +56,10 @@ type Evento = {
   hora_inicio?: string | null;
   hora_fim?: string | null;
   galeria?: { dias?: unknown[]; itens?: unknown[]; indexado_em?: string; conflitos?: Record<string, number> } | null;
+  midias?: Midia[] | null;
 };
+// Arquivos do evento (arte, PDF, vídeo ou qualquer outro): ficam no portal e podem ir junto das mensagens do WhatsApp.
+export type Midia = { url: string; nome: string; tipo: string };
 
 type Presenca = {
   id: number;
@@ -494,6 +497,7 @@ function AdminEventos() {
       video_url: editando.video_url?.trim() || null,
       video_previa_url: editando.video_previa_url?.trim() || null,
       ...(editando.galeria !== undefined ? { galeria: galeriaParaSalvar(editando.galeria) } : {}),
+      midias: editando.midias || [],
     };
     const { error } = editando.id
       ? await supabase.from("eventos").update(dados).eq("id", editando.id)
@@ -521,6 +525,23 @@ function AdminEventos() {
     if (error) { setMsg({ tipo: "erro", texto: "Não foi possível enviar o vídeo." }); return; }
     const { data } = supabase.storage.from("portal-midia").getPublicUrl(caminho);
     setEditando({ ...editando, [campo]: data.publicUrl });
+  }
+
+  // Arte e arquivos do evento: qualquer tipo (imagem, PDF, vídeo, apresentação...), até 50 MB cada.
+  async function enviarArquivos(lista: FileList) {
+    if (!editando) return;
+    const novos: Midia[] = [];
+    for (const arq of Array.from(lista)) {
+      if (arq.size > 50 * 1024 * 1024) { setMsg({ tipo: "erro", texto: `"${arq.name}" passa de 50 MB.` }); continue; }
+      setEnviandoVideo("midias");
+      const ext = arq.name.split(".").pop()?.toLowerCase() || "bin";
+      const caminho = `eventos/${editando.id || "novo"}/arquivo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const { error } = await supabase.storage.from("portal-midia").upload(caminho, arq, { contentType: arq.type || "application/octet-stream", cacheControl: "31536000" });
+      if (error) { setMsg({ tipo: "erro", texto: `Não foi possível enviar "${arq.name}".` }); continue; }
+      novos.push({ url: supabase.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl, nome: arq.name, tipo: arq.type || ext });
+    }
+    setEnviandoVideo("");
+    setEditando((ed) => (ed ? { ...ed, midias: [...(ed.midias || []), ...novos] } : ed));
   }
 
   const [indexando, setIndexando] = useState("");
@@ -614,6 +635,24 @@ function AdminEventos() {
           <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "0 0 12px", lineHeight: 1.45 }}>
             Vagas em branco = sem limite. Abertura em branco = vagas já abertas. Quando lotar, as vagas fecham sozinhas e os próximos entram na fila de espera;
             se alguém cancelar, o 1º da fila entra automaticamente e recebe aviso no WhatsApp.
+          </div>
+          <label style={ui.label}>Arte e arquivos do evento (imagem, PDF, vídeo, qualquer arquivo)</label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+            {(editando.midias || []).map((m, i) => (
+              <div key={m.url} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid var(--p-line)", borderRadius: 8, padding: "6px 8px", fontSize: 13 }}>
+                {m.tipo.startsWith("image/") ? <img src={m.url} alt="" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 4 }} /> : <span style={{ fontSize: 11, fontWeight: 600, color: "var(--p-muted)" }}>{(m.nome.split(".").pop() || "").toUpperCase()}</span>}
+                <a href={m.url} target="_blank" rel="noreferrer" style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.nome}</a>
+                <button type="button" aria-label={`Tirar ${m.nome}`} style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--p-muted)", fontSize: 16 }}
+                  onClick={() => setEditando({ ...editando, midias: (editando.midias || []).filter((_, j) => j !== i) })}>×</button>
+              </div>
+            ))}
+            <label style={{ ...ui.botaoSecundario, display: "inline-flex", alignItems: "center", whiteSpace: "nowrap" }}>
+              {enviandoVideo === "midias" ? "Enviando..." : "+ Enviar arquivo"}
+              <input type="file" multiple hidden onChange={(ev) => { if (ev.target.files?.length) enviarArquivos(ev.target.files); ev.target.value = ""; }} />
+            </label>
+          </div>
+          <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "0 0 12px", lineHeight: 1.45 }}>
+            Até 50 MB cada. A primeira imagem vira a arte do evento e já vai sugerida no anúncio do WhatsApp (como no Trello).
           </div>
           <label style={ui.label}>Vídeo do evento (aparece depois que o evento acontece)</label>
           <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>

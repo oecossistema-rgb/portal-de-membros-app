@@ -4,9 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
-type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean };
-type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null };
-type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean };
+type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean };
+type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean };
+type Midia = { url: string; nome: string; tipo: string };
+type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean; midias?: Midia[] | null };
+// Mídia que vai junto da mensagem: a escolhida para este evento; senão, nas mensagens que no Trello levam arte,
+// a primeira imagem do evento (sugestão automática). "sem_midia" tira a sugestão.
+export function midiaDa(m: Modelo, e: Evento, a?: Ajuste): Midia | null {
+  if (a?.sem_midia) return null;
+  if (a?.midia_url) return { url: a.midia_url, nome: a.midia_nome || "arquivo", tipo: a.midia_tipo || "" };
+  if (m.usa_arte) return (e.midias || []).find((x) => x.tipo.startsWith("image/")) || null;
+  return null;
+}
 
 const TIPO: Record<string, string> = { growth: "Growth Session", conselho: "Reunião de Conselho", "business-day": "Business Day", imersao: "Imersão", outros: "Outros eventos" };
 const PORTAL = "portal.oecossistemabusiness.com/#agenda";
@@ -66,13 +75,24 @@ export function Programadas() {
   const [inscritos, setInscritos] = useState<Record<string, number>>({});
   const [envioLigado, setEnvioLigado] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
-  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string } | null>(null);
+  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean } | null>(null);
+  async function anexar(arq: File) {
+    if (!editando) return;
+    if (arq.size > 50 * 1024 * 1024) { alertar("O arquivo passa de 50 MB."); return; }
+    setEditando({ ...editando, enviando: true });
+    const ext = arq.name.split(".").pop()?.toLowerCase() || "bin";
+    const caminho = `mensagens/${editando.e.id}/${editando.m.chave}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("portal-midia").upload(caminho, arq, { contentType: arq.type || "application/octet-stream", cacheControl: "31536000" });
+    if (error) { setEditando({ ...editando, enviando: false }); alertar("Não foi possível enviar o arquivo."); return; }
+    setEditando({ ...editando, enviando: false, midia: { url: supabase.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl, nome: arq.name, tipo: arq.type || ext } });
+  }
+  const [aviso, alertar] = useState("");
   const [carregando, setCarregando] = useState(true);
 
   async function carregar() {
     const hoje = new Date().toISOString().slice(0, 10);
     const [ev, mo, aj, pr, cfg] = await Promise.all([
-      supabase.from("eventos").select("id,trilha,titulo,quando,dia_semana,data_inicio,hora_inicio,hora_fim,local,vagas,vagas_abrem_em,ativo").gte("data_inicio", hoje).eq("ativo", true).order("data_inicio"),
+      supabase.from("eventos").select("id,trilha,titulo,quando,dia_semana,data_inicio,hora_inicio,hora_fim,local,vagas,vagas_abrem_em,ativo,midias").gte("data_inicio", hoje).eq("ativo", true).order("data_inicio"),
       supabase.from("evento_msg_modelos").select("*").order("ordem"),
       supabase.from("evento_msgs").select("*"),
       supabase.from("presencas").select("evento_id"),
@@ -117,15 +137,17 @@ export function Programadas() {
               const texto = a?.texto || m.texto;
               const q = quando(m, e);
               const falta = faltando(texto, e);
+              const midia = midiaDa(m, e, a);
+              if (m.usa_arte && !a?.sem_midia && !midia) falta.push("arte do evento (envie no cadastro do evento)");
               const passou = q.data && q.data < new Date() && !a?.enviado_em;
               return (
                 <div key={m.chave} className={"pg-l" + (ativo ? "" : " off")}>
                   <span className="pg-n">{m.ordem}</span>
-                  <div><b>{m.titulo}</b>{a?.texto && <div className="pg-m">texto ajustado para este evento</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
+                  <div><b>{m.titulo}</b>{a?.texto && <div className="pg-m">texto ajustado para este evento</div>}{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}: {midia.nome}{!a?.midia_url && m.usa_arte ? " (arte do evento, como no Trello)" : ""}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
                   <div>{q.texto}{a?.status === "pulada" ? <div className="pg-m">pulada: {a.erro}</div> : passou && <div className="pg-m">hora já passou: sai na próxima rodada se ainda fizer sentido (ex.: vagas ainda abertas); se a fase já passou, é pulada</div>}{a?.enviado_em && <div className="pg-m">enviada em {diaHora(new Date(a.enviado_em))}</div>}</div>
                   <div>{m.publico === "grupo" ? "Grupo de membros" : `${n} inscrito(s)`}</div>
                   <div className="pg-b">
-                    <button className="pg-sw" onClick={() => setEditando({ e, m, texto })}>Ver texto</button>
+                    <button className="pg-sw" onClick={() => setEditando({ e, m, texto, midia })}>Ver texto</button>
                     <button className={"pg-sw" + (ativo ? " on" : "")} onClick={() => salvarAjuste(e, m, { ativo: !ativo, status: !ativo ? "programada" : "desligada" })}>{ativo ? "Ligada" : "Desligada"}</button>
                   </div>
                 </div>
@@ -142,12 +164,41 @@ export function Programadas() {
             <p className="pg-m" style={{ margin: "4px 0 14px" }}>Ajuste vale só para este evento. Campos automáticos: {"{nome} {titulo} {data} {dia_semana} {horario} {local} {vagas} {link}"}</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
               <textarea style={{ ...ui.input, minHeight: 340, fontFamily: "inherit", lineHeight: 1.5 }} value={editando.texto} onChange={(ev) => setEditando({ ...editando, texto: ev.target.value })} />
-              <div><div className="pg-m" style={{ marginBottom: 6 }}>Como chega (exemplo com o nome Ana)</div><div className="pg-prev">{preencher(editando.texto, editando.e)}</div></div>
+              <div><div className="pg-m" style={{ marginBottom: 6 }}>Como chega (exemplo com o nome Ana)</div>
+                <div className="pg-prev">
+                  {editando.midia && (editando.midia.tipo.startsWith("image/")
+                    ? <img src={editando.midia.url} alt="" style={{ display: "block", width: "100%", borderRadius: 8, marginBottom: 10 }} />
+                    : <div style={{ background: "#1f2c34", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>📎 {editando.midia.nome}</div>)}
+                  {preencher(editando.texto, editando.e)}
+                </div>
+              </div>
+            </div>
+            <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <b style={{ fontSize: 13.5 }}>Imagem ou arquivo junto da mensagem:</b>
+              <span className="pg-m">{editando.midia ? editando.midia.nome : "nenhum"}</span>
+              {(editando.e.midias || []).filter((x) => x.url !== editando.midia?.url).map((x) => (
+                <button key={x.url} className="pg-sw" onClick={() => setEditando({ ...editando, midia: x })}>Usar {x.nome}</button>
+              ))}
+              <label className="pg-sw">{editando.enviando ? "Enviando..." : "Enviar outro arquivo"}
+                <input type="file" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) anexar(f); ev.target.value = ""; }} />
+              </label>
+              {editando.midia && <button className="pg-sw" onClick={() => setEditando({ ...editando, midia: null })}>Tirar</button>}
+              {aviso && <span className="pg-falta">{aviso}</span>}
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14 }}>
               <button style={ui.botaoSecundario} onClick={() => setEditando(null)}>Fechar</button>
               {ajuste(editando.e.id, editando.m.chave)?.texto && <button style={ui.botaoSecundario} onClick={async () => { await salvarAjuste(editando.e, editando.m, { texto: null }); setEditando(null); }}>Voltar ao texto do fluxo</button>}
-              <button style={ui.botao} onClick={async () => { await salvarAjuste(editando.e, editando.m, { texto: editando.texto === editando.m.texto ? null : editando.texto }); setEditando(null); }}>Salvar para este evento</button>
+              <button style={ui.botao} onClick={async () => {
+                const sugerida = midiaDa(editando.m, editando.e, undefined);
+                const md = editando.midia;
+                const igualSugerida = (md?.url || null) === (sugerida?.url || null);
+                await salvarAjuste(editando.e, editando.m, {
+                  texto: editando.texto === editando.m.texto ? null : editando.texto,
+                  midia_url: igualSugerida ? null : md?.url || null, midia_nome: igualSugerida ? null : md?.nome || null, midia_tipo: igualSugerida ? null : md?.tipo || null,
+                  sem_midia: !md && !!sugerida,
+                });
+                setEditando(null); alertar("");
+              }}>Salvar para este evento</button>
             </div>
           </div>
         </div>

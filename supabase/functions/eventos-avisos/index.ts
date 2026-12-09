@@ -43,16 +43,26 @@ export function mensagem(tipo: string, e: Evento, nome: string | null): string {
   }
 }
 
-async function enviarTexto(telefone: string, texto: string): Promise<{ ok: boolean; erro?: string }> {
+type Midia = { url: string; nome: string; tipo: string };
+// Com mídia: imagem e vídeo vão com o texto como legenda; outro arquivo (PDF etc.) vai como documento e o texto logo depois.
+async function enviarTexto(telefone: string, texto: string, midia?: Midia | null): Promise<{ ok: boolean; erro?: string }> {
   const inst = Deno.env.get("ZAPI_INSTANCE_ID"), tok = Deno.env.get("ZAPI_TOKEN"), cli = Deno.env.get("ZAPI_CLIENT_TOKEN");
   if (!inst || !tok || !cli) return { ok: false, erro: "credenciais da Z-API não configuradas" };
   const grupo = /-group$|@g\.us$/.test(telefone.trim()); // id de grupo do WhatsApp vai como está
   const phone = grupo ? telefone.trim() : telefoneZapi(telefone);
   if (!grupo && phone.length < 12) return { ok: false, erro: "sem WhatsApp no cadastro" };
   try {
-    const r = await fetch(`https://api.z-api.io/instances/${inst}/token/${tok}/send-text`, {
-      method: "POST", headers: { "Content-Type": "application/json", "Client-Token": cli }, body: JSON.stringify({ phone, message: texto }),
-    });
+    const base = `https://api.z-api.io/instances/${inst}/token/${tok}`;
+    const post = (rota: string, corpo: unknown) => fetch(`${base}/${rota}`, { method: "POST", headers: { "Content-Type": "application/json", "Client-Token": cli }, body: JSON.stringify(corpo) });
+    let r: Response;
+    if (midia?.tipo.startsWith("image/")) r = await post("send-image", { phone, image: midia.url, caption: texto });
+    else if (midia?.tipo.startsWith("video/")) r = await post("send-video", { phone, video: midia.url, caption: texto });
+    else if (midia) {
+      const ext = (midia.nome.split(".").pop() || "pdf").toLowerCase();
+      const d = await post(`send-document/${ext}`, { phone, document: midia.url, fileName: midia.nome });
+      if (!d.ok) return { ok: false, erro: `z-api documento ${d.status}` };
+      r = await post("send-text", { phone, message: texto });
+    } else r = await post("send-text", { phone, message: texto });
     return r.ok ? { ok: true } : { ok: false, erro: `z-api ${r.status}` };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : String(e) };
@@ -67,7 +77,7 @@ async function avisar(tipo: string, e: Evento, userId: string) {
   return { user_id: userId, ...r };
 }
 
-const CAMPOS = "id, trilha, titulo, quando, dia_semana, local, vagas, data_inicio, hora_inicio, hora_fim, vagas_abrem_em, inscricoes_abertas";
+const CAMPOS = "id, trilha, titulo, quando, dia_semana, local, vagas, data_inicio, hora_inicio, hora_fim, vagas_abrem_em, inscricoes_abertas, midias";
 
 // ---------- Fluxo programado (Trello) ----------
 type Modelo = { trilha: string; chave: string; ordem: number; gatilho: string; dias: number | null; hora: string | null; publico: string; texto: string; ativo: boolean };
@@ -81,11 +91,16 @@ function preencher(t: string, e: Evento, nome: string | null) {
     .replaceAll("{dia_semana}", e.dia_semana || "").replaceAll("{horario}", horario(e)).replaceAll("{local}", e.local || "")
     .replaceAll("{vagas}", e.vagas ? String(e.vagas) : "").replaceAll("{link}", LINK);
 }
-async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string })[]> {
+async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string; midia: Midia | null })[]> {
   const { data: ms } = await db.from("evento_msg_modelos").select("*").eq("trilha", (e as Reg).trilha).eq("ativo", true).order("ordem");
-  const { data: aj } = await db.from("evento_msgs").select("chave, texto, ativo").eq("evento_id", e.id);
+  const { data: aj } = await db.from("evento_msgs").select("chave, texto, ativo, midia_url, midia_nome, midia_tipo, sem_midia").eq("evento_id", e.id);
   const a = Object.fromEntries((aj || []).map((x: Reg) => [x.chave, x]));
-  return ((ms || []) as Modelo[]).filter((m) => a[m.chave]?.ativo !== false).map((m) => ({ ...m, textoFinal: a[m.chave]?.texto || m.texto }));
+  const arte = (((e as Reg).midias || []) as Midia[]).find((x) => (x.tipo || "").startsWith("image/")) || null;
+  return ((ms || []) as Modelo[]).filter((m) => a[m.chave]?.ativo !== false).map((m) => {
+    const x = a[m.chave];
+    const midia = x?.sem_midia ? null : x?.midia_url ? { url: x.midia_url, nome: x.midia_nome || "arquivo", tipo: x.midia_tipo || "" } : (m as Reg).usa_arte ? arte : null;
+    return { ...m, textoFinal: x?.texto || m.texto, midia };
+  });
 }
 // Registro de cada envio (evita mandar duas vezes a mesma mensagem para a mesma pessoa/grupo).
 async function jaEnviado(evento: string, chave: string, destino: string) {
@@ -99,12 +114,12 @@ async function grupoMembros(): Promise<string | null> {
   const { data } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
   return data?.valor ? String(data.valor).trim() : null;
 }
-async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string }) {
+async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; midia: Midia | null }) {
   const out: unknown[] = [];
   if (m.publico === "grupo") {
     if (await jaEnviado(e.id, m.chave, "grupo")) return out;
     const g = await grupoMembros();
-    const r = g ? await enviarTexto(g, preencher(m.textoFinal, e, null)) : { ok: false, erro: "grupo de membros não configurado" };
+    const r = g ? await enviarTexto(g, preencher(m.textoFinal, e, null), m.midia) : { ok: false, erro: "grupo de membros não configurado" };
     await registrar(e.id, m.chave, "grupo", r); out.push({ evento: e.id, chave: m.chave, grupo: true, ...r });
     await db.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, status: r.ok ? "enviada" : "falhou", enviado_em: new Date().toISOString(), enviados: r.ok ? 1 : 0, erro: r.erro || null }, { onConflict: "evento_id,chave" });
     return out;
@@ -114,7 +129,7 @@ async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string }) {
   for (const p of conf || []) {
     if (await jaEnviado(e.id, m.chave, p.user_id)) continue;
     const { data: mb } = await db.from("membros").select("nome, telefone_whatsapp").eq("auth_user_id", p.user_id).eq("ativo", true).maybeSingle();
-    const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome)) : { ok: false, erro: "sem WhatsApp no cadastro" };
+    const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome), m.midia) : { ok: false, erro: "sem WhatsApp no cadastro" };
     await registrar(e.id, m.chave, p.user_id, r); if (r.ok) n++;
     out.push({ evento: e.id, chave: m.chave, ...r });
   }
@@ -181,7 +196,7 @@ async function confirmacaoProgramada(e: Evento, userId: string) {
   if (!m) return { ok: true, sem_mensagem: true };
   if (await jaEnviado(e.id, m.chave, userId)) return { ok: true, ja_enviada: true };
   const { data: mb } = await db.from("membros").select("nome, telefone_whatsapp").eq("auth_user_id", userId).eq("ativo", true).maybeSingle();
-  const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome)) : { ok: false, erro: "sem WhatsApp no cadastro" };
+  const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome), m.midia) : { ok: false, erro: "sem WhatsApp no cadastro" };
   await registrar(e.id, m.chave, userId, r);
   return r;
 }

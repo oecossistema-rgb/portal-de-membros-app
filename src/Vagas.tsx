@@ -162,10 +162,8 @@ export function AcaoVaga({ e, estado, acoes, grande, botao, botao2 }: {
     case "em_breve":
       return (
         <div className={cls}>
+          {/* "Me avise" removido (09/12/2026, Rodrigo): o membro é avisado pelo fluxo de mensagens do evento, não por opção dele. */}
           <span className="vg-selo neutro">Vagas abrem {quandoAbre(v!.abre_em!)}{v?.vagas ? ` · apenas ${v.vagas} vagas` : ""}</span>
-          {v?.minha === "aviso"
-            ? <div className="vg-linha"><span className="vg-selo ok">✓ Vamos te avisar no WhatsApp</span><button className="vg-link" onClick={() => acoes.onLista?.(e, "aviso", false)}>Desfazer</button></div>
-            : <button className={botao} onClick={() => acoes.onLista?.(e, "aviso", true)} disabled={!acoes.onLista}>Me avise quando abrir</button>}
         </div>
       );
     case "aberto":

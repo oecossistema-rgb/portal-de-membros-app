@@ -3,12 +3,16 @@
 //   { tipo: "confirmado" | "promovido", evento_id, user_id }  -> na hora em que a vaga é garantida
 //   { varredura: true }  -> a cada 5 min: "as vagas abriram" (para quem pediu aviso) e lembrete na véspera (para os confirmados)
 // Credenciais da Z-API: ZAPI_INSTANCE_ID, ZAPI_TOKEN, ZAPI_CLIENT_TOKEN (as mesmas da aprovação de acesso).
+// 09/12/2026: fluxo do Trello (WhatsApp › Programadas). Quando portal_config.mensagens_programadas.envio = true,
+// as mensagens seguem os modelos de evento_msg_modelos (com o ajuste de cada evento em evento_msgs) e as antigas
+// "vaga garantida", "é amanhã" e "vagas abriram" deixam de sair (sem duplicar). "Abriu uma vaga" (fila) continua.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const resp = (s: number, c: unknown) => new Response(JSON.stringify(c), { status: s, headers: { "Content-Type": "application/json" } });
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const PORTAL = "portal.oecossistemabusiness.com";
 
+type Reg = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Evento = { id: string; titulo: string; quando: string; dia_semana: string | null; local: string | null; vagas: number | null; data_inicio: string; hora_inicio?: string | null; hora_fim?: string | null };
 
 export function telefoneZapi(bruto: string): string {
@@ -42,8 +46,9 @@ export function mensagem(tipo: string, e: Evento, nome: string | null): string {
 async function enviarTexto(telefone: string, texto: string): Promise<{ ok: boolean; erro?: string }> {
   const inst = Deno.env.get("ZAPI_INSTANCE_ID"), tok = Deno.env.get("ZAPI_TOKEN"), cli = Deno.env.get("ZAPI_CLIENT_TOKEN");
   if (!inst || !tok || !cli) return { ok: false, erro: "credenciais da Z-API não configuradas" };
-  const phone = telefoneZapi(telefone);
-  if (phone.length < 12) return { ok: false, erro: "sem WhatsApp no cadastro" };
+  const grupo = /-group$|@g\.us$/.test(telefone.trim()); // id de grupo do WhatsApp vai como está
+  const phone = grupo ? telefone.trim() : telefoneZapi(telefone);
+  if (!grupo && phone.length < 12) return { ok: false, erro: "sem WhatsApp no cadastro" };
   try {
     const r = await fetch(`https://api.z-api.io/instances/${inst}/token/${tok}/send-text`, {
       method: "POST", headers: { "Content-Type": "application/json", "Client-Token": cli }, body: JSON.stringify({ phone, message: texto }),
@@ -62,7 +67,99 @@ async function avisar(tipo: string, e: Evento, userId: string) {
   return { user_id: userId, ...r };
 }
 
-const CAMPOS = "id, titulo, quando, dia_semana, local, vagas, data_inicio, hora_inicio, hora_fim";
+const CAMPOS = "id, trilha, titulo, quando, dia_semana, local, vagas, data_inicio, hora_inicio, hora_fim, vagas_abrem_em, inscricoes_abertas";
+
+// ---------- Fluxo programado (Trello) ----------
+type Modelo = { trilha: string; chave: string; ordem: number; gatilho: string; dias: number | null; hora: string | null; publico: string; texto: string; ativo: boolean };
+const LINK = "portal.oecossistemabusiness.com/#agenda";
+async function cfgProgramadas(): Promise<{ envio: boolean; ligado_em?: string }> {
+  const { data } = await db.from("portal_config").select("valor").eq("chave", "mensagens_programadas").maybeSingle();
+  try { const v = typeof data?.valor === "string" ? JSON.parse(data.valor) : data?.valor; return { envio: !!v?.envio, ligado_em: v?.ligado_em }; } catch { return { envio: false }; }
+}
+function preencher(t: string, e: Evento, nome: string | null) {
+  return t.replaceAll("{nome}", primeiro(nome) || "").replaceAll("{titulo}", e.titulo).replaceAll("{data}", e.quando || "")
+    .replaceAll("{dia_semana}", e.dia_semana || "").replaceAll("{horario}", horario(e)).replaceAll("{local}", e.local || "")
+    .replaceAll("{vagas}", e.vagas ? String(e.vagas) : "").replaceAll("{link}", LINK);
+}
+async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string })[]> {
+  const { data: ms } = await db.from("evento_msg_modelos").select("*").eq("trilha", (e as Reg).trilha).eq("ativo", true).order("ordem");
+  const { data: aj } = await db.from("evento_msgs").select("chave, texto, ativo").eq("evento_id", e.id);
+  const a = Object.fromEntries((aj || []).map((x: Reg) => [x.chave, x]));
+  return ((ms || []) as Modelo[]).filter((m) => a[m.chave]?.ativo !== false).map((m) => ({ ...m, textoFinal: a[m.chave]?.texto || m.texto }));
+}
+// Registro de cada envio (evita mandar duas vezes a mesma mensagem para a mesma pessoa/grupo).
+async function jaEnviado(evento: string, chave: string, destino: string) {
+  const { data } = await db.from("evento_msg_envios").select("evento_id").eq("evento_id", evento).eq("chave", chave).eq("destino", destino).maybeSingle();
+  return !!data;
+}
+async function registrar(evento: string, chave: string, destino: string, r: { ok: boolean; erro?: string }) {
+  await db.from("evento_msg_envios").insert({ evento_id: evento, chave, destino, ok: r.ok, erro: r.erro || null });
+}
+async function grupoMembros(): Promise<string | null> {
+  const { data } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
+  return data?.valor ? String(data.valor).trim() : null;
+}
+async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string }) {
+  const out: unknown[] = [];
+  if (m.publico === "grupo") {
+    if (await jaEnviado(e.id, m.chave, "grupo")) return out;
+    const g = await grupoMembros();
+    const r = g ? await enviarTexto(g, preencher(m.textoFinal, e, null)) : { ok: false, erro: "grupo de membros não configurado" };
+    await registrar(e.id, m.chave, "grupo", r); out.push({ evento: e.id, chave: m.chave, grupo: true, ...r });
+    await db.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, status: r.ok ? "enviada" : "falhou", enviado_em: new Date().toISOString(), enviados: r.ok ? 1 : 0, erro: r.erro || null }, { onConflict: "evento_id,chave" });
+    return out;
+  }
+  const { data: conf } = await db.from("presencas").select("user_id").eq("evento_id", e.id);
+  let n = 0;
+  for (const p of conf || []) {
+    if (await jaEnviado(e.id, m.chave, p.user_id)) continue;
+    const { data: mb } = await db.from("membros").select("nome, telefone_whatsapp").eq("auth_user_id", p.user_id).eq("ativo", true).maybeSingle();
+    const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome)) : { ok: false, erro: "sem WhatsApp no cadastro" };
+    await registrar(e.id, m.chave, p.user_id, r); if (r.ok) n++;
+    out.push({ evento: e.id, chave: m.chave, ...r });
+  }
+  if ((conf || []).length) await db.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, status: "enviada", enviado_em: new Date().toISOString(), enviados: n }, { onConflict: "evento_id,chave" });
+  return out;
+}
+// Momento em que cada mensagem com data deve sair (null = depende de outra coisa).
+function momento(m: Modelo, e: Evento): Date | null {
+  const hora = (m.hora || "09:00").slice(0, 5);
+  if (m.gatilho === "dias_antes") return new Date(new Date(`${e.data_inicio}T${hora}:00-03:00`).getTime() - (m.dias || 0) * 864e5);
+  const abre = (e as Reg).vagas_abrem_em ? new Date((e as Reg).vagas_abrem_em) : null;
+  if (m.gatilho === "abertura") return abre;
+  if (m.gatilho === "antes_abertura") return abre ? new Date(abre.getTime() - (m.dias || 1) * 864e5) : null;
+  return null;
+}
+async function varreduraProgramada(ligadoEm?: string) {
+  const feitos: unknown[] = [];
+  const agora = new Date();
+  const desde = ligadoEm ? new Date(ligadoEm) : agora;
+  const janela = 6 * 3600e3; // mensagem que "venceu" há mais de 6 h não sai atrasada
+  const { data: evs } = await db.from("eventos").select(CAMPOS).eq("ativo", true).gte("data_inicio", hojeBahia());
+  for (const e of (evs || []) as Evento[]) {
+    const ms = await modelosDo(e);
+    const { count: conf } = await db.from("presencas").select("id", { count: "exact", head: true }).eq("evento_id", e.id);
+    const v = (e as Reg).vagas as number | null;
+    for (const m of ms) {
+      if (m.gatilho === "ao_confirmar") continue; // sai na hora da confirmação
+      let devido = false;
+      if (m.gatilho === "ultimas_vagas") devido = !!v && (conf || 0) >= v - 2 && (conf || 0) < v;
+      else if (m.gatilho === "encerradas") devido = !!v && (conf || 0) >= v;
+      else { const t = momento(m, e); devido = !!t && t <= agora && t >= desde && agora.getTime() - t.getTime() <= janela; }
+      if (devido) feitos.push(...(await enviarProgramada(e, m)));
+    }
+  }
+  return feitos;
+}
+async function confirmacaoProgramada(e: Evento, userId: string) {
+  const m = (await modelosDo(e)).find((x) => x.gatilho === "ao_confirmar");
+  if (!m) return { ok: true, sem_mensagem: true };
+  if (await jaEnviado(e.id, m.chave, userId)) return { ok: true, ja_enviada: true };
+  const { data: mb } = await db.from("membros").select("nome, telefone_whatsapp").eq("auth_user_id", userId).eq("ativo", true).maybeSingle();
+  const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome)) : { ok: false, erro: "sem WhatsApp no cadastro" };
+  await registrar(e.id, m.chave, userId, r);
+  return r;
+}
 const hojeBahia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
 const horaBahia = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bahia", hour: "2-digit", hour12: false }).format(new Date()));
 const amanha = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
@@ -110,10 +207,13 @@ Deno.serve(async (req) => {
     const e: Evento = { id: "x", titulo: "Growth Session", quando: "16 de Dezembro de 2026", dia_semana: "Quarta-feira", local: null, vagas: 5, data_inicio: "2026-12-16", hora_inicio: "19:00", hora_fim: "22:00" };
     return resp(200, Object.fromEntries(["confirmado", "promovido", "abertura", "lembrete"].map((t) => [t, mensagem(t, e, "Rodrigo Aureliano")])));
   }
-  if (c.varredura) return resp(200, { feitos: await varredura() });
+  const prog = await cfgProgramadas();
+  if (c.varredura) return resp(200, { feitos: prog.envio ? await varreduraProgramada(prog.ligado_em) : await varredura() });
   if ((c.tipo === "confirmado" || c.tipo === "promovido") && c.evento_id && c.user_id) {
     const { data: e } = await db.from("eventos").select(CAMPOS).eq("id", c.evento_id).maybeSingle();
     if (!e) return resp(404, { erro: "evento não encontrado" });
+    // Com o fluxo do Trello ligado, a confirmação usa o texto do fluxo; "abriu uma vaga" (fila) segue igual.
+    if (c.tipo === "confirmado" && prog.envio) return resp(200, await confirmacaoProgramada(e as Evento, c.user_id));
     return resp(200, await avisar(c.tipo, e as Evento, c.user_id));
   }
   return resp(400, { erro: "pedido inválido" });

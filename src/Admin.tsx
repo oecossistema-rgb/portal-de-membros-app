@@ -613,7 +613,7 @@ function AdminEventos() {
           </div>
           <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "0 0 12px", lineHeight: 1.45 }}>
             Vagas em branco = sem limite. Abertura em branco = vagas já abertas. Quando lotar, as vagas fecham sozinhas e os próximos entram na fila de espera;
-            se alguém cancelar, o 1º da fila entra automaticamente e recebe aviso no WhatsApp. Quem pediu "me avise" recebe mensagem na hora da abertura.
+            se alguém cancelar, o 1º da fila entra automaticamente e recebe aviso no WhatsApp.
           </div>
           <label style={ui.label}>Vídeo do evento (aparece depois que o evento acontece)</label>
           <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>

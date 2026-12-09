@@ -466,7 +466,8 @@ function AdminEventos() {
   function mudarData(iso: string) {
     if (!editando) return;
     const { quando, dia } = dataPorExtenso(iso);
-    setEditando({ ...editando, data_inicio: iso, quando: editando.id ? editando.quando || quando : quando, dia_semana: editando.id ? editando.dia_semana || dia : dia });
+    // A data manda: ao trocar a data, o texto que o membro vê e o dia da semana se atualizam sozinhos (continuam editáveis).
+    setEditando({ ...editando, data_inicio: iso, quando: iso ? quando : editando.quando, dia_semana: iso ? dia : editando.dia_semana });
   }
 
   async function salvar() {

@@ -304,7 +304,7 @@ function Kpi({ icone, valor, rotulo, serie, onClick }: { icone: IconeV; valor: n
 
 // Próximo encontro em destaque na tela inicial (no lugar do gráfico de crescimento), com cara de campanha.
 const TRILHA_ROT: Record<string, string> = { imersao: "Imersão", growth: "Growth Session", conselho: "Reunião de Conselho", "business-day": "Business Day", network: "Network Experience", "network-experience": "Network Experience" };
-function EventoDestaque({ evento, confirmado, acoes, onIr }: { evento?: EventoV; confirmado: boolean; acoes: AcoesVaga; onIr: (id: string) => void }) {
+function EventoDestaque({ evento, confirmado, acoes, onIr, olho = "Próximo encontro" }: { evento?: EventoV; confirmado: boolean; acoes: AcoesVaga; onIr: (id: string) => void; olho?: string }) {
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   if (!evento) return (
     <section className="pv-card pv-destaque" style={{ padding: 26 }}>
@@ -327,7 +327,7 @@ function EventoDestaque({ evento, confirmado, acoes, onIr }: { evento?: EventoV;
       <div className="pv-destaque-corpo">
         <div style={{ minWidth: 0, flex: "1 1 300px" }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span className="pv-destaque-olho">Próximo encontro</span>
+            <span className="pv-destaque-olho">{olho}</span>
             {TRILHA_ROT[evento.trilha] && <span className="pv-chip">{TRILHA_ROT[evento.trilha]}</span>}
           </div>
           <h2 style={{ margin: "10px 0 0", fontSize: 30, lineHeight: 1.1, fontWeight: 750, letterSpacing: -0.6, color: "var(--p-text)" }}>{evento.titulo}</h2>
@@ -410,7 +410,11 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
   const conta = (t: TipoOp) => ops.filter((x) => x.tipo === t).length;
   const top = useMemo(() => [...ops].sort((a, b) => b.forca - a.forca).slice(0, 3), [ops]);
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-  const prox = [...eventos].filter((e) => new Date(`${e.dataOrdenacao}T00:00:00`) >= hoje).sort((a, b) => a.dataOrdenacao.localeCompare(b.dataOrdenacao))[0];
+  const futuros = [...eventos].filter((e) => new Date(`${e.dataOrdenacao}T00:00:00`) >= hoje)
+    .sort((a, b) => a.dataOrdenacao.localeCompare(b.dataOrdenacao) || (a.horaInicio || "").localeCompare(b.horaInicio || ""));
+  const prox = futuros[0];
+  // Todos os encontros do mesmo mês do próximo aparecem juntos na frente (Rodrigo, 09/12/2026).
+  const doMes = prox ? futuros.filter((e) => e.dataOrdenacao.slice(0, 7) === prox.dataOrdenacao.slice(0, 7)) : [];
   const primeiro = (nome || "").trim().split(/\s+/)[0];
 
   const atividades: { icone: IconeV; titulo: string; sub: string }[] = [
@@ -457,13 +461,19 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
 
       {/* Ordem aprovada (27/11/2026): agenda, próximos eventos, expanda suas conexões, ofertas, oportunidades, atividade recente. */}
       <div className="pv-meio">
-        <EventoDestaque evento={prox} confirmado={!!(prox && confirmacoes[prox.id])} acoes={acoes || {}} onIr={onIr} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+          {doMes.length === 0 && <EventoDestaque confirmado={false} acoes={acoes || {}} onIr={onIr} />}
+          {doMes.map((e, i) => (
+            <EventoDestaque key={e.id} evento={e} confirmado={!!confirmacoes[e.id]} acoes={acoes || {}} onIr={onIr}
+              olho={i === 0 ? "Próximo encontro" : `Também em ${new Date(`${e.dataOrdenacao}T00:00:00`).toLocaleDateString("pt-BR", { month: "long" })}`} />
+          ))}
+        </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <section className="pv-card" style={{ padding: 16 }}>
             {titulo("cal", "Próximos Eventos", <button className="pv-link" onClick={() => onIr("agenda")}>Ver calendário <Ic n="seta" t={13} /></button>)}
-            {prox ? (() => { const d = new Date(`${prox.dataOrdenacao}T00:00:00`); return (
-              <div style={{ display: "flex", gap: 12, alignItems: "center", borderRadius: 10, border: `1px solid ${V.borda2}`, padding: 10, background: "var(--p-card2)", position: "relative" }}>
+            {doMes.length ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{doMes.map((prox) => { const d = new Date(`${prox.dataOrdenacao}T00:00:00`); return (
+              <div key={prox.id} style={{ display: "flex", gap: 12, alignItems: "center", borderRadius: 10, border: `1px solid ${V.borda2}`, padding: 10, background: "var(--p-card2)", position: "relative" }}>
                 <div style={{ textAlign: "center", minWidth: 52, borderRight: `1px solid ${V.borda2}`, paddingRight: 10 }}>
                   <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1 }}>{String(d.getDate()).padStart(2, "0")}</div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: V.suave, textTransform: "uppercase", marginTop: 3 }}>{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</div>
@@ -475,7 +485,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
                   <div style={{ fontSize: 11.5, color: "var(--p-text2)", marginTop: 2 }}>{prox.quando}</div>
                 </div>
 
-              </div>); })() : <div style={{ color: V.suave, fontSize: 13 }}>Nenhum evento agendado.</div>}
+              </div>); })}</div> : <div style={{ color: V.suave, fontSize: 13 }}>Nenhum evento agendado.</div>}
           </section>
           <section className="pv-card pv-glow" style={{ padding: 16, display: "flex", gap: 14, alignItems: "center", background: "radial-gradient(120% 120% at 100% 100%, color-mix(in srgb, var(--p-accent) 18%, transparent), rgba(0,0,0,0) 60%), linear-gradient(180deg,var(--p-card),var(--p-card))" }}>
             <span style={{ color: V.verde, filter: `drop-shadow(0 0 8px ${V.verde})` }}><Ic n="foguete" t={34} /></span>

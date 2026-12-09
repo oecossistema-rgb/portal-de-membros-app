@@ -41,6 +41,7 @@ type Membro = {
 
 type Evento = {
   id: string;
+  local?: string | null;
   trilha: string;
   titulo: string;
   quando: string;
@@ -483,6 +484,7 @@ function AdminEventos() {
       data_inicio: editando.data_inicio,
       quando: editando.quando.trim(),
       dia_semana: editando.dia_semana?.trim() || null,
+      local: editando.local?.trim() || null,
       inscricoes_abertas: !!editando.inscricoes_abertas,
       ativo: !!editando.ativo,
       vagas: editando.vagas && editando.vagas > 0 ? Math.round(editando.vagas) : null,
@@ -594,6 +596,9 @@ function AdminEventos() {
           <input style={{ ...ui.input, marginBottom: 12 }} placeholder="Ex.: 13 e 14 de Novembro de 2026" value={editando.quando || ""} onChange={(ev) => setEditando({ ...editando, quando: ev.target.value })} />
           <label style={ui.label}>Dia da semana</label>
           <input style={{ ...ui.input, marginBottom: 12 }} placeholder="Ex.: Sexta e Sábado" value={editando.dia_semana || ""} onChange={(ev) => setEditando({ ...editando, dia_semana: ev.target.value })} />
+          <label style={ui.label}>Local</label>
+          <input style={{ ...ui.input, marginBottom: 12 }} placeholder="Ex.: Escritório do Ecossistema – Hangar Business Park, Torre 7, Sala 208" value={editando.local || ""}
+            onChange={(ev) => setEditando({ ...editando, local: ev.target.value })} />
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <div style={{ flex: "1 1 120px" }}>
               <label style={ui.label}>Vagas</label>

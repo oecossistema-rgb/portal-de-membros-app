@@ -544,6 +544,18 @@ function AdminEventos() {
     setEditando((ed) => (ed ? { ...ed, midias: [...(ed.midias || []), ...novos] } : ed));
   }
 
+  // Excluir evento (09/12/2026). Com inscritos ou fila não exclui: a exclusão apagaria as presenças junto.
+  async function excluirEvento(e: Evento) {
+    setMsg(null);
+    const n = (totais[e.id] || 0) + (filas[e.id] || 0);
+    if (n > 0) { setMsg({ tipo: "erro", texto: `"${e.titulo}" de ${e.quando} tem ${n} membro(s) inscrito(s) ou na fila. Para tirar da agenda sem perder as inscrições, use Editar e desmarque "Visível na agenda".` }); return; }
+    if (!(await confirmar(`Excluir o evento "${e.titulo}" de ${e.quando}?\n\nEle sai da agenda e as mensagens programadas dele deixam de existir. Essa ação não pode ser desfeita.`, { ok: "Excluir", perigo: true }))) return;
+    const { error } = await supabase.from("eventos").delete().eq("id", e.id);
+    if (error) { setMsg({ tipo: "erro", texto: "Não foi possível excluir o evento." }); return; }
+    setMsg({ tipo: "ok", texto: "Evento excluído." });
+    carregar();
+  }
+
   const [indexando, setIndexando] = useState("");
   async function atualizarGaleria(e: Evento) {
     setIndexando(e.id); setMsg(null);
@@ -590,6 +602,7 @@ function AdminEventos() {
             </button>
           )}
           <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando({ ...e }); }}>Editar</button>
+          <button style={{ ...ui.botaoSecundario, color: "var(--p-danger)" }} onClick={() => excluirEvento(e)}>Excluir</button>
         </div>
       ))}
 

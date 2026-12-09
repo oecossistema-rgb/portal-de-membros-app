@@ -5,6 +5,7 @@ import { useLembrar } from "./lembrar";
 import { Abas } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
+import { Programadas } from "./Programadas";
 
 type Publico = { tipo: "todos" | "segmento" | "nao_acessou" | "evento" | "contrato_vencendo" | "lista"; valor?: string; ids?: string[] };
 type MembroMin = { id: string; nome: string; empresa: string | null; foto_url?: string | null; segmento?: string | null; telefone_whatsapp?: string | null };
@@ -76,12 +77,12 @@ const CSS = `
 `;
 
 export function AdminWhatsApp({ onVerPerfil }: { onVerPerfil?: (id: string) => void } = {}) {
-  const [sub, setSub] = useLembrar<"disparos" | "conversas">("wa-sub", "conversas");
+  const [sub, setSub] = useLembrar<"disparos" | "conversas" | "programadas">("wa-sub", "conversas");
   return (
     <div className="wa">
       <style>{CSS}</style>
-      <Abas itens={[["conversas", "Conversas"], ["disparos", "Disparos"]] as const} ativa={sub} onTrocar={setSub} />
-      {sub === "disparos" ? <Disparos /> : <Conversas onVerPerfil={onVerPerfil} />}
+      <Abas itens={[["conversas", "Conversas"], ["disparos", "Disparos"], ["programadas", "Programadas"]] as const} ativa={sub} onTrocar={setSub} />
+      {sub === "disparos" ? <Disparos /> : sub === "programadas" ? <Programadas /> : <Conversas onVerPerfil={onVerPerfil} />}
     </div>
   );
 }

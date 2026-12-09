@@ -11,7 +11,9 @@ const dia = (iso?: string | null) => iso ? new Date(iso.length === 10 ? iso + "T
 
 type Status = "aguardando_envio" | "aguardando_pagamento" | "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "encerrada";
 type Cobranca = { id: string; membro_id: string; contrato_id: string | null; tipo: string; origem: string; status: Status; proximo_vencimento: string | null;
-  ultimo_pagamento_em: string | null; ultimo_valor: number | null; dias_atraso: number; link_enviado_em: string | null; nome?: string; empresa?: string | null };
+  ultimo_pagamento_em: string | null; ultimo_valor: number | null; dias_atraso: number; link_enviado_em: string | null; nome?: string; empresa?: string | null;
+  recebido: number | null; devido: number | null;
+  plano: { valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; forma_pagamento?: string; observacao?: string } | null };
 type Oferta = { id: string; nome: string; tipo: "adesao_mensalidade" | "mensalidade"; valor_mensal: number | null; link_greenn: string; ativo: boolean };
 type Regras = { envio_automatico: boolean; dias_inadimplente: number; lembrete_dias_antes: number };
 
@@ -22,7 +24,7 @@ export const SITUACAO: Record<Status, { nome: string; cor: string; ajuda: string
   inadimplente: { nome: "Inadimplente", cor: "var(--p-danger)", ajuda: "Atraso igual ou maior que o limite das regras." },
   aguardando_envio: { nome: "Aguardando link", cor: "var(--p-muted)", ajuda: "Contrato assinado; o link da assinatura ainda não foi enviado." },
   aguardando_pagamento: { nome: "1º pagamento pendente", cor: "var(--p-muted)", ajuda: "Link enviado; o primeiro pagamento ainda não chegou." },
-  conferir: { nome: "Conferir", cor: "#6b46c1", ajuda: "Contrato antigo: o portal ainda não tem o histórico completo de pagamentos da Greenn. Não é atraso confirmado." },
+  conferir: { nome: "Conferir", cor: "#6b46c1", ajuda: "Contrato antigo: o plano foi lido do contrato e comparado com o que a Greenn recebeu, mas parte dos pagamentos vai por PIX ou boleto direto ao banco, fora da Greenn. Não é atraso confirmado." },
   encerrada: { nome: "Encerrada", cor: "var(--p-faint)", ajuda: "Contrato fora da vigência." },
 };
 const ORDEM: Status[] = ["inadimplente", "vencido", "a_vencer", "conferir", "aguardando_envio", "aguardando_pagamento", "em_dia", "encerrada"];
@@ -84,18 +86,21 @@ function Cobrancas() {
         {filtro !== "todas" && <p className="fi-nota" style={{ marginBottom: 12 }}>{SITUACAO[filtro].ajuda}</p>}
         {vis.length === 0 ? <p className="fi-nota">Nenhuma cobrança nesta situação.</p> : (
           <table className="fi-tab">
-            <thead><tr><th>Membro</th><th>Situação</th><th>Próximo vencimento</th><th>Último pagamento</th><th>Valor</th></tr></thead>
+            <thead><tr><th>Membro</th><th>Situação</th><th>Plano do contrato</th><th>Recebido na Greenn</th><th>Próximo vencimento</th></tr></thead>
             <tbody>{vis.map((x) => (
               <tr key={x.id}>
                 <td><b>{x.nome || "—"}</b>{x.empresa && <div className="fi-nota">{x.empresa}</div>}<div className="fi-nota">{x.tipo === "adesao_mensalidade" ? "Adesão + mensalidade" : "Mensalidade"}{x.origem === "existente" ? " · contrato anterior ao financeiro" : ""}</div></td>
                 <td><span className="fi-sit" style={{ color: SITUACAO[x.status].cor }}>{SITUACAO[x.status].nome}</span>{x.dias_atraso > 0 && x.status !== "conferir" && <div className="fi-nota">{x.dias_atraso} dia(s) de atraso</div>}</td>
+                <td>{x.plano?.valor_mensalidade ? <>
+                  {x.plano.valor_adesao ? <div>Adesão {brl(x.plano.valor_adesao)}</div> : null}
+                  <div>{x.plano.numero_mensalidades || 12}x {brl(x.plano.valor_mensalidade)}</div>
+                  {x.plano.forma_pagamento && <div className="fi-nota">{x.plano.forma_pagamento.slice(0, 70)}</div>}</> : <span className="fi-nota">{x.plano?.forma_pagamento ? x.plano.forma_pagamento.slice(0, 70) : "Plano não lido"}</span>}</td>
+                <td>{brl(x.recebido)}{x.devido != null && <div className="fi-nota">devido até hoje {brl(x.devido)}</div>}<div className="fi-nota">último em {dia(x.ultimo_pagamento_em)}</div></td>
                 <td>{dia(x.proximo_vencimento)}</td>
-                <td>{dia(x.ultimo_pagamento_em)}</td>
-                <td>{brl(x.ultimo_valor)}</td>
               </tr>))}</tbody>
           </table>)}
       </section>
-      <p className="fi-nota">A situação é recalculada a cada pagamento que a Greenn manda e todo dia às 6h10. Contratos assinados a partir de agora entram sozinhos aqui.</p>
+      <p className="fi-nota">O plano de cada contrato é lido do PDF assinado; o recebido vem da Greenn (sincronizada todo dia às 6h). A situação é recalculada a cada pagamento e todo dia às 6h10. Contratos assinados a partir de agora entram sozinhos aqui.</p>
     </>
   );
 }

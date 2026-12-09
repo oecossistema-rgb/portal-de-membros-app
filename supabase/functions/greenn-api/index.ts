@@ -49,6 +49,17 @@ Deno.serve(async (req) => {
       await sql`insert into public.greenn_sincronizacao (acao, resultado) values ('sonda', ${sql.json(out)})`;
       return json({ ok: true });
     }
+    if (c.acao === "sonda2") {
+      const [v1] = await sql`select id, client_id from public.greenn_vendas where client_id is not null order by pago_em desc nulls last limit 1`;
+      const out: Record<string, unknown> = {};
+      for (const p of [`/sales/${v1.id}`, `/clients/${v1.client_id}`, `/clients?page=1&per_page=2`, `/sales?page=1&per_page=2&include=client`, `/customers/${v1.client_id}`]) {
+        const r = await get(p);
+        const err = (r.corpo as { error?: { code?: string; message?: string } })?.error;
+        out[p.replace(/\d+/g, "N")] = { status: r.status, forma: forma(r.corpo), ...(err ? { erro: `${err.code || ""} ${err.message || ""}`.slice(0, 200) } : {}) };
+      }
+      await sql`insert into public.greenn_sincronizacao (acao, resultado) values ('sonda2', ${sql.json(out)})`;
+      return json({ ok: true });
+    }
     if (c.acao === "sincronizar") {
       const inicio = Date.now();
       // Produtos (para saber o nome de cada venda e oferta).
@@ -96,9 +107,26 @@ Deno.serve(async (req) => {
         nV += linhas.length; paginas = pg;
         if (pg >= d.meta.last_page) break;
       }
+      // Detalhe das vendas do Master Business: comprador (só para achar o membro; nada pessoal é guardado),
+      // assinatura e número da cobrança. Respeita o limite de 100 chamadas por minuto da Greenn.
+      const pend = await sql`select id from public.greenn_vendas where produto ilike '%master business%'
+        and (detalhado_em is null or (status not in ('paid','paid_externally','refunded') and detalhado_em < now() - interval '20 hours'))
+        order by criado_em desc nulls last limit 120`;
+      let nDet = 0, nLig = 0;
+      for (const x of pend) {
+        if (Date.now() - inicio > 120_000) break;
+        const r = await get(`/sales/${x.id}`);
+        await new Promise((ok) => setTimeout(ok, 650));
+        if (r.status !== 200) continue;
+        const d = r.corpo as { client?: { email?: string; document?: string; cellphone?: string }; subscription_id?: string | null; charge?: number | null; status?: string };
+        const [m] = await sql`select membro, ligacao from private.membro_por_contato(${d.client?.email ?? null}, ${d.client?.document ?? null}, ${d.client?.cellphone ?? null})`;
+        await sql`update public.greenn_vendas set assinatura_id = ${d.subscription_id ? String(d.subscription_id) : null}, cobranca_num = ${d.charge ?? null},
+          membro_id = coalesce(${m?.membro ?? null}::uuid, membro_id), ligacao = coalesce(${m?.ligacao ?? null}, ligacao), detalhado_em = now() where id = ${x.id}`;
+        nDet++; if (m?.membro) nLig++;
+      }
       const [lig] = await sql`select private.ligar_vendas_greenn() as n`;
       const [cob] = await sql`select private.atualizar_cobrancas() as n`;
-      const resumo = { produtos: Object.keys(produtos).length, ofertas: nOf, vendas: nV, paginas, status, vendas_ligadas_agora: lig.n, cobrancas_recalculadas: cob.n, segundos: Math.round((Date.now() - inicio) / 1000) };
+      const resumo = { produtos: Object.keys(produtos).length, ofertas: nOf, vendas: nV, paginas, status, vendas_detalhadas: nDet, ligadas_pelo_comprador: nLig, vendas_ligadas_agora: lig.n, cobrancas_recalculadas: cob.n, segundos: Math.round((Date.now() - inicio) / 1000) };
       await sql`insert into public.greenn_sincronizacao (acao, resultado) values ('sincronizar', ${sql.json(resumo)})`;
       return json({ ok: true, ...resumo });
     }

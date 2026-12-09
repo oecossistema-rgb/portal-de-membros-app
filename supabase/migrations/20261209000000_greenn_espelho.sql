@@ -2,3 +2,7 @@
 -- private.ligar_vendas_greenn(), private.atualizar_cobranca() conservadora (contrato antigo nunca vira
 -- vencido/inadimplente sozinho; cartão parcelado cobre os meses das parcelas) e rotina diária
 -- greenn-sincronizar (0 9 * * * UTC) chamando a função greenn-api.
+-- Também aplicadas em 08/12/2026: greenn_vendas (assinatura_id, cobranca_num, ligacao, detalhado_em),
+-- private.membro_por_contato(), cobrancas (plano, recebido, devido), public.financeiro_recalcular() (só service_role),
+-- permissões explícitas das tabelas do Financeiro e atualizar_cobranca por valor: plano lido do contrato x recebido
+-- na Greenn; contrato antigo nunca vira vencido/inadimplente sozinho (PIX/boleto fora da Greenn).

@@ -13,6 +13,7 @@ const TIPOS: Record<string, { rotulo: string; plural: string; cor: string }> = {
   "business-day": { rotulo: "Business Day", plural: "Business Day", cor: "var(--p-text)" },
   growth: { rotulo: "Growth Session", plural: "Growth Sessions", cor: "#B8C98A" },
   conselho: { rotulo: "Conselho", plural: "Conselho", cor: "#5B6577" },
+  outros: { rotulo: "Evento", plural: "Outros eventos", cor: "#A08C6A" },
 };
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
@@ -228,7 +229,7 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
 
       <div className="ag-barra">
         <div className="ag-barra-in">
-          {[["todos", "Todos", ordenados.length] as const, ...Object.entries(TIPOS).map(([id, t]) => [id, t.plural, conta(id)] as const)].map(([id, r, n]) => (
+          {[["todos", "Todos", ordenados.length] as const, ...Object.entries(TIPOS).filter(([id]) => id !== "outros" || conta(id) > 0).map(([id, t]) => [id, t.plural, conta(id)] as const)].map(([id, r, n]) => (
             <button key={id} className={`ag-filtro${filtro === id ? " on" : ""}`} onClick={() => setFiltro(id)}>
               {id !== "todos" && <Ponto cor={TIPOS[id].cor} />}
               {r}<span style={{ opacity: 0.55, fontWeight: 600 }}>{n}</span>

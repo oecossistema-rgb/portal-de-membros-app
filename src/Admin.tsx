@@ -70,6 +70,7 @@ const TRILHAS: Record<string, string> = {
   "business-day": "Business Day",
   growth: "Growth Session",
   conselho: "Conselho",
+  outros: "Outros",
 };
 
 const DIAS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
@@ -494,7 +495,9 @@ function AdminEventos() {
     };
     const { error } = editando.id
       ? await supabase.from("eventos").update(dados).eq("id", editando.id)
-      : await supabase.from("eventos").insert({ ...dados, id: `${editando.trilha}-${editando.data_inicio}` });
+      : await supabase.from("eventos").insert({ ...dados, id: editando.trilha === "outros"
+        ? `outros-${editando.data_inicio}-${(editando.titulo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30)}`
+        : `${editando.trilha}-${editando.data_inicio}` });
     if (error) {
       setMsg({ tipo: "erro", texto: error.code === "23505" ? "Já existe um evento dessa trilha nessa data." : "Não foi possível salvar." });
       return;

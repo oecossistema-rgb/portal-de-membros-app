@@ -24,6 +24,7 @@ const ROTINAS: Record<string, { nome: string; limite: number; diaria?: boolean }
   "mentores-alertas": { nome: "Alertas do mentor (1 vez por dia, às 8h)", limite: 1500, diaria: true },
   "reunioes-lembrete": { nome: "Lembretes das reuniões agendadas", limite: 45 },
   "one-reuniao-geral": { nome: "ONE: aviso da Reunião Geral (segundas, 8h50)", limite: 10200, diaria: true },
+  "greenn-sincronizar": { nome: "Financeiro: histórico e ofertas da Greenn (1 vez por dia, às 6h)", limite: 1500, diaria: true },
   "portal-cobrancas": { nome: "Financeiro: situação das cobranças (1 vez por dia, às 6h10)", limite: 1500, diaria: true },
 };
 const SUPABASE_LOGS = "https://supabase.com/dashboard/project/tpsujbvwpqptrzeqcgcb/functions";

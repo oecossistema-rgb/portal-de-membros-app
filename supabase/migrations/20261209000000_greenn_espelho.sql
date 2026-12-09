@@ -1,0 +1,4 @@
+-- Aplicadas pelo painel em 08/12/2026 (registro): greenn_sincronizacao, greenn_ofertas, greenn_vendas,
+-- private.ligar_vendas_greenn(), private.atualizar_cobranca() conservadora (contrato antigo nunca vira
+-- vencido/inadimplente sozinho; cartão parcelado cobre os meses das parcelas) e rotina diária
+-- greenn-sincronizar (0 9 * * * UTC) chamando a função greenn-api.

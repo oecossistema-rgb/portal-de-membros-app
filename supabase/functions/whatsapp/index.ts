@@ -21,7 +21,7 @@ const resp = (s: number, c: unknown) => new Response(JSON.stringify(c), { status
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // deno-lint-ignore no-explicit-any
 type Reg = Record<string, any>;
-type Publico = { tipo: "todos" | "segmento" | "nao_acessou" | "evento" | "contrato_vencendo" | "lista"; valor?: string; ids?: string[] };
+type Publico = { tipo: "grupo" | "todos" | "segmento" | "nao_acessou" | "evento" | "contrato_vencendo" | "lista"; valor?: string; ids?: string[]; nome?: string };
 type Membro = { id: string; nome: string; empresa: string | null; telefone_whatsapp: string | null; whatsapp_sem_disparo: boolean };
 
 // ---------- utilidades ----------
@@ -59,8 +59,9 @@ async function zapiGet(rota: string, tratar: (j: unknown) => unknown): Promise<R
 }
 // Texto, imagem (com legenda) ou documento (com legenda).
 async function enviar(telefone: string, texto: string, midia?: { url?: string | null; tipo?: string | null; nome?: string | null }) {
-  const phone = telefoneZapi(telefone);
-  if (phone.length < 12) return { ok: false, erro: "WhatsApp inválido" };
+  const grupo = /-group$|@g\.us$/.test(telefone.trim()); // grupo do WhatsApp: o id vai como está
+  const phone = grupo ? telefone.trim() : telefoneZapi(telefone);
+  if (!grupo && phone.length < 12) return { ok: false, erro: "WhatsApp inválido" };
   if (midia?.url && midia.tipo === "imagem") return await zapi("send-image", { phone, image: midia.url, caption: texto });
   if (midia?.url && midia.tipo === "documento") {
     const ext = (midia.nome || midia.url).split("?")[0].split(".").pop()?.toLowerCase() || "pdf";
@@ -204,16 +205,18 @@ async function fila(): Promise<Reg> {
       await db.from("wa_disparos").update({ status: "concluido", concluido_em: new Date().toISOString() }).eq("id", d.id);
       return { concluido: true, enviados };
     }
-    const { data: m } = await db.from("membros").select("nome, empresa, whatsapp_sem_disparo").eq("id", e.membro_id).maybeSingle();
-    if (!m || m.whatsapp_sem_disparo) {
+    // Envio para grupo (sem membro): o texto vai sem personalização.
+    const { data: m } = e.membro_id ? await db.from("membros").select("nome, empresa, whatsapp_sem_disparo").eq("id", e.membro_id).maybeSingle() : { data: { nome: "", empresa: "" } };
+    if (e.membro_id && (!m || m.whatsapp_sem_disparo)) {
       await db.from("wa_envios").update({ status: "pulado", motivo: "pediu para não receber (SAIR)" }).eq("id", e.id);
       continue;
     }
-    const texto = personalizar(d.texto, m as Membro);
+    const texto = e.membro_id ? personalizar(d.texto, m as Membro) : d.texto;
     const r = await enviar(e.telefone, texto, { url: d.midia_url, tipo: d.midia_tipo, nome: d.midia_nome });
     const quando = new Date().toISOString();
     await db.from("wa_envios").update(r.ok ? { status: "enviado", zapi_id: r.id || null, enviado_em: quando } : { status: "falha", motivo: r.erro }).eq("id", e.id);
-    if (r.ok) {
+    if (r.ok && !e.membro_id) enviados++;
+    if (r.ok && e.membro_id) {
       // upsert: se a cópia da Z-API chegou antes, esta linha corrige origem e autor.
       await db.from("wa_mensagens").upsert({ membro_id: e.membro_id, direcao: "saida", texto, midia_url: d.midia_url, midia_tipo: d.midia_tipo,
         zapi_id: r.id || null, status: "enviado", origem: "disparo", enviado_por: d.criado_por, momento: quando, lida: true }, { onConflict: "zapi_id" });
@@ -357,23 +360,50 @@ Deno.serve(async (req) => {
     const admin = await souAdmin(req);
     if (!admin) return resp(401, { erro: "somente administradores" });
 
+    // Grupos do WhatsApp do número do portal (para escolher o destino de um disparo).
+    if (c.acao === "grupos") {
+      const r = await zapiGet("chats?page=1&pageSize=300", (j) => (Array.isArray(j) ? j : []).filter((x: Reg) => x.isGroup).map((x: Reg) => ({ id: x.phone, nome: x.name || x.phone })));
+      if (r.erro) return resp(502, { erro: "Não foi possível ler os grupos do WhatsApp." });
+      const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
+      return resp(200, { grupos: ((r.dados || []) as Reg[]).sort((a, b) => String(a.nome).localeCompare(String(b.nome))), padrao: (cfg?.valor || "").trim() || null });
+    }
+    if (c.acao === "publico" && c.publico?.tipo === "grupo") return resp(200, { total: c.publico?.valor ? 1 : 0, recebem: [], fora: [], grupo: true });
     if (c.acao === "publico") {
       const p = await montarPublico(c.publico || { tipo: "todos" });
       return resp(200, { total: p.recebem.length, recebem: p.recebem.map((m) => ({ id: m.id, nome: m.nome, empresa: m.empresa })), fora: p.fora });
     }
-    const midia = c.midia_url ? { url: String(c.midia_url), tipo: c.midia_tipo === "documento" ? "documento" : "imagem", nome: c.midia_nome ? String(c.midia_nome).slice(0, 120) : null } : null;
+    const midia = c.midia_url ? { url: String(c.midia_url), tipo: c.midia_tipo === "documento" || (String(c.midia_tipo || "").includes("/") && !String(c.midia_tipo).startsWith("image/")) ? "documento" : "imagem", nome: c.midia_nome ? String(c.midia_nome).slice(0, 120) : null } : null;
     if (c.acao === "teste") {
       if (!c.texto?.trim() && !midia) return resp(400, { erro: "escreva a mensagem" });
       if (!admin.telefone_whatsapp) return resp(409, { erro: "Seu cadastro está sem WhatsApp para receber o teste." });
       const r = await enviar(admin.telefone_whatsapp, personalizar(String(c.texto || ""), admin as Membro), midia || undefined);
       return resp(r.ok ? 200 : 502, r.ok ? { ok: true } : { erro: r.erro });
     }
+    // Teste para a equipe (09/12/2026): manda a mensagem para quem a equipe escolher (pessoas da equipe ou um número digitado).
+    // O texto já vem pronto da tela; {nome} vira o primeiro nome de quem recebe.
+    if (c.acao === "teste_equipe") {
+      if (!c.texto?.trim() && !midia) return resp(400, { erro: "escreva a mensagem" });
+      const ids: string[] = Array.isArray(c.membro_ids) ? c.membro_ids.slice(0, 10) : [];
+      const { data: eq } = ids.length ? await db.from("membros").select("id, nome, telefone_whatsapp").in("id", ids).or("equipe.eq.true,is_admin.eq.true") : { data: [] };
+      const alvos: { nome: string; tel: string }[] = (eq || []).filter((m: Reg) => m.telefone_whatsapp).map((m: Reg) => ({ nome: m.nome, tel: m.telefone_whatsapp }));
+      const numero = String(c.numero || "").replace(/\D/g, "");
+      if (numero) { if (telefoneZapi(numero).length < 12) return resp(400, { erro: "número inválido" }); alvos.push({ nome: "", tel: numero }); }
+      if (!alvos.length) return resp(400, { erro: "escolha quem recebe o teste" });
+      const res = [];
+      for (const a of alvos) {
+        const r = await enviar(a.tel, String(c.texto || "").replaceAll("{nome}", primeiro(a.nome) || ""), midia || undefined);
+        res.push({ nome: a.nome || "número digitado", ok: r.ok, erro: r.erro });
+      }
+      return resp(200, { ok: res.every((x) => x.ok), resultado: res });
+    }
     if (c.acao === "disparar") {
       const texto = String(c.texto || "").trim();
       if (!texto && !midia) return resp(400, { erro: "escreva a mensagem" });
       if (texto.length > 4000) return resp(400, { erro: "mensagem longa demais" });
-      const p = await montarPublico(c.publico || { tipo: "todos" });
-      if (!p.recebem.length) return resp(409, { erro: "ninguém para receber nesse público" });
+      const paraGrupo = c.publico?.tipo === "grupo";
+      if (paraGrupo && !/-group$|@g\.us$/.test(String(c.publico?.valor || ""))) return resp(400, { erro: "escolha o grupo" });
+      const p = paraGrupo ? { recebem: [], fora: [] } : await montarPublico(c.publico || { tipo: "todos" });
+      if (!paraGrupo && !p.recebem.length) return resp(409, { erro: "ninguém para receber nesse público" });
       const agendado = c.agendado_para ? new Date(c.agendado_para) : null;
       if (agendado && isNaN(agendado.getTime())) return resp(400, { erro: "data do agendamento inválida" });
       const futuro = agendado && agendado.getTime() > Date.now() + 60e3;
@@ -383,6 +413,10 @@ Deno.serve(async (req) => {
         agendado_para: futuro ? agendado!.toISOString() : null, criado_por: admin.id, proximo_envio_em: futuro ? agendado!.toISOString() : new Date().toISOString(),
       }).select("id").single();
       if (error || !d) return resp(500, { erro: error?.message || "não foi possível criar o disparo" });
+      if (paraGrupo) {
+        await db.from("wa_envios").insert({ disparo_id: d.id, membro_id: null, telefone: String(c.publico.valor) });
+        return resp(200, { ok: true, id: d.id, total: 1, grupo: true, agendado: !!futuro });
+      }
       // Sem repetição: quem recebeu a mesma mensagem nas últimas 24h fica de fora.
       const desde = new Date(Date.now() - 864e5).toISOString();
       const { data: rec } = await db.from("wa_disparos").select("id").eq("texto", texto || " ").neq("id", d.id).gte("criado_em", desde);

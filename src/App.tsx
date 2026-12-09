@@ -841,7 +841,7 @@ function PortalConteudo({ membro, onSair }) {
   useEffect(() => {
     supabase
       .from("eventos")
-      .select("id, trilha, titulo, quando, dia_semana, data_inicio, inscricoes_abertas, local, galeria, video_url, video_previa_url, hora_inicio, hora_fim")
+      .select("id, trilha, titulo, quando, dia_semana, data_inicio, inscricoes_abertas, local, galeria, video_url, video_previa_url, hora_inicio, hora_fim, midias")
       .eq("ativo", true)
       .order("data_inicio")
       .then(({ data }) => {
@@ -860,6 +860,7 @@ function PortalConteudo({ membro, onSair }) {
             videoPrevia: e.video_previa_url,
             horaInicio: e.hora_inicio,
             horaFim: e.hora_fim,
+            arte: ((e.midias || []) as { url: string; tipo: string }[]).find((m) => (m.tipo || "").startsWith("image/"))?.url || null,
           }))
         );
         setCarregandoEventos(false);

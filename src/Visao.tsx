@@ -82,6 +82,11 @@ export const CSS_V = `
 .pv-destaque-mes{ font-size:14px; font-weight:700; letter-spacing:.2em; color:var(--p-accent-text); margin-top:4px }
 .pv-destaque-falta{ margin-top:12px; font-size:13px; color:var(--p-text2); padding-top:10px; border-top:1px solid var(--p-line) }
 .pv-destaque-falta strong{ color:var(--p-text); font-size:15px }
+.pv-destaque-arte{ flex:0 0 auto; width:300px; display:flex; flex-direction:column; gap:10px }
+.pv-destaque-arte img{ display:block; width:100%; max-height:300px; object-fit:contain; border-radius:10px; background:var(--p-hover) }
+.pv-destaque-arte-data{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:var(--p-text2) }
+.pv-destaque-arte-data b{ font-size:15px; color:var(--p-text); letter-spacing:.04em }
+@media (max-width:640px){ .pv-destaque-arte{ width:100% } }
 @media (max-width:640px){ .pv-destaque{ padding:22px 20px } .pv-destaque-data{ width:100%; display:flex; align-items:baseline; justify-content:center; gap:10px; padding:12px } .pv-destaque-dia{ font-size:36px } .pv-destaque-falta{ margin:0; padding:0; border:0 } }
 .pv-ops{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
 .pv-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 18px; border-radius:6px; border:0; background:var(--p-accent); color:var(--p-on-accent); font:inherit; font-weight:600; font-size:14.5px; cursor:pointer; transition:filter .15s, transform .1s }
@@ -271,7 +276,7 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
 type TipoOp = "cliente" | "ajuda" | "parceria" | "afinidade";
 export type Op = { id: string; tipo: TipoOp; motivo: string; forca: number; status: string; gerado_em: string; atualizado_em: string;
   alvo: { nome: string | null; empresa: string | null; segmento: string | null; cidade: string | null; estado: string | null; foto_url: string | null; logo_url: string | null; telefone_whatsapp: string | null } | null };
-export type EventoV = { id: string; titulo: string; quando: string; dataOrdenacao: string; trilha: string; diaSemana?: string; local?: string | null; inscrivel?: boolean; vaga?: VagaInfo; horaInicio?: string | null; horaFim?: string | null };
+export type EventoV = { id: string; titulo: string; quando: string; dataOrdenacao: string; trilha: string; diaSemana?: string; local?: string | null; inscrivel?: boolean; vaga?: VagaInfo; horaInicio?: string | null; horaFim?: string | null; arte?: string | null };
 
 const ROT: Record<TipoOp, string> = { cliente: "Cliente potencial", ajuda: "Solução para você", parceria: "Parceria", afinidade: "Afinidade" };
 const pct = (f: number) => (f >= 3 ? 95 : f === 2 ? 82 : 64);
@@ -316,9 +321,9 @@ function EventoDestaque({ evento, confirmado, acoes, onIr }: { evento?: EventoV;
   return (
     <section className="pv-card pv-destaque">
       <style>{CSS_VAGAS}</style>
-      <svg className="pv-destaque-fundo" viewBox="0 0 600 260" preserveAspectRatio="none" aria-hidden="true">
+      {!evento.arte && <svg className="pv-destaque-fundo" viewBox="0 0 600 260" preserveAspectRatio="none" aria-hidden="true">
         {Array.from({ length: 16 }, (_, i) => <path key={i} d={`M${200 + i * 28} 260 L${250 + i * 24} ${40 + (i % 5) * 14} L${282 + i * 24} 260`} fill="none" stroke="var(--p-accent)" strokeOpacity={0.05 + (i % 3) * 0.035} />)}
-      </svg>
+      </svg>}
       <div className="pv-destaque-corpo">
         <div style={{ minWidth: 0, flex: "1 1 300px" }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -336,11 +341,17 @@ function EventoDestaque({ evento, confirmado, acoes, onIr }: { evento?: EventoV;
             <div><button className="pv-btn2" onClick={() => onIr("agenda")}>Ver agenda completa</button></div>
           </div>
         </div>
-        <div className="pv-destaque-data">
+        {/* Com arte cadastrada no evento: a arte aparece inteira, sem nada escrito por cima; a data vai embaixo dela. */}
+        {evento.arte ? (
+          <div className="pv-destaque-arte">
+            <img src={evento.arte} alt={`Arte do evento ${evento.titulo}`} />
+            <div className="pv-destaque-arte-data"><b>{dia} {mes}</b><span>{quando || <>faltam <strong style={{ color: "var(--p-text)" }}>{dias}</strong> dias</>}</span></div>
+          </div>
+        ) : <div className="pv-destaque-data">
           <div className="pv-destaque-dia">{dia}</div>
           <div className="pv-destaque-mes">{mes}</div>
           <div className="pv-destaque-falta">{quando || <>faltam <strong>{dias}</strong> dias</>}</div>
-        </div>
+        </div>}
       </div>
     </section>
   );

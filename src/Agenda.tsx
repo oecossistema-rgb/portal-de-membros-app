@@ -6,7 +6,7 @@ import { AcaoVaga, CSS_VAGAS, FotosConfirmados, estadoEvento, horario, type Acoe
 // Galeria de fotos e vídeos do evento: pastas do Google Drive compartilhadas por link (nada fica nos nossos servidores).
 export type ItemGaleria = { id: string; nome: string; tipo: "foto" | "video"; dia: string; credito: string; t?: string; c?: string };
 export type Galeria = { pasta?: string; dias: { titulo: string; pastas: { nome: string; id: string }[] }[]; itens?: ItemGaleria[] };
-export type EventoAgenda = { id: string; trilha: string; titulo: string; quando: string; diaSemana: string; dataOrdenacao: string; inscrivel?: boolean; local?: string | null; galeria?: Galeria | null; vaga?: VagaInfo; videoUrl?: string | null; videoPrevia?: string | null; horaInicio?: string | null; horaFim?: string | null };
+export type EventoAgenda = { id: string; trilha: string; titulo: string; quando: string; diaSemana: string; dataOrdenacao: string; inscrivel?: boolean; local?: string | null; galeria?: Galeria | null; vaga?: VagaInfo; videoUrl?: string | null; videoPrevia?: string | null; horaInicio?: string | null; horaFim?: string | null; arte?: string | null };
 
 const TIPOS: Record<string, { rotulo: string; plural: string; cor: string }> = {
   imersao: { rotulo: "Imersão", plural: "Imersões", cor: "#8BAD3F" },

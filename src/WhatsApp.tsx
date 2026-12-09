@@ -7,7 +7,8 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { Programadas } from "./Programadas";
 
-type Publico = { tipo: "todos" | "segmento" | "nao_acessou" | "evento" | "contrato_vencendo" | "lista"; valor?: string; ids?: string[] };
+type Publico = { tipo: "grupo" | "todos" | "segmento" | "nao_acessou" | "evento" | "contrato_vencendo" | "lista"; valor?: string; ids?: string[]; nome?: string };
+export type Grupo = { id: string; nome: string };
 type MembroMin = { id: string; nome: string; empresa: string | null; foto_url?: string | null; segmento?: string | null; telefone_whatsapp?: string | null };
 type Disparo = { id: string; titulo: string; texto: string; status: string; criado_em: string; agendado_para: string | null; iniciado_em: string | null; concluido_em: string | null; midia_tipo: string | null; publico: Publico };
 type Envio = { id: string; disparo_id: string; membro_id: string; status: string; motivo: string | null; enviado_em: string | null };
@@ -58,6 +59,13 @@ const CSS = `
 .wa-bolha small{ display:block; text-align:right; font-size:11px; color:rgba(233,237,239,.6); margin-top:2px }
 .wa-barra{ height:8px; border-radius:6px; background:var(--p-hover); overflow:hidden }
 .wa-barra i{ display:block; height:100%; background:var(--p-accent) }
+.wa-passo{ border-top:1px solid var(--p-line); padding-top:16px; margin-top:4px }
+.wa-passo-t{ display:flex; gap:10px; align-items:center; font-size:15px; font-weight:700; margin-bottom:12px }
+.wa-passo-t i{ font-style:normal; width:24px; height:24px; border-radius:50%; background:var(--p-accent-bg); color:var(--p-accent-text); display:inline-flex; align-items:center; justify-content:center; font-size:12.5px }
+.wa-seg{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px }
+.wa-seg button{ text-align:left; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:8px; padding:10px 12px; font:inherit; cursor:pointer }
+.wa-seg button b{ display:block; font-size:14px } .wa-seg button span{ font-size:12.5px; color:var(--p-muted) }
+.wa-seg button.on{ border-color:var(--p-accent); box-shadow:0 0 0 1px var(--p-accent) inset }
 .wa-lista{ max-height:240px; overflow:auto; border:1px solid var(--p-line); border-radius:10px; padding:6px 10px; font-size:13px }
 .wa-lista div{ padding:4px 0; border-bottom:1px solid var(--p-line) }
 .wa-lista div:last-child{ border-bottom:0 }
@@ -95,6 +103,21 @@ function Disparos() {
   const [disparos, setDisparos] = useState<Disparo[]>([]);
   const [envios, setEnvios] = useState<Envio[]>([]);
   const [publico, setPublico] = useState<Publico>({ tipo: "todos" });
+  const [grupos, setGrupos] = useState<Grupo[] | null>(null);
+  const [grupoPadrao, setGrupoPadrao] = useState<string | null>(null);
+  const paraGrupo = publico.tipo === "grupo";
+  const nomeGrupo = (id?: string) => grupos?.find((g) => g.id === id)?.nome || "grupo";
+  async function irParaGrupo() {
+    if (!grupos) {
+      const r = await chamar({ acao: "grupos" });
+      if (r.erro) { setMsg({ tipo: "erro", texto: r.erro }); return; }
+      setGrupos((r.grupos as Grupo[]) || []); setGrupoPadrao((r.padrao as string) || null);
+      const pad = (r.padrao as string) || undefined;
+      setPublico({ tipo: "grupo", valor: pad, nome: ((r.grupos as Grupo[]) || []).find((g) => g.id === pad)?.nome });
+      return;
+    }
+    setPublico({ tipo: "grupo", valor: grupoPadrao || undefined, nome: grupos.find((g) => g.id === grupoPadrao)?.nome });
+  }
   const [prev, setPrev] = useState<{ total: number; recebem: MembroMin[]; fora: { nome: string; motivo: string }[] } | null>(null);
   const [verLista, setVerLista] = useState(false);
   const [busca, setBusca] = useState("");
@@ -129,6 +152,7 @@ function Disparos() {
   useEffect(() => {
     let vivo = true;
     setPrev(null);
+    if (publico.tipo === "grupo") { setPrev({ total: publico.valor ? 1 : 0, recebem: [], fora: [] }); return; }
     if (publico.tipo === "segmento" && !publico.valor) return;
     if (publico.tipo === "evento" && !publico.valor) return;
     if (publico.tipo === "lista" && !(publico.ids || []).length) { setPrev({ total: 0, recebem: [], fora: [] }); return; }
@@ -150,8 +174,7 @@ function Disparos() {
   async function enviarArquivo(e: ChangeEvent<HTMLInputElement>) {
     const arq = e.target.files?.[0]; e.target.value = "";
     if (!arq) return;
-    const doc = arq.type === "application/pdf";
-    if (!doc && !/^image\/(jpeg|png|webp)$/.test(arq.type)) { setMsg({ tipo: "erro", texto: "Use imagem (JPG, PNG, WEBP) ou PDF." }); return; }
+    const doc = !/^image\/(jpeg|png|webp)$/.test(arq.type); // imagem vai como imagem; qualquer outro arquivo vai como documento
     if (arq.size > 15 * 1024 * 1024) { setMsg({ tipo: "erro", texto: "Arquivo grande demais (máx. 15 MB)." }); return; }
     setOcupado("arquivo");
     const nome = arq.name.normalize("NFD").replace(/[^\w.-]+/g, "-");
@@ -175,7 +198,7 @@ function Disparos() {
     const r = await chamar({ acao: "disparar", ...corpo() });
     setOcupado("");
     if (r.erro) { setMsg({ tipo: "erro", texto: r.erro }); return; }
-    setMsg({ tipo: "ok", texto: r.agendado ? `Disparo agendado para ${r.total} membros.` : `Disparo iniciado para ${r.total} membros. Um por vez, com intervalo de segurança.` });
+    setMsg({ tipo: "ok", texto: r.grupo ? (r.agendado ? `Mensagem agendada para o grupo ${nomeGrupo(publico.valor)}.` : `Mensagem saindo no grupo ${nomeGrupo(publico.valor)} (em até 1 minuto).`) : r.agendado ? `Disparo agendado para ${r.total} membros.` : `Disparo iniciado para ${r.total} membros. Um por vez, com intervalo de segurança.` });
     setTexto(""); setTitulo(""); setMidia(null); setAgendar(false); setQuando("");
     carregar();
   }
@@ -202,52 +225,69 @@ function Disparos() {
       <div className="wa-grid">
         <div style={{ ...ui.cartao, marginBottom: 0 }}>
           <h3 style={{ margin: "0 0 14px", fontSize: 19 }}>Novo disparo</h3>
-          <div className="wa-campo">
-            <label style={ui.label}>Para quem</label>
-            <div className="wa-chips">
-              {([["todos", "Todos os membros"], ["segmento", "Por segmento"], ["nao_acessou", "Ainda não entraram no portal"], ["evento", "Confirmados num evento"], ["contrato_vencendo", "Contrato vencendo"], ["lista", "Escolher membros"]] as [Publico["tipo"], string][]).map(([t, r]) => (
-                <button key={t} className={`wa-chip${publico.tipo === t ? " on" : ""}`} onClick={() => setPublico({ tipo: t })}>{r}</button>
-              ))}
+          <div className="wa-passo" style={{ borderTop: 0, paddingTop: 0 }}>
+            <div className="wa-passo-t"><i>1</i>Para onde vai</div>
+            <div className="wa-seg">
+              <button className={paraGrupo ? "on" : ""} onClick={irParaGrupo}><b>Num grupo do WhatsApp</b><span>Uma mensagem no grupo escolhido</span></button>
+              <button className={!paraGrupo ? "on" : ""} onClick={() => setPublico({ tipo: "todos" })}><b>Para membros, um a um</b><span>Cada membro recebe no privado</span></button>
             </div>
+            {paraGrupo ? (
+              <div className="wa-campo">
+                <label style={ui.label}>Grupo</label>
+                <select style={ui.input} value={publico.valor || ""} onChange={(e) => setPublico({ tipo: "grupo", valor: e.target.value || undefined, nome: nomeGrupo(e.target.value) })}>
+                  <option value="">{grupos === null ? "Carregando grupos…" : "Escolha o grupo…"}</option>
+                  {(grupos || []).map((g) => <option key={g.id} value={g.id}>{g.nome}{g.id === grupoPadrao ? " (grupo de membros)" : ""}</option>)}
+                </select>
+              </div>
+            ) : (
+              <div className="wa-campo">
+                <label style={ui.label}>Quais membros</label>
+                <select style={ui.input} value={publico.tipo} onChange={(e) => setPublico({ tipo: e.target.value as Publico["tipo"] })}>
+                  {([["todos", "Todos os membros"], ["segmento", "Por segmento"], ["evento", "Confirmados num evento"], ["nao_acessou", "Ainda não entraram no portal"], ["contrato_vencendo", "Contrato vencendo (60 dias)"], ["lista", "Escolher um por um"]] as [Publico["tipo"], string][]).map(([t, r]) => <option key={t} value={t}>{r}</option>)}
+                </select>
             {publico.tipo === "segmento" && (
-              <select style={ui.input} value={publico.valor || ""} onChange={(e) => setPublico({ tipo: "segmento", valor: e.target.value })}>
-                <option value="">Escolha o segmento…</option>
-                {segmentos.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            )}
-            {publico.tipo === "evento" && (
-              <select style={ui.input} value={publico.valor || ""} onChange={(e) => setPublico({ tipo: "evento", valor: e.target.value })}>
-                <option value="">Escolha o evento…</option>
-                {eventos.map((ev) => <option key={ev.id} value={ev.id}>{ev.titulo} · {ev.quando}</option>)}
-              </select>
-            )}
-            {publico.tipo === "lista" && (
-              <>
-                <input style={ui.input} placeholder="Buscar membro" value={busca} onChange={(e) => setBusca(e.target.value)} />
-                <div className="wa-lista">
-                  {filtrados.map((m) => (
-                    <div key={m.id}><label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
-                      <input type="checkbox" checked={marcados.has(m.id)} onChange={() => { const s = new Set(marcados); if (s.has(m.id)) s.delete(m.id); else s.add(m.id); setPublico({ tipo: "lista", ids: [...s] }); }} />
-                      {m.nome}{m.empresa ? <span style={{ color: "var(--p-muted)" }}> · {m.empresa}</span> : null}
-                    </label></div>
-                  ))}
+                  <select style={ui.input} value={publico.valor || ""} onChange={(e) => setPublico({ tipo: "segmento", valor: e.target.value })}>
+                    <option value="">Escolha o segmento…</option>
+                    {segmentos.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                )}
+                {publico.tipo === "evento" && (
+                  <select style={ui.input} value={publico.valor || ""} onChange={(e) => setPublico({ tipo: "evento", valor: e.target.value })}>
+                    <option value="">Escolha o evento…</option>
+                    {eventos.map((ev) => <option key={ev.id} value={ev.id}>{ev.titulo} · {ev.quando}</option>)}
+                  </select>
+                )}
+                {publico.tipo === "lista" && (
+                  <>
+                    <input style={ui.input} placeholder="Buscar membro" value={busca} onChange={(e) => setBusca(e.target.value)} />
+                    <div className="wa-lista">
+                      {filtrados.map((m) => (
+                        <div key={m.id}><label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+                          <input type="checkbox" checked={marcados.has(m.id)} onChange={() => { const s = new Set(marcados); if (s.has(m.id)) s.delete(m.id); else s.add(m.id); setPublico({ tipo: "lista", ids: [...s] }); }} />
+                          {m.nome}{m.empresa ? <span style={{ color: "var(--p-muted)" }}> · {m.empresa}</span> : null}
+                        </label></div>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <div style={{ fontSize: 14, fontWeight: 600 }}>
+                  {prev ? <>Vão receber: <span style={{ color: "var(--p-accent-text)" }}>{prev.total} {prev.total === 1 ? "membro" : "membros"}</span>
+                    {prev.fora.length > 0 && <span style={{ color: "var(--p-muted)", fontWeight: 500 }}> · {prev.fora.length} de fora</span>}
+                    {" "}<button style={{ ...ui.botaoSecundario, padding: "3px 10px", fontSize: 12 }} onClick={() => setVerLista(!verLista)}>{verLista ? "Esconder" : "Ver quem"}</button></>
+                    : <span style={{ color: "var(--p-muted)", fontWeight: 500 }}>Calculando…</span>}
                 </div>
-              </>
-            )}
-            <div style={{ fontSize: 14, fontWeight: 600 }}>
-              {prev ? <>Vão receber: <span style={{ color: "var(--p-accent-text)" }}>{prev.total} {prev.total === 1 ? "membro" : "membros"}</span>
-                {prev.fora.length > 0 && <span style={{ color: "var(--p-muted)", fontWeight: 500 }}> · {prev.fora.length} de fora</span>}
-                {" "}<button style={{ ...ui.botaoSecundario, padding: "3px 10px", fontSize: 12 }} onClick={() => setVerLista(!verLista)}>{verLista ? "Esconder" : "Ver quem"}</button></>
-                : <span style={{ color: "var(--p-muted)", fontWeight: 500 }}>Calculando…</span>}
-            </div>
-            {verLista && prev && (
-              <div className="wa-lista">
-                {prev.recebem.map((m) => <div key={m.id}>✓ {m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</div>)}
-                {prev.fora.map((m, i) => <div key={i} style={{ color: "var(--p-muted)" }}>✕ {m.nome} · {m.motivo}</div>)}
+                {verLista && prev && (
+                  <div className="wa-lista">
+                    {prev.recebem.map((m) => <div key={m.id}>✓ {m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</div>)}
+                    {prev.fora.map((m, i) => <div key={i} style={{ color: "var(--p-muted)" }}>✕ {m.nome} · {m.motivo}</div>)}
+                  </div>
+                )}
               </div>
             )}
           </div>
 
+          <div className="wa-passo">
+            <div className="wa-passo-t"><i>2</i>Mensagem</div>
           <div className="wa-campo">
             <label style={ui.label}>Título (só para vocês)</label>
             <input style={ui.input} value={titulo} maxLength={120} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Lembrete Growth Session dezembro" />
@@ -265,45 +305,49 @@ function Disparos() {
             <textarea ref={caixa} style={{ ...ui.input, minHeight: 150, resize: "vertical" }} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)}
               placeholder={"Olá, {primeiro_nome}! Tudo bem?\n\nPassando para lembrar..."} />
             <div className="wa-chips">
-              <span style={{ fontSize: 12.5, color: "var(--p-muted)", alignSelf: "center" }}>Inserir:</span>
-              {[["{primeiro_nome}", "Primeiro nome"], ["{nome}", "Nome completo"], ["{empresa}", "Empresa"]].map(([v, r]) => <button key={v} className="wa-chip" onClick={() => inserir(v)}>{r}</button>)}
+              {!paraGrupo && <span style={{ fontSize: 12.5, color: "var(--p-muted)", alignSelf: "center" }}>Inserir:</span>}
+              {!paraGrupo && [["{primeiro_nome}", "Primeiro nome"], ["{nome}", "Nome completo"], ["{empresa}", "Empresa"]].map(([v, r]) => <button key={v} className="wa-chip" onClick={() => inserir(v)}>{r}</button>)}
               <span style={{ fontSize: 12.5, color: "var(--p-muted)", alignSelf: "center" }}>Negrito: *texto* · Itálico: _texto_</span>
             </div>
           </div>
           <div className="wa-campo">
             <label style={ui.label}>Anexo (opcional)</label>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <label style={{ ...ui.botaoSecundario, display: "inline-block" }}>{ocupado === "arquivo" ? "Enviando…" : midia ? "Trocar anexo" : "Imagem ou PDF"}
-                <input type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={enviarArquivo} /></label>
+              <label style={{ ...ui.botaoSecundario, display: "inline-block" }}>{ocupado === "arquivo" ? "Enviando…" : midia ? "Trocar anexo" : "Imagem, PDF ou outro arquivo"}
+                <input type="file" hidden onChange={enviarArquivo} /></label>
               {midia && <><span style={{ fontSize: 13 }}>{midia.tipo === "imagem" ? "Imagem:" : "Documento:"} {midia.nome}</span><button style={ui.botaoSecundario} onClick={() => setMidia(null)}>Remover</button></>}
             </div>
           </div>
-          <div className="wa-campo">
-            <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
-              <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} /> Agendar para depois
-            </label>
-            {agendar && <input type="datetime-local" style={ui.input} value={quando} onChange={(e) => setQuando(e.target.value)} />}
+          </div>
+
+          <div className="wa-passo">
+            <div className="wa-passo-t"><i>3</i>Quando</div>
+            <div className="wa-seg">
+              <button className={!agendar ? "on" : ""} onClick={() => setAgendar(false)}><b>Agora</b><span>Sai assim que confirmar</span></button>
+              <button className={agendar ? "on" : ""} onClick={() => setAgendar(true)}><b>Agendar</b><span>Escolha dia e hora</span></button>
+            </div>
+            {agendar && <div className="wa-campo"><input type="datetime-local" style={ui.input} value={quando} onChange={(e) => setQuando(e.target.value)} /></div>}
           </div>
           {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button style={ui.botaoSecundario} disabled={!(texto.trim() || midia) || !!ocupado} onClick={teste}>{ocupado === "teste" ? "Enviando…" : "Enviar teste para mim"}</button>
             {texto.trim() && <button style={ui.botaoSecundario} onClick={salvarModelo}>Salvar como modelo</button>}
             {!confirmar
-              ? <button style={{ ...ui.botao, opacity: pode ? 1 : 0.5 }} disabled={!pode || !!ocupado} onClick={() => setConfirmar(true)}>{agendar ? "Agendar disparo" : `Disparar para ${prev?.total || 0}`}</button>
-              : <><button style={ui.botao} onClick={disparar}>{ocupado === "disparar" ? "Criando…" : `Confirmar: ${prev?.total} membros`}</button><button style={ui.botaoSecundario} onClick={() => setConfirmar(false)}>Voltar</button></>}
+              ? <button style={{ ...ui.botao, opacity: pode ? 1 : 0.5 }} disabled={!pode || !!ocupado} onClick={() => setConfirmar(true)}>{agendar ? "Agendar disparo" : paraGrupo ? "Enviar no grupo" : `Disparar para ${prev?.total || 0}`}</button>
+              : <><button style={ui.botao} onClick={disparar}>{ocupado === "disparar" ? "Criando…" : paraGrupo ? `Confirmar: enviar em ${nomeGrupo(publico.valor)}` : `Confirmar: ${prev?.total} membros`}</button><button style={ui.botaoSecundario} onClick={() => setConfirmar(false)}>Voltar</button></>}
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 10 }}>Segurança: sai um por vez, com 20 a 60 segundos entre cada mensagem, até 300 por dia. Quem responder SAIR não recebe mais disparos.</div>
+          <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 10 }}>{paraGrupo ? "No grupo sai uma mensagem só, sem nome personalizado." : <>Segurança: sai um por vez, com 20 a 60 segundos entre cada mensagem, até 300 por dia. Quem responder SAIR não recebe mais disparos.</>}</div>
         </div>
 
         <div style={{ ...ui.cartao, marginBottom: 0, position: "sticky", top: 80 }}>
           <h3 style={{ margin: "0 0 4px", fontSize: 17 }}>Prévia</h3>
-          <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 10 }}>Como chega para {exemplo ? primeiro(exemplo.nome) : "o membro"}</div>
+          <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 10 }}>{paraGrupo ? `Como chega no grupo ${publico.valor ? nomeGrupo(publico.valor) : ""}` : `Como chega para ${exemplo ? primeiro(exemplo.nome) : "o membro"}`}</div>
           <div className="wa-tel">
             {(texto.trim() || midia) ? (
               <div className="wa-bolha">
                 {midia?.tipo === "imagem" && <img src={midia.url} alt="" />}
                 {midia?.tipo === "documento" && <div style={{ background: "rgba(0,0,0,.25)", borderRadius: 6, padding: "8px 10px", marginBottom: 6 }}>Documento: {midia.nome}</div>}
-                <Formatado t={personalizar(texto, exemplo)} />
+                <Formatado t={paraGrupo ? texto : personalizar(texto, exemplo)} />
                 <small>{new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ✓✓</small>
               </div>
             ) : <div style={{ color: "rgba(233,237,239,.5)", fontSize: 14, textAlign: "center", paddingTop: 60 }}>Escreva a mensagem para ver a prévia</div>}
@@ -325,7 +369,7 @@ function Disparos() {
               <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                   <div style={{ fontWeight: 700 }}>{d.titulo}</div>
-                  <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{d.status === "agendado" && d.agendado_para ? `Agendado para ${hora(d.agendado_para)}` : `Criado em ${hora(d.criado_em)}`}{d.midia_tipo ? ` · com ${d.midia_tipo}` : ""}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{d.publico?.tipo === "grupo" ? `No grupo ${d.publico.nome || ""} · ` : ""}{d.status === "agendado" && d.agendado_para ? `Agendado para ${hora(d.agendado_para)}` : `Criado em ${hora(d.criado_em)}`}{d.midia_tipo ? ` · com ${d.midia_tipo}` : ""}</div>
                 </div>
                 <span style={{ fontSize: 12, fontWeight: 800, color: "#fff", background: r.cor, borderRadius: 6, padding: "3px 10px" }}>{r.t}</span>
                 <div style={{ display: "flex", gap: 6 }}>
@@ -344,7 +388,7 @@ function Disparos() {
                   {es.map((e) => {
                     const m = membros.find((x) => x.id === e.membro_id);
                     return <div key={e.id} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <span>{m?.nome || "Membro"}</span>
+                      <span>{e.membro_id ? m?.nome || "Membro" : `Grupo: ${d.publico?.nome || "WhatsApp"}`}</span>
                       <span style={{ color: e.status === "falha" ? "var(--p-danger)" : "var(--p-muted)" }}>{ENVIO[e.status]}{e.motivo ? ` · ${e.motivo}` : ""}{e.enviado_em ? ` · ${hora(e.enviado_em)}` : ""}</span>
                     </div>;
                   })}

@@ -130,23 +130,48 @@ function momento(m: Modelo, e: Evento): Date | null {
   if (m.gatilho === "antes_abertura") return abre ? new Date(abre.getTime() - (m.dias || 1) * 864e5) : null;
   return null;
 }
-async function varreduraProgramada(ligadoEm?: string) {
+// Evento ativado tarde (ou envio ligado no meio do caminho): a regra do atraso.
+// - Cada mensagem com data só vale até a próxima fase: o anúncio até a abertura; a abertura enquanto houver vaga e
+//   inscrição aberta; o lembrete de 7 dias até o de véspera; a véspera até o evento começar.
+// - Se várias já passaram da hora, sai só a mais recente que ainda vale; as anteriores ficam como "pulada".
+// - Nada sai depois que o evento começou.
+async function pular(e: Evento, m: Modelo, motivo: string) {
+  if (await jaEnviado(e.id, m.chave, "pulada")) return;
+  await registrar(e.id, m.chave, "pulada", { ok: false, erro: motivo });
+  await db.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, status: "pulada", erro: motivo }, { onConflict: "evento_id,chave" });
+}
+async function varreduraProgramada(_ligadoEm?: string) {
   const feitos: unknown[] = [];
   const agora = new Date();
-  const desde = ligadoEm ? new Date(ligadoEm) : agora;
-  const janela = 6 * 3600e3; // mensagem que "venceu" há mais de 6 h não sai atrasada
   const { data: evs } = await db.from("eventos").select(CAMPOS).eq("ativo", true).gte("data_inicio", hojeBahia());
   for (const e of (evs || []) as Evento[]) {
+    const inicio = new Date(`${e.data_inicio}T${((e.hora_inicio as string | null) || "08:00").slice(0, 5)}:00-03:00`);
+    if (agora >= inicio) continue;
     const ms = await modelosDo(e);
     const { count: conf } = await db.from("presencas").select("id", { count: "exact", head: true }).eq("evento_id", e.id);
     const v = (e as Reg).vagas as number | null;
+    const lotado = !!v && (conf || 0) >= v;
+    const abertas = (e as Reg).inscricoes_abertas !== false && !lotado;
+    // Mensagens com data que já passaram da hora, da mais antiga para a mais recente.
+    const vencidas = ms.filter((m) => ["antes_abertura", "abertura", "dias_antes"].includes(m.gatilho))
+      .map((m) => ({ m, t: momento(m, e) })).filter((x) => x.t && x.t <= agora).sort((a, b) => a.t!.getTime() - b.t!.getTime());
+    const ultimaLembrete = [...vencidas].reverse().find((x) => x.m.gatilho === "dias_antes");
+    const aberturaVencida = vencidas.some((x) => x.m.gatilho === "abertura");
+    for (const { m } of vencidas) {
+      if (m.publico === "grupo" ? await jaEnviado(e.id, m.chave, "grupo") : false) continue;
+      if (await jaEnviado(e.id, m.chave, "pulada")) continue;
+      if (m.gatilho === "antes_abertura" && aberturaVencida) { await pular(e, m, "as vagas já abriram"); continue; }
+      if (m.gatilho === "abertura" && !abertas) { await pular(e, m, lotado ? "as vagas já acabaram" : "inscrições fechadas"); continue; }
+      if (m.gatilho === "dias_antes" && ultimaLembrete && ultimaLembrete.m.chave !== m.chave) {
+        const { count: feita } = await db.from("evento_msg_envios").select("chave", { count: "exact", head: true }).eq("evento_id", e.id).eq("chave", m.chave);
+        if (!feita) await pular(e, m, "já passou; vale o lembrete mais próximo do evento");
+        continue;
+      }
+      feitos.push(...(await enviarProgramada(e, m)));
+    }
     for (const m of ms) {
-      if (m.gatilho === "ao_confirmar") continue; // sai na hora da confirmação
-      let devido = false;
-      if (m.gatilho === "ultimas_vagas") devido = !!v && (conf || 0) >= v - 2 && (conf || 0) < v;
-      else if (m.gatilho === "encerradas") devido = !!v && (conf || 0) >= v;
-      else { const t = momento(m, e); devido = !!t && t <= agora && t >= desde && agora.getTime() - t.getTime() <= janela; }
-      if (devido) feitos.push(...(await enviarProgramada(e, m)));
+      if (m.gatilho === "ultimas_vagas" && !!v && (conf || 0) >= v - 2 && !lotado && abertas) feitos.push(...(await enviarProgramada(e, m)));
+      if (m.gatilho === "encerradas" && lotado) feitos.push(...(await enviarProgramada(e, m)));
     }
   }
   return feitos;

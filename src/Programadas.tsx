@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 
 type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean };
-type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null };
+type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null };
 type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean };
 
 const TIPO: Record<string, string> = { growth: "Growth Session", conselho: "Reunião de Conselho", "business-day": "Business Day", imersao: "Imersão", outros: "Outros eventos" };
@@ -122,7 +122,7 @@ export function Programadas() {
                 <div key={m.chave} className={"pg-l" + (ativo ? "" : " off")}>
                   <span className="pg-n">{m.ordem}</span>
                   <div><b>{m.titulo}</b>{a?.texto && <div className="pg-m">texto ajustado para este evento</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
-                  <div>{q.texto}{passou && <div className="pg-m">data já passou</div>}{a?.enviado_em && <div className="pg-m">enviada em {diaHora(new Date(a.enviado_em))}</div>}</div>
+                  <div>{q.texto}{a?.status === "pulada" ? <div className="pg-m">pulada: {a.erro}</div> : passou && <div className="pg-m">hora já passou: sai na próxima rodada se ainda fizer sentido (ex.: vagas ainda abertas); se a fase já passou, é pulada</div>}{a?.enviado_em && <div className="pg-m">enviada em {diaHora(new Date(a.enviado_em))}</div>}</div>
                   <div>{m.publico === "grupo" ? "Grupo de membros" : `${n} inscrito(s)`}</div>
                   <div className="pg-b">
                     <button className="pg-sw" onClick={() => setEditando({ e, m, texto })}>Ver texto</button>

@@ -18,7 +18,7 @@ export type Contrato = {
   id: string; membro_id: string; status: Status; token: string; texto: string | null; socio: boolean;
   arquivo_path: string | null; assinado_path: string | null; enviado_em: string | null; assinado_em: string | null;
   formulario_enviado_em: string | null; formulario_respondido_em: string | null; whatsapp_erro: string | null;
-  vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null; origem?: string | null;
+  vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null; origem?: string | null; anotacoes?: string | null;
   documento_lido?: { corrigido_em?: string; data_documento?: string } | null;
   dados?: { participantes: P[]; pagamento: string; dia_boleto?: string } | null;
   assinaturas: Assinatura[] | null; autentique_id: string | null; autentique_teste: boolean; verificado_em: string | null; criado_em: string; atualizado_em: string;
@@ -367,10 +367,12 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
   const renov = !!c.renovacao_de;
   const [pagamento, setPagamento] = useState(c.dados?.pagamento || (renov ? "renovacao" : ""));
   const [dia, setDia] = useState(c.dados?.dia_boleto || "");
+  // Observações da equipe (09/12/2026, pedido do Rodrigo): primeiro campo da edição; só interno, não entra no texto do contrato.
+  const [obs, setObs] = useState(c.anotacoes || "");
   // Salvar antes de enviar (05/12/2026, pedido do Rodrigo): avisa a tela quando há mudança não salva nos dados.
   const foto = (a: P, b: P, s: boolean, pg: string, d: string) => JSON.stringify([a, s ? b : null, pg, d]);
   const [inicial] = useState(() => foto(limpa(ps[0]), limpa(ps[1]), ps.length > 1, c.dados?.pagamento || (renov ? "renovacao" : ""), c.dados?.dia_boleto || ""));
-  const sujo = foto(p1, p2, socio, pagamento, dia) !== inicial;
+  const sujo = foto(p1, p2, socio, pagamento, dia) !== inicial || obs !== (c.anotacoes || "");
   useEffect(() => { onSujo(sujo); }, [sujo, onSujo]);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -382,6 +384,10 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
     setErro("");
     const pessoas = socio ? [p1, p2] : [p1];
     setSalvando(true);
+    if (obs !== (c.anotacoes || "")) {
+      const { error } = await supabase.from("contratos").update({ anotacoes: obs.trim() || null }).eq("id", c.id);
+      if (error) { setSalvando(false); setErro("Não consegui salvar as observações: " + error.message); return; }
+    }
     const r = await chamar({ acao: "salvar_dados", id: c.id, dados: { participantes: pessoas, pagamento, dia_boleto: dia || undefined } });
     setSalvando(false);
     if (r.erro) { setErro(r.erro); return; }
@@ -396,7 +402,8 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
 
   if (!aberto) return (
     <div style={{ ...ui.cartao, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-      <div style={{ flex: "1 1 220px", fontSize: 14 }}><b>Dados do contrato</b> · {(c.dados?.participantes || []).map((p) => p.nome).join(" e ")}{c.dados?.dia_boleto ? ` · boleto dia ${c.dados.dia_boleto}` : ""}</div>
+      <div style={{ flex: "1 1 220px", fontSize: 14 }}><b>Dados do contrato</b> · {(c.dados?.participantes || []).map((p) => p.nome).join(" e ")}{c.dados?.dia_boleto ? ` · boleto dia ${c.dados.dia_boleto}` : ""}
+        {c.anotacoes && <div style={{ marginTop: 6, color: "var(--p-text2)", whiteSpace: "pre-wrap" }}><b>Observações:</b> {c.anotacoes}</div>}</div>
       <button style={ui.botaoSecundario} onClick={() => setAberto(true)}>Editar dados</button>
     </div>
   );
@@ -405,6 +412,11 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
       <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>Dados do contrato{renov ? " · renovação" : ""}</div>
       <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>
         {renov ? "Preenchido com o que estava no contrato assinado. Confira, complete o que faltar e clique em Salvar." : "Confira e ajuste os dados e clique em Salvar: o texto do contrato é refeito com eles."}
+      </div>
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ fontWeight: 700, marginBottom: 6 }}>Observações</div>
+        <textarea style={{ ...ui.input, minHeight: 80, fontFamily: "inherit", lineHeight: 1.5 }} value={obs} onChange={(e) => setObs(e.target.value)}
+          placeholder="Anotações da equipe sobre este contrato (condição especial, combinado com o membro, pendência). Não aparece no texto do contrato." />
       </div>
       <Pessoa p={p1} onChange={setP1} titulo={socio ? "1º participante" : undefined} />
       <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, cursor: "pointer", margin: "0 0 12px" }}>

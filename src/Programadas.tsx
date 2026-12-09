@@ -74,6 +74,7 @@ const CSS = `
 .pg-dia{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-muted);margin:18px 0 6px}
 .pg-t{display:grid;grid-template-columns:64px 1.5fr 1.2fr .9fr 1fr auto;gap:12px;align-items:center;padding:10px 14px;background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;margin-bottom:6px;font-size:13.5px}
 .pg-t.off{opacity:.45}
+.pg-cab{background:transparent;border:0;padding:4px 14px;margin:0;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-muted)}
 .pg-hora{font-variant-numeric:tabular-nums;font-weight:600}
 .pg-st{font-size:12.5px;font-weight:600}
 .pg-st.aguarda{color:#c05621}.pg-st.ok{color:var(--p-accent)}.pg-st.feita{color:var(--p-muted)}
@@ -227,6 +228,7 @@ export function Programadas() {
           <div>
             <div className="pg-res"><span><b>{aguardando}</b> aguardando aprovação</span><span><b>{aprovadas}</b> aprovadas</span><span><b>{eventos.length}</b> evento(s)</span>
               {aguardando > 0 && <button className="pg-sw on" style={{ marginLeft: "auto" }} onClick={() => aprovarTodas(itens.filter((x) => situacao(x.m, x.a).cls === "aguarda"), "de todos os eventos")}>Aprovar todas ({aguardando})</button>}</div>
+            <div className="pg-t pg-cab"><span>Hora</span><span>Mensagem · evento</span><span>Para onde</span><span /><span>Situação</span><span>Ações</span></div>
             {comData.map((x) => {
               const d = x.q.data!.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
               const cab = d !== dia ? <div className="pg-dia">{d}</div> : null; dia = d;

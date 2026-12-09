@@ -296,9 +296,15 @@ export function Programadas() {
             </div>
             <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
               <b style={{ fontSize: 13.5 }}>Para onde vai:</b>
-              <button className={"pg-sw" + (editando.publico === "grupo" ? " on" : "")} onClick={() => setEditando({ ...editando, publico: "grupo", grupo: editando.grupo || grupoPadrao })}>Num grupo</button>
-              <button className={"pg-sw" + (editando.publico === "inscritos" ? " on" : "")} onClick={() => setEditando({ ...editando, publico: "inscritos" })}>Inscritos do evento, um a um</button>
-              <button className={"pg-sw" + (editando.publico === "ambos" ? " on" : "")} onClick={() => setEditando({ ...editando, publico: "ambos", grupo: editando.grupo || grupoPadrao })}>Grupo e inscritos</button>
+              {(() => {
+                // Dois interruptores separados: grupo e individual. Os dois ligados = sai nos dois.
+                const g = editando.publico !== "inscritos", i = editando.publico !== "grupo";
+                const mudar = (ng: boolean, ni: boolean) => { if (!ng && !ni) return; setEditando({ ...editando, publico: ng && ni ? "ambos" : ng ? "grupo" : "inscritos", grupo: editando.grupo || grupoPadrao }); };
+                return <>
+                  <button className={"pg-sw" + (g ? " on" : "")} onClick={() => mudar(!g, i)}>{g ? "✓ " : ""}Grupo</button>
+                  <button className={"pg-sw" + (i ? " on" : "")} onClick={() => mudar(g, !i)}>{i ? "✓ " : ""}Individual (cada inscrito no privado)</button>
+                </>;
+              })()}
               {editando.publico !== "inscritos" && (
                 <select style={{ ...ui.input, width: "auto", padding: "5px 9px", fontSize: 13 }} value={editando.grupo || ""} onChange={(ev) => setEditando({ ...editando, grupo: ev.target.value || null })}>
                   <option value="">{grupos === null ? "Carregando grupos…" : "Escolha o grupo…"}</option>

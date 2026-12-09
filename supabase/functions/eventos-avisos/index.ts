@@ -118,6 +118,12 @@ async function grupoMembros(): Promise<string | null> {
 }
 async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null }) {
   const out: unknown[] = [];
+  // "ambos": sai no grupo e também no privado de cada inscrito.
+  if (m.publico === "ambos") {
+    out.push(...(await enviarProgramada(e, { ...m, publico: "grupo" })));
+    out.push(...(await enviarProgramada(e, { ...m, publico: "inscritos" })));
+    return out;
+  }
   if (m.publico === "grupo") {
     if (await jaEnviado(e.id, m.chave, "grupo")) return out;
     const g = m.grupoId || await grupoMembros();

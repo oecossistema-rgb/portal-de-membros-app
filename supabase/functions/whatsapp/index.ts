@@ -211,7 +211,7 @@ async function fila(): Promise<Reg> {
       await db.from("wa_envios").update({ status: "pulado", motivo: "pediu para não receber (SAIR)" }).eq("id", e.id);
       continue;
     }
-    const texto = e.membro_id ? personalizar(d.texto, m as Membro) : d.texto;
+    const texto = personalizar(d.texto, (e.membro_id ? m : { nome: "pessoal", empresa: "" }) as Membro); // no grupo, o nome vira "Pessoal"
     const r = await enviar(e.telefone, texto, { url: d.midia_url, tipo: d.midia_tipo, nome: d.midia_nome });
     const quando = new Date().toISOString();
     await db.from("wa_envios").update(r.ok ? { status: "enviado", zapi_id: r.id || null, enviado_em: quando } : { status: "falha", motivo: r.erro }).eq("id", e.id);

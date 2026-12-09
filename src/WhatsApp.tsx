@@ -65,6 +65,8 @@ const CSS = `
 .wa-seg{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px }
 .wa-seg button{ text-align:left; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:8px; padding:10px 12px; font:inherit; cursor:pointer }
 .wa-seg button b{ display:block; font-size:14px } .wa-seg button span{ font-size:12.5px; color:var(--p-muted) }
+.wa-marca{ display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border:1.5px solid var(--p-line2); border-radius:4px; margin-right:8px; font-size:11px; vertical-align:-2px; color:var(--p-on-accent) }
+.wa-seg button.on .wa-marca{ background:var(--p-accent); border-color:var(--p-accent) }
 .wa-seg button.on{ border-color:var(--p-accent); box-shadow:0 0 0 1px var(--p-accent) inset }
 .wa-lista{ max-height:240px; overflow:auto; border:1px solid var(--p-line); border-radius:10px; padding:6px 10px; font-size:13px }
 .wa-lista div{ padding:4px 0; border-bottom:1px solid var(--p-line) }
@@ -105,18 +107,21 @@ function Disparos() {
   const [publico, setPublico] = useState<Publico>({ tipo: "todos" });
   const [grupos, setGrupos] = useState<Grupo[] | null>(null);
   const [grupoPadrao, setGrupoPadrao] = useState<string | null>(null);
-  const paraGrupo = publico.tipo === "grupo";
+  // Destino: no grupo, para os membros (um a um) ou os dois ao mesmo tempo (09/12/2026).
+  const [grupoOn, setGrupoOn] = useState(false);
+  const [grupoId, setGrupoId] = useState<string>("");
+  const [membrosOn, setMembrosOn] = useState(true);
+  const paraGrupo = grupoOn && !membrosOn; // só no grupo
   const nomeGrupo = (id?: string) => grupos?.find((g) => g.id === id)?.nome || "grupo";
-  async function irParaGrupo() {
+  async function alternarGrupo() {
+    if (grupoOn) { setGrupoOn(false); return; }
+    setGrupoOn(true);
     if (!grupos) {
       const r = await chamar({ acao: "grupos" });
-      if (r.erro) { setMsg({ tipo: "erro", texto: r.erro }); return; }
+      if (r.erro) { setMsg({ tipo: "erro", texto: r.erro }); setGrupoOn(false); return; }
       setGrupos((r.grupos as Grupo[]) || []); setGrupoPadrao((r.padrao as string) || null);
-      const pad = (r.padrao as string) || undefined;
-      setPublico({ tipo: "grupo", valor: pad, nome: ((r.grupos as Grupo[]) || []).find((g) => g.id === pad)?.nome });
-      return;
-    }
-    setPublico({ tipo: "grupo", valor: grupoPadrao || undefined, nome: grupos.find((g) => g.id === grupoPadrao)?.nome });
+      if (!grupoId) setGrupoId((r.padrao as string) || "");
+    } else if (!grupoId) setGrupoId(grupoPadrao || "");
   }
   const [prev, setPrev] = useState<{ total: number; recebem: MembroMin[]; fora: { nome: string; motivo: string }[] } | null>(null);
   const [verLista, setVerLista] = useState(false);
@@ -152,7 +157,6 @@ function Disparos() {
   useEffect(() => {
     let vivo = true;
     setPrev(null);
-    if (publico.tipo === "grupo") { setPrev({ total: publico.valor ? 1 : 0, recebem: [], fora: [] }); return; }
     if (publico.tipo === "segmento" && !publico.valor) return;
     if (publico.tipo === "evento" && !publico.valor) return;
     if (publico.tipo === "lista" && !(publico.ids || []).length) { setPrev({ total: 0, recebem: [], fora: [] }); return; }
@@ -195,10 +199,19 @@ function Disparos() {
   }
   async function disparar() {
     setOcupado("disparar"); setMsg(null); setConfirmar(false);
-    const r = await chamar({ acao: "disparar", ...corpo() });
+    const partes: string[] = [];
+    if (grupoOn && grupoId) {
+      const r = await chamar({ acao: "disparar", ...corpo(), publico: { tipo: "grupo", valor: grupoId, nome: nomeGrupo(grupoId) } });
+      if (r.erro) { setOcupado(""); setMsg({ tipo: "erro", texto: r.erro }); return; }
+      partes.push(r.agendado ? `agendada no grupo ${nomeGrupo(grupoId)}` : `saindo no grupo ${nomeGrupo(grupoId)}`);
+    }
+    if (membrosOn) {
+      const r = await chamar({ acao: "disparar", ...corpo() });
+      if (r.erro) { setOcupado(""); setMsg({ tipo: "erro", texto: (partes.length ? `Grupo ok, mas membros: ` : "") + r.erro }); carregar(); return; }
+      partes.push(r.agendado ? `agendada para ${r.total} membros` : `saindo para ${r.total} membros, um por vez`);
+    }
     setOcupado("");
-    if (r.erro) { setMsg({ tipo: "erro", texto: r.erro }); return; }
-    setMsg({ tipo: "ok", texto: r.grupo ? (r.agendado ? `Mensagem agendada para o grupo ${nomeGrupo(publico.valor)}.` : `Mensagem saindo no grupo ${nomeGrupo(publico.valor)} (em até 1 minuto).`) : r.agendado ? `Disparo agendado para ${r.total} membros.` : `Disparo iniciado para ${r.total} membros. Um por vez, com intervalo de segurança.` });
+    setMsg({ tipo: "ok", texto: `Mensagem ${partes.join(" e ")}.` });
     setTexto(""); setTitulo(""); setMidia(null); setAgendar(false); setQuando("");
     carregar();
   }
@@ -218,7 +231,8 @@ function Disparos() {
 
   const marcados = new Set(publico.ids || []);
   const filtrados = membros.filter((m) => !busca.trim() || `${m.nome} ${m.empresa || ""}`.toLowerCase().includes(busca.toLowerCase()));
-  const pode = (texto.trim() || midia) && (prev?.total || 0) > 0 && (!agendar || quando);
+  const pode = (texto.trim() || midia) && ((grupoOn && !!grupoId) || membrosOn) && (!membrosOn || (prev?.total || 0) > 0) && (!agendar || quando);
+  const resumoDestino = [grupoOn && grupoId ? `grupo ${nomeGrupo(grupoId)}` : "", membrosOn ? `${prev?.total || 0} membros` : ""].filter(Boolean).join(" + ");
 
   return (
     <>
@@ -228,18 +242,20 @@ function Disparos() {
           <div className="wa-passo" style={{ borderTop: 0, paddingTop: 0 }}>
             <div className="wa-passo-t"><i>1</i>Para onde vai</div>
             <div className="wa-seg">
-              <button className={paraGrupo ? "on" : ""} onClick={irParaGrupo}><b>Num grupo do WhatsApp</b><span>Uma mensagem no grupo escolhido</span></button>
-              <button className={!paraGrupo ? "on" : ""} onClick={() => setPublico({ tipo: "todos" })}><b>Para membros, um a um</b><span>Cada membro recebe no privado</span></button>
+              <button className={grupoOn ? "on" : ""} onClick={alternarGrupo}><b><span className="wa-marca">{grupoOn ? "✓" : ""}</span>Num grupo do WhatsApp</b><span>Uma mensagem no grupo escolhido</span></button>
+              <button className={membrosOn ? "on" : ""} onClick={() => setMembrosOn(!membrosOn)}><b><span className="wa-marca">{membrosOn ? "✓" : ""}</span>Para membros, um a um</b><span>Cada membro recebe no privado</span></button>
             </div>
-            {paraGrupo ? (
+            <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "-4px 0 10px" }}>Pode marcar os dois: sai no grupo e no privado de cada membro.</div>
+            {grupoOn && (
               <div className="wa-campo">
                 <label style={ui.label}>Grupo</label>
-                <select style={ui.input} value={publico.valor || ""} onChange={(e) => setPublico({ tipo: "grupo", valor: e.target.value || undefined, nome: nomeGrupo(e.target.value) })}>
+                <select style={ui.input} value={grupoId} onChange={(e) => setGrupoId(e.target.value)}>
                   <option value="">{grupos === null ? "Carregando grupos…" : "Escolha o grupo…"}</option>
                   {(grupos || []).map((g) => <option key={g.id} value={g.id}>{g.nome}{g.id === grupoPadrao ? " (grupo de membros)" : ""}</option>)}
                 </select>
               </div>
-            ) : (
+            )}
+            {membrosOn && (
               <div className="wa-campo">
                 <label style={ui.label}>Quais membros</label>
                 <select style={ui.input} value={publico.tipo} onChange={(e) => setPublico({ tipo: e.target.value as Publico["tipo"] })}>
@@ -333,21 +349,21 @@ function Disparos() {
             <button style={ui.botaoSecundario} disabled={!(texto.trim() || midia) || !!ocupado} onClick={teste}>{ocupado === "teste" ? "Enviando…" : "Enviar teste para mim"}</button>
             {texto.trim() && <button style={ui.botaoSecundario} onClick={salvarModelo}>Salvar como modelo</button>}
             {!confirmar
-              ? <button style={{ ...ui.botao, opacity: pode ? 1 : 0.5 }} disabled={!pode || !!ocupado} onClick={() => setConfirmar(true)}>{agendar ? "Agendar disparo" : paraGrupo ? "Enviar no grupo" : `Disparar para ${prev?.total || 0}`}</button>
-              : <><button style={ui.botao} onClick={disparar}>{ocupado === "disparar" ? "Criando…" : paraGrupo ? `Confirmar: enviar em ${nomeGrupo(publico.valor)}` : `Confirmar: ${prev?.total} membros`}</button><button style={ui.botaoSecundario} onClick={() => setConfirmar(false)}>Voltar</button></>}
+              ? <button style={{ ...ui.botao, opacity: pode ? 1 : 0.5 }} disabled={!pode || !!ocupado} onClick={() => setConfirmar(true)}>{agendar ? "Agendar" : "Enviar"}: {resumoDestino || "escolha o destino"}</button>
+              : <><button style={ui.botao} onClick={disparar}>{ocupado === "disparar" ? "Criando…" : `Confirmar: ${resumoDestino}`}</button><button style={ui.botaoSecundario} onClick={() => setConfirmar(false)}>Voltar</button></>}
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 10 }}>{paraGrupo ? "No grupo sai uma mensagem só, sem nome personalizado." : <>Segurança: sai um por vez, com 20 a 60 segundos entre cada mensagem, até 300 por dia. Quem responder SAIR não recebe mais disparos.</>}</div>
+          <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 10 }}>{grupoOn && <>No grupo sai uma mensagem só; onde tiver nome, vira "Pessoal". </>}{membrosOn && <>Segurança: sai um por vez, com 20 a 60 segundos entre cada mensagem, até 300 por dia. Quem responder SAIR não recebe mais disparos.</>}</div>
         </div>
 
         <div style={{ ...ui.cartao, marginBottom: 0, position: "sticky", top: 80 }}>
           <h3 style={{ margin: "0 0 4px", fontSize: 17 }}>Prévia</h3>
-          <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 10 }}>{paraGrupo ? `Como chega no grupo ${publico.valor ? nomeGrupo(publico.valor) : ""}` : `Como chega para ${exemplo ? primeiro(exemplo.nome) : "o membro"}`}</div>
+          <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 10 }}>{paraGrupo ? `Como chega no grupo ${grupoId ? nomeGrupo(grupoId) : ""}` : `Como chega para ${exemplo ? primeiro(exemplo.nome) : "o membro"}`}</div>
           <div className="wa-tel">
             {(texto.trim() || midia) ? (
               <div className="wa-bolha">
                 {midia?.tipo === "imagem" && <img src={midia.url} alt="" />}
                 {midia?.tipo === "documento" && <div style={{ background: "rgba(0,0,0,.25)", borderRadius: 6, padding: "8px 10px", marginBottom: 6 }}>Documento: {midia.nome}</div>}
-                <Formatado t={paraGrupo ? texto : personalizar(texto, exemplo)} />
+                <Formatado t={paraGrupo ? personalizar(texto, { id: "", nome: "pessoal", empresa: "" }) : personalizar(texto, exemplo)} />
                 <small>{new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ✓✓</small>
               </div>
             ) : <div style={{ color: "rgba(233,237,239,.5)", fontSize: 14, textAlign: "center", paddingTop: 60 }}>Escreva a mensagem para ver a prévia</div>}

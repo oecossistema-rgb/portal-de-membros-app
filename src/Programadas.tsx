@@ -6,7 +6,7 @@ import { ui } from "./ui";
 import { confirmar } from "./confirmar";
 
 type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean };
-type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | null; grupo_id?: string | null; grupo_nome?: string | null };
+type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null };
 type Grupo = { id: string; nome: string };
 type Midia = { url: string; nome: string; tipo: string };
 type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean; midias?: Midia[] | null };
@@ -74,7 +74,7 @@ const CSS = `
 .pg-dia{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-muted);margin:18px 0 6px}
 .pg-t{display:grid;grid-template-columns:64px 1.5fr 1.2fr .9fr 1fr auto;gap:12px;align-items:center;padding:10px 14px;background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;margin-bottom:6px;font-size:13.5px}
 .pg-t.off{opacity:.45}
-.pg-cab{background:transparent;border:0;padding:4px 14px;margin:0;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-muted)}
+.pg-cab{background:var(--p-accent);border:0;border-radius:8px;padding:9px 14px;margin:8px 0 4px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-on-accent)}
 .pg-hora{font-variant-numeric:tabular-nums;font-weight:600}
 .pg-st{font-size:12.5px;font-weight:600}
 .pg-st.aguarda{color:#c05621}.pg-st.ok{color:var(--p-accent)}.pg-st.feita{color:var(--p-muted)}
@@ -90,7 +90,7 @@ export function Programadas() {
   const [inscritos, setInscritos] = useState<Record<string, number>>({});
   const [envioLigado, setEnvioLigado] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
-  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos"; grupo: string | null } | null>(null);
+  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos" | "ambos"; grupo: string | null } | null>(null);
   const [equipe, setEquipe] = useState<{ id: string; nome: string; tem: boolean }[]>([]);
   const [teste, setTeste] = useState<{ ids: string[]; numero: string; enviando?: boolean; res?: string }>({ ids: [], numero: "" });
   useEffect(() => {
@@ -122,6 +122,7 @@ export function Programadas() {
     if (pub === "inscritos") return { publico: "inscritos" as const, grupo: null, rotulo: "Inscritos do evento" };
     const g = a?.grupo_id || grupoPadrao;
     const nome = a?.grupo_nome || grupos?.find((x) => x.id === g)?.nome || "Grupo de membros";
+    if (pub === "ambos") return { publico: "ambos" as const, grupo: g, rotulo: `Grupo: ${nome} + inscritos` };
     return { publico: "grupo" as const, grupo: g, rotulo: `Grupo: ${nome}` };
   };
   const abrir = (e: Evento, m: Modelo, texto: string, midia: Midia | null) => { const d = destino(m, ajuste(e.id, m.chave)); setEditando({ e, m, texto, midia, publico: d.publico, grupo: d.grupo }); };
@@ -213,8 +214,8 @@ export function Programadas() {
             <div key={x.e.id + x.m.chave} className={"pg-t" + (ativo ? "" : " off")}>
               <span className="pg-hora">{mostraHora && x.q.data ? x.q.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
               <div><b>{x.m.titulo}</b><div className="pg-m">{x.e.titulo} · {x.e.quando}</div>{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
-              <div className="pg-m">{mostraHora ? (destino(x.m, x.a).publico === "grupo" ? destino(x.m, x.a).rotulo : `${inscritos[x.e.id] || 0} inscrito(s)`) : x.q.texto}</div>
-              <div className="pg-m">{mostraHora ? "" : destino(x.m, x.a).publico === "grupo" ? destino(x.m, x.a).rotulo : "Cada inscrito"}</div>
+              <div className="pg-m">{mostraHora ? (destino(x.m, x.a).publico !== "inscritos" ? destino(x.m, x.a).rotulo : `${inscritos[x.e.id] || 0} inscrito(s)`) : x.q.texto}</div>
+              <div className="pg-m">{mostraHora ? "" : destino(x.m, x.a).publico !== "inscritos" ? destino(x.m, x.a).rotulo : "Cada inscrito"}</div>
               <div className={"pg-st " + st.cls}>{st.txt}</div>
               <div className="pg-b">
                 <button className="pg-sw" onClick={() => abrir(x.e, x.m, texto, midia)}>Ver texto</button>
@@ -263,7 +264,7 @@ export function Programadas() {
                   <span className="pg-n">{m.ordem}</span>
                   <div><b>{m.titulo}</b>{a?.texto && <div className="pg-m">texto ajustado para este evento</div>}{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}: {midia.nome}{!a?.midia_url && m.usa_arte ? " (arte do evento, como no Trello)" : ""}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
                   <div>{q.texto}{a?.status === "pulada" ? <div className="pg-m">pulada: {a.erro}</div> : passou && <div className="pg-m">hora já passou: sai na próxima rodada se ainda fizer sentido (ex.: vagas ainda abertas); se a fase já passou, é pulada</div>}<div className={"pg-st " + situacao(m, a).cls}>{situacao(m, a).txt}</div></div>
-                  <div>{destino(m, a).publico === "grupo" ? destino(m, a).rotulo : `${n} inscrito(s)`}</div>
+                  <div>{destino(m, a).publico !== "inscritos" ? destino(m, a).rotulo : `${n} inscrito(s)`}</div>
                   <div className="pg-b">
                     <button className="pg-sw" onClick={() => abrir(e, m, texto, midia)}>Ver texto</button>
                     {situacao(m, a).cls === "aguarda" && <button className="pg-sw on" onClick={() => aprovar(e, m)}>Aprovar</button>}
@@ -296,7 +297,8 @@ export function Programadas() {
               <b style={{ fontSize: 13.5 }}>Para onde vai:</b>
               <button className={"pg-sw" + (editando.publico === "grupo" ? " on" : "")} onClick={() => setEditando({ ...editando, publico: "grupo", grupo: editando.grupo || grupoPadrao })}>Num grupo</button>
               <button className={"pg-sw" + (editando.publico === "inscritos" ? " on" : "")} onClick={() => setEditando({ ...editando, publico: "inscritos" })}>Inscritos do evento, um a um</button>
-              {editando.publico === "grupo" && (
+              <button className={"pg-sw" + (editando.publico === "ambos" ? " on" : "")} onClick={() => setEditando({ ...editando, publico: "ambos", grupo: editando.grupo || grupoPadrao })}>Grupo e inscritos</button>
+              {editando.publico !== "inscritos" && (
                 <select style={{ ...ui.input, width: "auto", padding: "5px 9px", fontSize: 13 }} value={editando.grupo || ""} onChange={(ev) => setEditando({ ...editando, grupo: ev.target.value || null })}>
                   <option value="">{grupos === null ? "Carregando grupos…" : "Escolha o grupo…"}</option>
                   {(grupos || []).map((g) => <option key={g.id} value={g.id}>{g.nome}{g.id === grupoPadrao ? " (grupo de membros)" : ""}</option>)}
@@ -343,8 +345,8 @@ export function Programadas() {
                   midia_url: igualSugerida ? null : md?.url || null, midia_nome: igualSugerida ? null : md?.nome || null, midia_tipo: igualSugerida ? null : md?.tipo || null,
                   sem_midia: !md && !!sugerida,
                   publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
-                  grupo_id: editando.publico === "grupo" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
-                  grupo_nome: editando.publico === "grupo" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
+                  grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
+                  grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
                   aprovada_em: null, aprovada_por: null, // mudou o texto ou a mídia: precisa de nova aprovação
                 });
                 setEditando(null); alertar("");
@@ -358,8 +360,8 @@ export function Programadas() {
                   midia_url: igualSugerida ? null : md?.url || null, midia_nome: igualSugerida ? null : md?.nome || null, midia_tipo: igualSugerida ? null : md?.tipo || null,
                   sem_midia: !md && !!sugerida,
                   publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
-                  grupo_id: editando.publico === "grupo" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
-                  grupo_nome: editando.publico === "grupo" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
+                  grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
+                  grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
                   aprovada_em: new Date().toISOString(), aprovada_por: quem || null,
                 });
                 setEditando(null); alertar("");

@@ -1,0 +1,165 @@
+// Financeiro do portal (08/12/2026), etapa básica: cobranças por contrato (assinatura recorrente da Greenn),
+// ofertas de assinatura e regras. Envio automático ao membro nasce desligado.
+import { useEffect, useState } from "react";
+import { useLembrar } from "./lembrar";
+import { Abas } from "./Cabecalho";
+import { supabase } from "./supabase";
+import { ui } from "./ui";
+
+const brl = (v: number | null) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dia = (iso?: string | null) => iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("pt-BR") : "—";
+
+type Status = "aguardando_envio" | "aguardando_pagamento" | "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "encerrada";
+type Cobranca = { id: string; membro_id: string; contrato_id: string | null; tipo: string; origem: string; status: Status; proximo_vencimento: string | null;
+  ultimo_pagamento_em: string | null; ultimo_valor: number | null; dias_atraso: number; link_enviado_em: string | null; nome?: string; empresa?: string | null };
+type Oferta = { id: string; nome: string; tipo: "adesao_mensalidade" | "mensalidade"; valor_mensal: number | null; link_greenn: string; ativo: boolean };
+type Regras = { envio_automatico: boolean; dias_inadimplente: number; lembrete_dias_antes: number };
+
+export const SITUACAO: Record<Status, { nome: string; cor: string; ajuda: string }> = {
+  em_dia: { nome: "Em dia", cor: "var(--p-accent-text)", ajuda: "Pagou o mês e o próximo vencimento ainda está longe." },
+  a_vencer: { nome: "A vencer", cor: "#b7791f", ajuda: "Vence nos próximos dias." },
+  vencido: { nome: "Vencido", cor: "#c05621", ajuda: "Passou do vencimento e ainda não chegou o pagamento." },
+  inadimplente: { nome: "Inadimplente", cor: "var(--p-danger)", ajuda: "Atraso igual ou maior que o limite das regras." },
+  aguardando_envio: { nome: "Aguardando link", cor: "var(--p-muted)", ajuda: "Contrato assinado; o link da assinatura ainda não foi enviado." },
+  aguardando_pagamento: { nome: "1º pagamento pendente", cor: "var(--p-muted)", ajuda: "Link enviado; o primeiro pagamento ainda não chegou." },
+  conferir: { nome: "Conferir", cor: "#6b46c1", ajuda: "Contrato antigo: o portal ainda não tem o histórico completo de pagamentos da Greenn. Não é atraso confirmado." },
+  encerrada: { nome: "Encerrada", cor: "var(--p-faint)", ajuda: "Contrato fora da vigência." },
+};
+const ORDEM: Status[] = ["inadimplente", "vencido", "a_vencer", "conferir", "aguardando_envio", "aguardando_pagamento", "em_dia", "encerrada"];
+
+const CSS = `
+.fi-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.fi-kpi{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;padding:14px 16px;cursor:pointer;text-align:left;font-family:inherit;color:var(--p-text)}
+.fi-kpi.on{border-color:var(--p-accent)}
+.fi-kpi small{display:block;font-size:12.5px;color:var(--p-muted);margin-bottom:6px}
+.fi-kpi b{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.fi-tab{width:100%;border-collapse:collapse;font-size:14px}
+.fi-tab th{text-align:left;font-weight:500;font-size:12.5px;color:var(--p-muted);padding:8px 10px;border-bottom:1px solid var(--p-line)}
+.fi-tab td{padding:11px 10px;border-bottom:1px solid var(--p-line);vertical-align:top}
+.fi-sit{font-weight:600;font-size:13px}
+.fi-nota{font-size:13px;color:var(--p-muted);line-height:1.55;margin:0}
+.fi-linha{display:grid;grid-template-columns:1.4fr 1fr .8fr 2fr auto;gap:10px;align-items:end}
+@media (max-width:820px){.fi-linha{grid-template-columns:1fr}}
+`;
+
+export function AdminFinanceiro() {
+  const [parte, setParte] = useLembrar<"cobrancas" | "ofertas" | "regras">("fin-parte", "cobrancas");
+  return (
+    <div>
+      <style>{CSS}</style>
+      <Abas itens={[["cobrancas", "Cobranças"], ["ofertas", "Ofertas da Greenn"], ["regras", "Regras e envios"]] as const} ativa={parte} onTrocar={setParte} />
+      {parte === "cobrancas" && <Cobrancas />}
+      {parte === "ofertas" && <Ofertas />}
+      {parte === "regras" && <RegrasEnvio />}
+    </div>
+  );
+}
+
+function Cobrancas() {
+  const [lista, setLista] = useState<Cobranca[] | null>(null);
+  const [filtro, setFiltro] = useState<Status | "todas">("todas");
+  useEffect(() => {
+    (async () => {
+      const { data: c } = await supabase.from("cobrancas").select("*").order("proximo_vencimento", { ascending: true, nullsFirst: false });
+      const ids = [...new Set(((c as Cobranca[]) || []).map((x) => x.membro_id))];
+      const { data: ms } = ids.length ? await supabase.from("membros").select("id,nome,empresa").in("id", ids) : { data: [] };
+      const m = Object.fromEntries(((ms as { id: string; nome: string; empresa: string | null }[]) || []).map((x) => [x.id, x]));
+      setLista(((c as Cobranca[]) || []).map((x) => ({ ...x, nome: m[x.membro_id]?.nome, empresa: m[x.membro_id]?.empresa })));
+    })();
+  }, []);
+  if (!lista) return <div style={ui.aviso}>Carregando…</div>;
+  const conta = (s: Status) => lista.filter((x) => x.status === s).length;
+  const vis = lista.filter((x) => filtro === "todas" || x.status === filtro)
+    .sort((a, b) => ORDEM.indexOf(a.status) - ORDEM.indexOf(b.status) || (a.proximo_vencimento || "9").localeCompare(b.proximo_vencimento || "9"));
+  return (
+    <>
+      <div className="fi-kpis">
+        <button className={"fi-kpi" + (filtro === "todas" ? " on" : "")} onClick={() => setFiltro("todas")}><small>Todas as cobranças</small><b>{lista.length}</b></button>
+        {ORDEM.filter((s) => conta(s) > 0 || ["em_dia", "a_vencer", "vencido", "inadimplente"].includes(s)).map((s) => (
+          <button key={s} className={"fi-kpi" + (filtro === s ? " on" : "")} onClick={() => setFiltro(s)} title={SITUACAO[s].ajuda}>
+            <small>{SITUACAO[s].nome}</small><b style={{ color: SITUACAO[s].cor }}>{conta(s)}</b>
+          </button>))}
+      </div>
+      <section style={ui.cartao}>
+        {filtro !== "todas" && <p className="fi-nota" style={{ marginBottom: 12 }}>{SITUACAO[filtro].ajuda}</p>}
+        {vis.length === 0 ? <p className="fi-nota">Nenhuma cobrança nesta situação.</p> : (
+          <table className="fi-tab">
+            <thead><tr><th>Membro</th><th>Situação</th><th>Próximo vencimento</th><th>Último pagamento</th><th>Valor</th></tr></thead>
+            <tbody>{vis.map((x) => (
+              <tr key={x.id}>
+                <td><b>{x.nome || "—"}</b>{x.empresa && <div className="fi-nota">{x.empresa}</div>}<div className="fi-nota">{x.tipo === "adesao_mensalidade" ? "Adesão + mensalidade" : "Mensalidade"}{x.origem === "existente" ? " · contrato anterior ao financeiro" : ""}</div></td>
+                <td><span className="fi-sit" style={{ color: SITUACAO[x.status].cor }}>{SITUACAO[x.status].nome}</span>{x.dias_atraso > 0 && x.status !== "conferir" && <div className="fi-nota">{x.dias_atraso} dia(s) de atraso</div>}</td>
+                <td>{dia(x.proximo_vencimento)}</td>
+                <td>{dia(x.ultimo_pagamento_em)}</td>
+                <td>{brl(x.ultimo_valor)}</td>
+              </tr>))}</tbody>
+          </table>)}
+      </section>
+      <p className="fi-nota">A situação é recalculada a cada pagamento que a Greenn manda e todo dia às 6h10. Contratos assinados a partir de agora entram sozinhos aqui.</p>
+    </>
+  );
+}
+
+function Ofertas() {
+  const [lista, setLista] = useState<Oferta[]>([]);
+  const [f, setF] = useState({ nome: "", tipo: "mensalidade" as Oferta["tipo"], valor: "", link: "" });
+  const [erro, setErro] = useState("");
+  const carregar = () => supabase.from("cobranca_ofertas").select("*").order("criado_em").then(({ data }) => setLista((data as Oferta[]) || []));
+  useEffect(() => { carregar(); }, []);
+  async function salvar() {
+    setErro("");
+    if (f.nome.trim().length < 3) return setErro("Dê um nome à oferta.");
+    if (!/^https:\/\//.test(f.link.trim())) return setErro("Cole o link da oferta da Greenn (começa com https://).");
+    const { error } = await supabase.from("cobranca_ofertas").insert({ nome: f.nome.trim(), tipo: f.tipo, valor_mensal: Number(f.valor.replace(",", ".")) || null, link_greenn: f.link.trim() });
+    if (error) return setErro("Não consegui salvar: " + error.message);
+    setF({ nome: "", tipo: "mensalidade", valor: "", link: "" }); carregar();
+  }
+  async function alternar(o: Oferta) { await supabase.from("cobranca_ofertas").update({ ativo: !o.ativo }).eq("id", o.id); carregar(); }
+  return (
+    <>
+      <section style={ui.cartao}>
+        <p className="fi-nota" style={{ marginBottom: 14 }}>Cadastre uma vez cada oferta de assinatura que existe na Greenn. Quando um contrato for assinado, o portal escolhe a oferta certa (adesão + mensalidade no contrato novo, só mensalidade na renovação).</p>
+        <div className="fi-linha">
+          <label><span style={ui.label}>Nome</span><input style={ui.input} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="Ex.: Master Business individual" /></label>
+          <label><span style={ui.label}>Tipo</span><select style={ui.input} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as Oferta["tipo"] })}><option value="adesao_mensalidade">Adesão + mensalidade</option><option value="mensalidade">Só mensalidade (renovação)</option></select></label>
+          <label><span style={ui.label}>Mensalidade (R$)</span><input style={ui.input} value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} inputMode="decimal" /></label>
+          <label><span style={ui.label}>Link da oferta na Greenn</span><input style={ui.input} value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="https://…" /></label>
+          <button style={ui.botao} onClick={salvar}>Salvar</button>
+        </div>
+        {erro && <div style={{ ...ui.erro, marginTop: 12, marginBottom: 0 }}>{erro}</div>}
+      </section>
+      <section style={ui.cartao}>
+        {lista.length === 0 ? <p className="fi-nota">Nenhuma oferta cadastrada ainda.</p> : (
+          <table className="fi-tab"><thead><tr><th>Oferta</th><th>Tipo</th><th>Mensalidade</th><th></th></tr></thead>
+            <tbody>{lista.map((o) => (
+              <tr key={o.id} style={{ opacity: o.ativo ? 1 : .5 }}><td><b>{o.nome}</b><div className="fi-nota" style={{ wordBreak: "break-all" }}>{o.link_greenn}</div></td>
+                <td>{o.tipo === "adesao_mensalidade" ? "Adesão + mensalidade" : "Só mensalidade"}</td><td>{brl(o.valor_mensal)}</td>
+                <td><button style={ui.botaoSecundario} onClick={() => alternar(o)}>{o.ativo ? "Desativar" : "Ativar"}</button></td></tr>))}</tbody></table>)}
+      </section>
+    </>
+  );
+}
+
+function RegrasEnvio() {
+  const [r, setR] = useState<Regras | null>(null);
+  const [salvo, setSalvo] = useState(false);
+  useEffect(() => { supabase.from("portal_config").select("valor").eq("chave", "cobranca").maybeSingle().then(({ data }) => setR(data ? (typeof data.valor === "string" ? JSON.parse(data.valor) : data.valor) : null)); }, []);
+  if (!r) return <div style={ui.aviso}>Carregando…</div>;
+  async function salvar() {
+    await supabase.from("portal_config").update({ valor: JSON.stringify({ ...r, envio_automatico: false }), atualizado_em: new Date().toISOString() }).eq("chave", "cobranca");
+    setSalvo(true); setTimeout(() => setSalvo(false), 2500);
+  }
+  return (
+    <section style={ui.cartao}>
+      <div style={{ ...ui.aviso, textAlign: "left", marginBottom: 16 }}>
+        <b style={{ color: "var(--p-text)" }}>Envio automático ao membro: desligado.</b> O link da assinatura e os lembretes (antes de vencer e no atraso) vão pelo WhatsApp do portal só depois que as mensagens forem aprovadas. Cada envio vai aparecer aqui, e a equipe recebe um resumo diário no grupo GESTÃO DE CONTRATO.
+      </div>
+      <div className="fi-linha" style={{ gridTemplateColumns: "1fr 1fr auto" }}>
+        <label><span style={ui.label}>Vira inadimplente após (dias de atraso)</span><input style={ui.input} type="number" min={1} value={r.dias_inadimplente} onChange={(e) => setR({ ...r, dias_inadimplente: Number(e.target.value) || 15 })} /></label>
+        <label><span style={ui.label}>Lembrete antes do vencimento (dias)</span><input style={ui.input} type="number" min={0} value={r.lembrete_dias_antes} onChange={(e) => setR({ ...r, lembrete_dias_antes: Number(e.target.value) || 0 })} /></label>
+        <button style={ui.botao} onClick={salvar}>Salvar regras</button>
+      </div>
+      {salvo && <div style={{ ...ui.ok, marginTop: 12, marginBottom: 0 }}>Regras salvas. A situação das cobranças é recalculada na próxima rotina.</div>}
+    </section>
+  );
+}

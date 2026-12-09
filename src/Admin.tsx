@@ -7,6 +7,7 @@ import { AdminWhatsApp } from "./WhatsApp";
 import { useEffect, useMemo, useState } from "react";
 import { AdminConteudo } from "./Conteudo";
 import { AdminContratos } from "./Contratos";
+import { AdminFinanceiro } from "./Financeiro";
 import type { CSSProperties } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -21,7 +22,7 @@ import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
 import { Abas, Cabecalho, MaisAcoes } from "./Cabecalho";
 
-type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento";
+type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro";
 
 type Membro = {
   id: string;
@@ -100,6 +101,9 @@ export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto
     { aba: "whatsapp", titulo: "WhatsApp", descricao: "Conversas com os membros e disparos pelo WhatsApp do Ecossistema." },
     { aba: "pesquisas", titulo: "Pesquisas", descricao: "Criar, publicar e acompanhar as respostas das pesquisas com os membros." },
   ] },
+  { grupo: "Financeiro", icone: "grafico", itens: [
+    { aba: "financeiro", titulo: "Financeiro", descricao: "Cobranças dos membros pela assinatura da Greenn: em dia, a vencer, vencido e inadimplente." },
+  ] },
   { grupo: "Indicações e Cashback", icone: "foguete", itens: [
     { aba: "indicacoes", titulo: "Indicações e Cashback", descricao: "Indicações dos membros, ligação com o Kommo, pagamentos da Greenn e saldos de cashback." },
   ] },
@@ -149,6 +153,7 @@ export default function Admin({ aba, onAba, onSolicitacoes }: { aba: Aba; onAba:
       {aba === "whatsapp" && <AdminWhatsApp onVerPerfil={(id) => { pedirAbrir(`membros/${id}`); onAba("membros"); }} />}
       {aba === "acessos" && <AdminAcessos />}
       {aba === "acompanhamento" && <AdminAcompanhamento />}
+      {aba === "financeiro" && <AdminFinanceiro />}
     </>
   );
 }

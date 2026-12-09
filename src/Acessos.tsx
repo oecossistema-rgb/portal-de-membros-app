@@ -17,7 +17,7 @@ export const AREAS: { id: string; nome: string }[] = [
   { id: "visao", nome: "Painel geral" }, { id: "saude", nome: "Saúde do sistema" }, { id: "membros", nome: "Membros (cadastro)" },
   { id: "carteiras", nome: "Carteiras e mentores" }, { id: "jornada", nome: "Jornada do membro" }, { id: "reunioes", nome: "Reuniões" },
   { id: "conversas", nome: "Conversas (WhatsApp)" }, { id: "disparos", nome: "Disparos" }, { id: "indicacoes", nome: "Indicações" },
-  { id: "cashback_valores", nome: "Cashback (valores)" }, { id: "ofertas", nome: "Ofertas" }, { id: "pesquisas", nome: "Pesquisas" },
+  { id: "cashback_valores", nome: "Cashback (valores)" }, { id: "financeiro", nome: "Financeiro (cobranças)" }, { id: "ofertas", nome: "Ofertas" }, { id: "pesquisas", nome: "Pesquisas" },
   { id: "pedidos_ajuda", nome: "Pedidos de ajuda" }, { id: "eventos", nome: "Eventos e presenças" }, { id: "conteudo", nome: "Conteúdo" },
   { id: "contratos", nome: "Contratos" }, { id: "acessos", nome: "Acessos da equipe" }, { id: "registro", nome: "Registro de atividades" },
 ];

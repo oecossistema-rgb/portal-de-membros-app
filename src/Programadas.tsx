@@ -6,7 +6,7 @@ import { ui } from "./ui";
 import { confirmar } from "./confirmar";
 
 type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean };
-type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null };
+type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null; individual?: "inscritos" | "todos" | null };
 type Grupo = { id: string; nome: string };
 type Midia = { url: string; nome: string; tipo: string };
 type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean; midias?: Midia[] | null };
@@ -90,7 +90,7 @@ export function Programadas() {
   const [inscritos, setInscritos] = useState<Record<string, number>>({});
   const [envioLigado, setEnvioLigado] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
-  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos" | "ambos"; grupo: string | null } | null>(null);
+  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos" | "ambos"; grupo: string | null; individual: "inscritos" | "todos" } | null>(null);
   const [equipe, setEquipe] = useState<{ id: string; nome: string; tem: boolean }[]>([]);
   const [teste, setTeste] = useState<{ ids: string[]; numero: string; enviando?: boolean; res?: string }>({ ids: [], numero: "" });
   useEffect(() => {
@@ -119,13 +119,14 @@ export function Programadas() {
   // Para onde vai cada mensagem neste evento: o ajuste do evento ou o que o fluxo do Trello diz.
   const destino = (m: Modelo, a?: Ajuste) => {
     const pub = a?.publico || m.publico;
-    if (pub === "inscritos") return { publico: "inscritos" as const, grupo: null, rotulo: "Inscritos do evento" };
+    const ind = a?.individual === "todos" ? "Todos os membros" : "Inscritos do evento";
+    if (pub === "inscritos") return { publico: "inscritos" as const, grupo: null, rotulo: ind };
     const g = a?.grupo_id || grupoPadrao;
     const nome = a?.grupo_nome || grupos?.find((x) => x.id === g)?.nome || "Grupo de membros";
-    if (pub === "ambos") return { publico: "ambos" as const, grupo: g, rotulo: `Grupo: ${nome} + inscritos` };
+    if (pub === "ambos") return { publico: "ambos" as const, grupo: g, rotulo: `Grupo: ${nome} + ${ind.toLowerCase()}` };
     return { publico: "grupo" as const, grupo: g, rotulo: `Grupo: ${nome}` };
   };
-  const abrir = (e: Evento, m: Modelo, texto: string, midia: Midia | null) => { const d = destino(m, ajuste(e.id, m.chave)); setEditando({ e, m, texto, midia, publico: d.publico, grupo: d.grupo }); };
+  const abrir = (e: Evento, m: Modelo, texto: string, midia: Midia | null) => { const d = destino(m, ajuste(e.id, m.chave)); setEditando({ e, m, texto, midia, publico: d.publico, grupo: d.grupo, individual: ajuste(e.id, m.chave)?.individual === "todos" ? "todos" : "inscritos" }); };
   async function anexar(arq: File) {
     if (!editando) return;
     if (arq.size > 50 * 1024 * 1024) { alertar("O arquivo passa de 50 MB."); return; }
@@ -214,7 +215,7 @@ export function Programadas() {
             <div key={x.e.id + x.m.chave} className={"pg-t" + (ativo ? "" : " off")}>
               <span className="pg-hora">{mostraHora && x.q.data ? x.q.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
               <div><b>{x.m.titulo}</b><div className="pg-m">{x.e.titulo} · {x.e.quando}</div>{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
-              <div className="pg-m">{mostraHora ? (destino(x.m, x.a).publico !== "inscritos" ? destino(x.m, x.a).rotulo : `${inscritos[x.e.id] || 0} inscrito(s)`) : x.q.texto}</div>
+              <div className="pg-m">{mostraHora ? (destino(x.m, x.a).publico !== "inscritos" || x.a?.individual === "todos" ? destino(x.m, x.a).rotulo : `${inscritos[x.e.id] || 0} inscrito(s)`) : x.q.texto}</div>
               <div className="pg-m">{mostraHora ? "" : destino(x.m, x.a).publico !== "inscritos" ? destino(x.m, x.a).rotulo : "Cada inscrito"}</div>
               <div className={"pg-st " + st.cls}>{st.txt}</div>
               <div className="pg-b">
@@ -265,7 +266,7 @@ export function Programadas() {
                   <span className="pg-n">{m.ordem}</span>
                   <div><b>{m.titulo}</b>{a?.texto && <div className="pg-m">texto ajustado para este evento</div>}{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}: {midia.nome}{!a?.midia_url && m.usa_arte ? " (arte do evento, como no Trello)" : ""}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
                   <div>{q.texto}{a?.status === "pulada" ? <div className="pg-m">pulada: {a.erro}</div> : passou && <div className="pg-m">hora já passou: sai na próxima rodada se ainda fizer sentido (ex.: vagas ainda abertas); se a fase já passou, é pulada</div>}<div className={"pg-st " + situacao(m, a).cls}>{situacao(m, a).txt}</div></div>
-                  <div>{destino(m, a).publico !== "inscritos" ? destino(m, a).rotulo : `${n} inscrito(s)`}</div>
+                  <div>{destino(m, a).publico !== "inscritos" || a?.individual === "todos" ? destino(m, a).rotulo : `${n} inscrito(s)`}</div>
                   <div className="pg-b">
                     <button className="pg-sw" onClick={() => abrir(e, m, texto, midia)}>Ver texto</button>
                     {situacao(m, a).cls === "aguarda" && <button className="pg-sw on" onClick={() => aprovar(e, m)}>Aprovar</button>}
@@ -302,7 +303,13 @@ export function Programadas() {
                 const mudar = (ng: boolean, ni: boolean) => { if (!ng && !ni) return; setEditando({ ...editando, publico: ng && ni ? "ambos" : ng ? "grupo" : "inscritos", grupo: editando.grupo || grupoPadrao }); };
                 return <>
                   <button className={"pg-sw" + (g ? " on" : "")} onClick={() => mudar(!g, i)}>{g ? "✓ " : ""}Grupo</button>
-                  <button className={"pg-sw" + (i ? " on" : "")} onClick={() => mudar(g, !i)}>{i ? "✓ " : ""}Individual (cada inscrito no privado)</button>
+                  <button className={"pg-sw" + (i ? " on" : "")} onClick={() => mudar(g, !i)}>{i ? "✓ " : ""}Individual (no privado)</button>
+                  {i && (
+                    <select style={{ ...ui.input, width: "auto", padding: "5px 9px", fontSize: 13 }} value={editando.individual} onChange={(ev) => setEditando({ ...editando, individual: ev.target.value as "inscritos" | "todos" })}>
+                      <option value="inscritos">Inscritos do evento</option>
+                      {editando.m.gatilho !== "ao_confirmar" && <option value="todos">Todos os membros</option>}
+                    </select>
+                  )}
                 </>;
               })()}
               {editando.publico !== "inscritos" && (
@@ -354,6 +361,7 @@ export function Programadas() {
                   publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
                   grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
                   grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
+                  individual: editando.publico !== "grupo" && editando.individual === "todos" ? "todos" : null,
                   aprovada_em: null, aprovada_por: null, // mudou o texto ou a mídia: precisa de nova aprovação
                 });
                 setEditando(null); alertar("");
@@ -369,6 +377,7 @@ export function Programadas() {
                   publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
                   grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
                   grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
+                  individual: editando.publico !== "grupo" && editando.individual === "todos" ? "todos" : null,
                   aprovada_em: new Date().toISOString(), aprovada_por: quem || null,
                 });
                 setEditando(null); alertar("");

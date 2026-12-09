@@ -92,16 +92,16 @@ function preencher(t: string, e: Evento, nome: string | null) {
     .replaceAll("{dia_semana}", e.dia_semana || "").replaceAll("{horario}", horario(e)).replaceAll("{local}", e.local || "")
     .replaceAll("{vagas}", e.vagas ? String(e.vagas) : "").replaceAll("{link}", LINK);
 }
-async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null })[]> {
+async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null; individual?: string })[]> {
   const { data: ms } = await db.from("evento_msg_modelos").select("*").eq("trilha", (e as Reg).trilha).eq("ativo", true).order("ordem");
-  const { data: aj } = await db.from("evento_msgs").select("chave, texto, ativo, midia_url, midia_nome, midia_tipo, sem_midia, aprovada_em, publico, grupo_id").eq("evento_id", e.id);
+  const { data: aj } = await db.from("evento_msgs").select("chave, texto, ativo, midia_url, midia_nome, midia_tipo, sem_midia, aprovada_em, publico, grupo_id, individual").eq("evento_id", e.id);
   const a = Object.fromEntries((aj || []).map((x: Reg) => [x.chave, x]));
   const arte = (((e as Reg).midias || []) as Midia[]).find((x) => (x.tipo || "").startsWith("image/")) || null;
   return ((ms || []) as Modelo[]).filter((m) => a[m.chave]?.ativo !== false).map((m) => {
     const x = a[m.chave];
     const midia = x?.sem_midia ? null : x?.midia_url ? { url: x.midia_url, nome: x.midia_nome || "arquivo", tipo: x.midia_tipo || "" } : (m as Reg).usa_arte ? arte : null;
     // Para onde vai: o ajuste do evento (outro grupo ou os inscritos) ou o que o fluxo diz.
-    return { ...m, publico: x?.publico || m.publico, grupoId: x?.grupo_id || null, textoFinal: x?.texto || m.texto, midia, aprovada: !!x?.aprovada_em };
+    return { ...m, publico: x?.publico || m.publico, grupoId: x?.grupo_id || null, individual: x?.individual || "inscritos", textoFinal: x?.texto || m.texto, midia, aprovada: !!x?.aprovada_em };
   });
 }
 // Registro de cada envio (evita mandar duas vezes a mesma mensagem para a mesma pessoa/grupo).
@@ -116,7 +116,7 @@ async function grupoMembros(): Promise<string | null> {
   const { data } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
   return data?.valor ? String(data.valor).trim() : null;
 }
-async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null }) {
+async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null; individual?: string }) {
   const out: unknown[] = [];
   // "ambos": sai no grupo e também no privado de cada inscrito.
   if (m.publico === "ambos") {
@@ -130,6 +130,25 @@ async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; mid
     const r = g ? await enviarTexto(g, preencher(m.textoFinal, e, null), m.midia) : { ok: false, erro: "grupo de membros não configurado" };
     await registrar(e.id, m.chave, "grupo", r); out.push({ evento: e.id, chave: m.chave, grupo: true, ...r });
     await db.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, status: r.ok ? "enviada" : "falhou", enviado_em: new Date().toISOString(), enviados: r.ok ? 1 : 0, erro: r.erro || null }, { onConflict: "evento_id,chave" });
+    return out;
+  }
+  // Individual para TODOS os membros: entra na fila de disparos (um por vez, com intervalo de segurança), não sai de uma vez.
+  if (m.individual === "todos") {
+    if (await jaEnviado(e.id, m.chave, "todos")) return out;
+    const { data: mbs } = await db.from("membros").select("id, telefone_whatsapp, whatsapp_sem_disparo").eq("ativo", true).eq("equipe", false);
+    const vistos = new Set<string>();
+    const alvo = ((mbs || []) as Reg[]).filter((x) => {
+      const f = telefoneZapi(x.telefone_whatsapp || "");
+      if (x.whatsapp_sem_disparo || f.length < 12 || vistos.has(f.slice(-8))) return false;
+      vistos.add(f.slice(-8)); return true;
+    });
+    const md = m.midia ? { midia_url: m.midia.url, midia_nome: m.midia.nome, midia_tipo: m.midia.tipo.startsWith("image/") ? "imagem" : "documento" } : {};
+    const { data: d, error } = await db.from("wa_disparos").insert({ titulo: `${e.titulo} · ${m.titulo}`.slice(0, 120), texto: preencher(m.textoFinal, e, "{primeiro_nome}"),
+      ...md, publico: { tipo: "todos" }, status: "enviando", proximo_envio_em: new Date().toISOString() }).select("id").single();
+    const r = error || !d ? { ok: false, erro: error?.message || "não foi possível criar o disparo" } : { ok: true };
+    if (d && alvo.length) await db.from("wa_envios").insert(alvo.map((x) => ({ disparo_id: d.id, membro_id: x.id, telefone: telefoneZapi(x.telefone_whatsapp) })));
+    await registrar(e.id, m.chave, "todos", r); out.push({ evento: e.id, chave: m.chave, todos: alvo.length, ...r });
+    await db.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, status: r.ok ? "enviada" : "falhou", enviado_em: new Date().toISOString(), enviados: r.ok ? alvo.length : 0, erro: r.erro || null }, { onConflict: "evento_id,chave" });
     return out;
   }
   const { data: conf } = await db.from("presencas").select("user_id").eq("evento_id", e.id);

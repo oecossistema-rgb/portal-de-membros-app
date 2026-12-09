@@ -6,7 +6,7 @@
 // 09/12/2026: cada mensagem do fluxo só sai depois de aprovada na aba Programadas (evento_msgs.aprovada_em).
 // 09/12/2026: fluxo do Trello (WhatsApp › Programadas). Quando portal_config.mensagens_programadas.envio = true,
 // as mensagens seguem os modelos de evento_msg_modelos (com o ajuste de cada evento em evento_msgs) e as antigas
-// "vaga garantida", "é amanhã" e "vagas abriram" deixam de sair (sem duplicar). "Abriu uma vaga" (fila) continua.
+// "vaga garantida", "é amanhã", "vagas abriram" e "abriu uma vaga" (fila) deixam de sair pelo motor antigo: tudo sai pelo fluxo, aprovado.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const resp = (s: number, c: unknown) => new Response(JSON.stringify(c), { status: s, headers: { "Content-Type": "application/json" } });
@@ -219,10 +219,11 @@ async function varreduraProgramada(_ligadoEm?: string) {
   }
   return feitos;
 }
-async function confirmacaoProgramada(e: Evento, userId: string) {
-  const m = (await modelosDo(e)).find((x) => x.gatilho === "ao_confirmar");
-  // Sem confirmação aprovada no fluxo, o membro recebe a confirmação atual ("Vaga garantida"): ninguém fica sem aviso.
-  if (!m || !m.aprovada) return await avisar("confirmado", e, userId);
+// Confirmação (ao confirmar) e vaga liberada da fila (ao ser promovido): com o fluxo ligado, só saem se aprovadas
+// na aba Programadas (decisão do Rodrigo em 09/12/2026: tudo depende de aprovação).
+async function confirmacaoProgramada(e: Evento, userId: string, gatilho = "ao_confirmar") {
+  const m = (await modelosDo(e)).find((x) => x.gatilho === gatilho);
+  if (!m || !m.aprovada) return { ok: true, sem_aprovacao: true };
   if (await jaEnviado(e.id, m.chave, userId)) return { ok: true, ja_enviada: true };
   const { data: mb } = await db.from("membros").select("nome, telefone_whatsapp").eq("auth_user_id", userId).eq("ativo", true).maybeSingle();
   const r = mb?.telefone_whatsapp ? await enviarTexto(mb.telefone_whatsapp, preencher(m.textoFinal, e, mb.nome), m.midia) : { ok: false, erro: "sem WhatsApp no cadastro" };
@@ -281,8 +282,8 @@ Deno.serve(async (req) => {
   if ((c.tipo === "confirmado" || c.tipo === "promovido") && c.evento_id && c.user_id) {
     const { data: e } = await db.from("eventos").select(CAMPOS).eq("id", c.evento_id).maybeSingle();
     if (!e) return resp(404, { erro: "evento não encontrado" });
-    // Com o fluxo do Trello ligado, a confirmação usa o texto do fluxo; "abriu uma vaga" (fila) segue igual.
-    if (c.tipo === "confirmado" && prog.envio) return resp(200, await confirmacaoProgramada(e as Evento, c.user_id));
+    // Com o fluxo do Trello ligado, confirmação e vaga liberada (fila) usam o texto do fluxo e só saem aprovadas.
+    if (prog.envio) return resp(200, await confirmacaoProgramada(e as Evento, c.user_id, c.tipo === "promovido" ? "ao_promover" : "ao_confirmar"));
     return resp(200, await avisar(c.tipo, e as Evento, c.user_id));
   }
   return resp(400, { erro: "pedido inválido" });

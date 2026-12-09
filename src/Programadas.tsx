@@ -1,5 +1,5 @@
 // Administração › WhatsApp › Programadas (09/12/2026): as mensagens automáticas de cada evento, no fluxo do
-// Trello "GESTÃO DE MEMBROS". Mostra quando cada uma sai, para quem e o texto; liga/desliga e ajusta por evento.
+// Trello "GESTÃO DE MEMBROS". Fluxo de cada evento em etapas: quando sai, para onde, texto e imagem; nada sai sem aprovação.
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -48,39 +48,64 @@ function quando(m: Modelo, e: Evento): { texto: string; data: Date | null } {
     case "ultimas_vagas": return { texto: "Quando faltarem 2 vagas", data: null };
     case "encerradas": return { texto: "Quando as vagas acabarem", data: null };
     case "ao_confirmar": return { texto: "Na hora em que cada membro confirma", data: null };
+    case "ao_promover": return { texto: "Quando alguém da fila ganha a vaga", data: null };
     default: return { texto: "", data: null };
   }
 }
 
 const CSS = `
 .pg-aviso{background:var(--p-card);border:1px solid var(--p-line);border-left:3px solid var(--p-accent);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13.5px;color:var(--p-text2);line-height:1.5}
-.pg-ev{background:var(--p-card);border:1px solid var(--p-line);border-radius:12px;margin-bottom:14px;overflow:hidden}
-.pg-ev-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;cursor:pointer}
-.pg-ev-cab b{font-size:15.5px}.pg-ev-cab small{display:block;color:var(--p-muted);font-size:12.5px;margin-top:2px}
-.pg-tipo{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--p-accent)}
-.pg-l{display:grid;grid-template-columns:26px 1.4fr 1.3fr .9fr auto;gap:12px;align-items:center;padding:11px 18px;border-top:1px solid var(--p-line);font-size:13.5px}
-.pg-l.off{opacity:.45}
-.pg-n{color:var(--p-muted);font-variant-numeric:tabular-nums}
+.pg-vis{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--p-line)}
+.pg-vis button{border:0;background:transparent;padding:9px 14px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;color:var(--p-muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.pg-vis button.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
+.pg-res{display:flex;gap:20px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--p-text2);margin-bottom:14px}
+.pg-res b{color:var(--p-text);font-variant-numeric:tabular-nums}
+.pg-res .pg-dir{margin-left:auto;display:flex;gap:8px;align-items:center}
 .pg-m{color:var(--p-muted);font-size:12.5px}
-.pg-falta{color:#c05621;font-size:12px}
-.pg-b{display:flex;gap:6px}
-.pg-sw{border:1px solid var(--p-line);background:transparent;border-radius:6px;padding:5px 9px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--p-text)}
-.pg-sw.on{border-color:var(--p-accent);color:var(--p-accent)}
-.pg-vis{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--p-line)}
-.pg-vis button{border:0;background:transparent;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--p-muted);border-bottom:2px solid transparent;margin-bottom:-1px}
-.pg-vis button.on{color:var(--p-text);border-bottom-color:var(--p-accent);font-weight:600}
-.pg-res{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;color:var(--p-text2);margin-bottom:12px}
-.pg-res b{color:var(--p-text)}
-.pg-dia{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-muted);margin:18px 0 6px}
-.pg-t{display:grid;grid-template-columns:64px 1.5fr 1.2fr .9fr 1fr auto;gap:12px;align-items:center;padding:10px 14px;background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;margin-bottom:6px;font-size:13.5px}
-.pg-t.off{opacity:.45}
-.pg-cab{background:var(--p-accent);border:0;border-radius:8px;padding:9px 14px;margin:8px 0 4px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-on-accent)}
+.pg-falta{color:var(--p-danger);font-size:12.5px}
+.pg-b{display:flex;gap:6px;justify-content:flex-end}
+.pg-btn{min-height:32px;padding:0 12px;border-radius:6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);white-space:nowrap}
+.pg-btn:hover{background:var(--p-hover)}
+.pg-btn.pri{background:var(--p-accent);border-color:var(--p-accent);color:var(--p-on-accent)}
+.pg-btn.pri:hover{filter:brightness(1.08)}
+.pg-btn:disabled{opacity:.45;cursor:default}
+.pg-sw{border:1px solid var(--p-line2);background:var(--p-card);border-radius:6px;min-height:32px;padding:0 10px;font:inherit;font-size:13px;cursor:pointer;color:var(--p-text);display:inline-flex;align-items:center;gap:6px}
+.pg-sw.on{border-color:var(--p-accent);color:var(--p-accent-text);background:var(--p-accent-bg)}
+/* situação: azul = aguardando, verde = aprovada, cinza = enviada/pulada/pausada, vermelho = falhou (padrão do portal) */
+.pg-st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.pg-st i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.pg-st.aguarda{color:#2F6FB3}.pg-st.ok{color:var(--p-accent-text)}.pg-st.feita,.pg-st.pausa{color:var(--p-muted)}.pg-st.erro{color:var(--p-danger)}
+.pg-etq{display:inline-block;font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 7px;background:var(--p-hover);color:var(--p-text2);margin:4px 6px 0 0}
+.pg-etq.arte{background:var(--p-accent-bg);color:var(--p-accent-text)}
+/* fluxo por evento */
+.pg-ev{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.pg-ev-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--p-line);cursor:pointer}
+.pg-ev-cab h3{margin:2px 0 0;font-size:17px;font-weight:600}
+.pg-ev-cab small{display:block;color:var(--p-muted);font-size:12.5px;margin-top:2px}
+.pg-tipo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-accent-text)}
+.pg-fluxo{padding:8px 20px 12px}
+.pg-etapa{display:grid;grid-template-columns:34px minmax(0,1fr) 190px 200px;gap:14px;align-items:center;position:relative;padding:12px 0}
+.pg-etapa + .pg-etapa{border-top:1px solid var(--p-line)}
+.pg-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;border:1.5px solid currentColor;background:var(--p-card);position:relative;z-index:1}
+.pg-num.aguarda{color:#2F6FB3}.pg-num.ok{color:var(--p-accent)}.pg-num.feita,.pg-num.pausa{color:var(--p-muted)}.pg-num.erro{color:var(--p-danger)}
+.pg-num.feita{background:var(--p-hover)}
+.pg-fase{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-muted);padding:14px 0 2px 48px}
+.pg-nome{font-size:14px;font-weight:600;color:var(--p-text)}
+.pg-quando{font-size:13px;color:var(--p-text2);font-variant-numeric:tabular-nums}
+/* agenda de envios */
+.pg-tab{border:1px solid var(--p-line);border-radius:10px;background:var(--p-card);overflow:hidden}
+.pg-tl{display:grid;grid-template-columns:70px minmax(0,1.6fr) minmax(0,1.1fr) 170px 200px;gap:14px;align-items:center;padding:11px 16px;font-size:13.5px}
+.pg-tl + .pg-tl{border-top:1px solid var(--p-line)}
+.pg-cab{background:var(--p-accent-bg);color:var(--p-accent-text);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:9px}
+.pg-dia{background:var(--p-hover);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-text2);padding:7px 16px;border-top:1px solid var(--p-line)}
 .pg-hora{font-variant-numeric:tabular-nums;font-weight:600}
-.pg-st{font-size:12.5px;font-weight:600}
-.pg-st.aguarda{color:#c05621}.pg-st.ok{color:var(--p-accent)}.pg-st.feita{color:var(--p-muted)}
-@media (max-width:860px){.pg-t{grid-template-columns:54px 1fr}.pg-t>*:nth-child(n+3){grid-column:2}}
-.pg-prev{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5;max-height:340px;overflow:auto}
-@media (max-width:860px){.pg-l{grid-template-columns:22px 1fr;}.pg-l>*:nth-child(n+3){grid-column:2}}
+.pg-um{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-prev{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5;max-height:420px;overflow:auto}
+.pg-sec{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--p-line)}
+.pg-sec > b{font-size:13.5px}
+.pg-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (max-width:900px){.pg-etapa{grid-template-columns:30px 1fr}.pg-etapa>*:nth-child(n+3){grid-column:2}.pg-b{justify-content:flex-start}
+ .pg-tl{grid-template-columns:56px 1fr}.pg-tl>*:nth-child(n+3){grid-column:2}.pg-cab{display:none}.pg-sec{grid-template-columns:1fr}}
 `;
 
 export function Programadas() {
@@ -162,230 +187,270 @@ export function Programadas() {
     await supabase.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, ...(ajuste(e.id, m.chave) || {}), ...campos, atualizado_em: new Date().toISOString() }, { onConflict: "evento_id,chave" });
     carregar();
   }
-  const [visao, setVisao] = useState<"linha" | "evento">("linha");
+  const [visao, setVisao] = useState<"fluxo" | "agenda">("fluxo");
   const [quem, setQuem] = useState("");
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setQuem(data.user?.email || "")); }, []);
-  // Aprovar várias de uma vez (todas as que aguardam aprovação na lista).
-  async function aprovarTodas(lista: { e: Evento; m: Modelo }[], onde: string) {
-    if (!lista.length) return;
-    if (!(await confirmar(`Aprovar ${lista.length} mensagem(ns) ${onde}?\n\nElas passam a sair sozinhas na hora marcada, com o texto e a imagem que estão agora.`, { ok: "Aprovar todas" }))) return;
-    const agora = new Date().toISOString();
-    await supabase.from("evento_msgs").upsert(lista.map(({ e, m }) => ({ evento_id: e.id, chave: m.chave, ...(ajuste(e.id, m.chave) || {}), aprovada_em: agora, aprovada_por: quem || null, atualizado_em: agora })), { onConflict: "evento_id,chave" });
-    carregar();
-  }
-  async function aprovar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: new Date().toISOString(), aprovada_por: quem || null }); }
-  // Situação de cada mensagem: enviada, pulada, desligada, aprovada (espera a hora) ou aguardando aprovação.
-  function situacao(m: Modelo, a?: Ajuste): { txt: string; cls: string } {
-    if (a?.enviado_em) return { txt: `Enviada ${diaHora(new Date(a.enviado_em))}`, cls: "feita" };
-    if (a?.status === "pulada") return { txt: `Pulada: ${a.erro || ""}`, cls: "feita" };
-    if (!((a?.ativo ?? true) && m.ativo)) return { txt: "Desligada", cls: "feita" };
-    if (a?.aprovada_em) return { txt: "Aprovada: sai na hora marcada", cls: "ok" };
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+  // Situação de cada mensagem. Uma chave só: Aprovar (sai na hora marcada) ou Pausar (não sai).
+  type Sit = { txt: string; cls: "aguarda" | "ok" | "feita" | "pausa" | "erro"; detalhe?: string };
+  function situacao(m: Modelo, a?: Ajuste): Sit {
+    if (a?.enviado_em && a.status === "falhou") return { txt: "Falhou", cls: "erro", detalhe: a.erro || "" };
+    if (a?.enviado_em) return { txt: `Enviada ${new Date(a.enviado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`, cls: "feita" };
+    if (a?.status === "pulada") return { txt: "Pulada", cls: "feita", detalhe: a.erro || "" };
+    if (a?.status === "pausada" || !m.ativo) return { txt: "Pausada", cls: "pausa" };
+    if (a?.aprovada_em) return { txt: "Aprovada", cls: "ok", detalhe: "sai sozinha na hora marcada" };
     return { txt: "Aguardando aprovação", cls: "aguarda" };
   }
+  // Tudo o que a linha precisa mostrar sobre uma mensagem de um evento.
+  function info(e: Evento, m: Modelo) {
+    const a = ajuste(e.id, m.chave);
+    const texto = a?.texto || m.texto;
+    const midia = midiaDa(m, e, a);
+    const falta = faltando(texto, e);
+    if (m.usa_arte && !a?.sem_midia && !midia) falta.push("arte do evento");
+    const q = quando(m, e);
+    const st = situacao(m, a);
+    const passou = !!q.data && q.data < new Date() && (st.cls === "aguarda" || st.cls === "ok");
+    const d = destino(m, a);
+    const pessoas = m.gatilho === "ao_promover" ? "quem ganhou a vaga" : m.gatilho === "ao_confirmar" ? "quem confirmou" : `${plural(inscritos[e.id] || 0, "inscrito", "inscritos")}`;
+    const para = d.publico === "inscritos" ? (a?.individual === "todos" ? "Todos os membros (privado)" : `Privado: ${pessoas}`) : d.publico === "ambos" ? `${d.rotulo.replace(/ \+ .*$/, "")} + privado` : d.rotulo;
+    return { a, texto, midia, falta, q, st, passou, para };
+  }
+  async function aprovar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: new Date().toISOString(), aprovada_por: quem || null, status: "programada", ativo: true }); }
+  async function pausar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: null, aprovada_por: null, status: "pausada" }); }
+  // Aprovar várias: só as que estão prontas (sem "Falta"); as com pendência ficam para revisar.
+  async function aprovarTodas(lista: { e: Evento; m: Modelo }[], onde: string) {
+    const pend = lista.filter((x) => ["aguarda", "pausa"].includes(info(x.e, x.m).st.cls));
+    const prontas = pend.filter((x) => info(x.e, x.m).falta.length === 0);
+    const comFalta = pend.length - prontas.length;
+    if (!prontas.length) { await confirmar(`Nenhuma mensagem pronta para aprovar ${onde}.\n\n${plural(comFalta, "mensagem tem", "mensagens têm")} pendência (falta local, horário, vagas ou arte). Complete o evento e aprove.`, { ok: "Entendi" }); return; }
+    if (!(await confirmar(`Aprovar ${plural(prontas.length, "mensagem", "mensagens")} ${onde}?\n\nElas saem sozinhas na hora marcada, com o texto, a imagem e o destino que estão agora.${comFalta ? `\n\n${plural(comFalta, "mensagem fica", "mensagens ficam")} de fora por pendência (falta local, horário, vagas ou arte).` : ""}`, { ok: "Aprovar" }))) return;
+    const agora = new Date().toISOString();
+    await supabase.from("evento_msgs").upsert(prontas.map(({ e, m }) => ({ evento_id: e.id, chave: m.chave, ...(ajuste(e.id, m.chave) || {}), aprovada_em: agora, aprovada_por: quem || null, status: "programada", ativo: true, atualizado_em: agora })), { onConflict: "evento_id,chave" });
+    carregar();
+  }
   const porTrilha = useMemo(() => { const r: Record<string, Modelo[]> = {}; for (const m of modelos) (r[m.trilha] ||= []).push(m); return r; }, [modelos]);
+  const todos = eventos.flatMap((e) => (porTrilha[e.trilha] || []).map((m) => ({ e, m })));
+  const cont = (c: string) => todos.filter((x) => info(x.e, x.m).st.cls === c).length;
+
+  const Situacao = ({ st, passou }: { st: Sit; passou?: boolean }) => (
+    <div><span className={"pg-st " + st.cls} title={st.detalhe}><i />{st.txt}</span>
+      {st.cls === "feita" && st.detalhe && <div className="pg-m pg-um" title={st.detalhe}>{st.detalhe}</div>}
+      {passou && <div className="pg-m" title="Sai na próxima rodada se ainda fizer sentido (por exemplo, vagas ainda abertas); se a fase já passou, é pulada.">hora já passou</div>}</div>
+  );
+  const Acoes = ({ e, m, i }: { e: Evento; m: Modelo; i: ReturnType<typeof info> }) => (
+    <div className="pg-b">
+      <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
+      {(i.st.cls === "aguarda" || i.st.cls === "pausa") && <button className="pg-btn pri" disabled={i.falta.length > 0} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => aprovar(e, m)}>Aprovar</button>}
+      {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
+    </div>
+  );
+  const Detalhes = ({ m, i }: { m: Modelo; i: ReturnType<typeof info> }) => (
+    <div>
+      {i.midia && <span className="pg-etq arte">{i.midia.tipo.startsWith("image/") ? "com imagem" : "com arquivo"}{!i.a?.midia_url && m.usa_arte ? " (arte do evento)" : ""}</span>}
+      {i.a?.texto && <span className="pg-etq">texto ajustado</span>}
+      {i.falta.length > 0 && <div className="pg-falta">Falta: {i.falta.join(", ")}</div>}
+    </div>
+  );
+  const FASE: Record<string, string> = { antes_abertura: "Divulgação", abertura: "Divulgação", ultimas_vagas: "Divulgação", encerradas: "Divulgação", ao_confirmar: "Inscritos", ao_promover: "Inscritos", dias_antes: "Lembretes" };
 
   if (carregando) return <div style={ui.aviso}>Carregando…</div>;
   return (
     <div>
       <style>{CSS}</style>
       <div className="pg-aviso">
-        {envioLigado ? <><b style={{ color: "var(--p-text)" }}>Fluxo do Trello ligado.</b> Cada mensagem só sai depois de aprovada aqui. Mudou o texto ou a imagem, precisa aprovar de novo. Sem a confirmação aprovada, quem se inscreve recebe a confirmação atual.</> : <><b style={{ color: "var(--p-text)" }}>Envio automático: desligado.</b> As mensagens abaixo estão programadas, mas só saem depois de aprovadas e com o envio ligado.</>}{" "}
-        Os textos vêm do fluxo do Trello e preenchem sozinhos data, horário, local, vagas, nome e o link de inscrição do portal.
+        {envioLigado ? <><b style={{ color: "var(--p-text)" }}>Fluxo do Trello ligado.</b> Nenhuma mensagem sai sem aprovação. Mudou o texto, a imagem ou o destino, precisa aprovar de novo.</> : <><b style={{ color: "var(--p-text)" }}>Envio automático desligado.</b> As mensagens abaixo estão programadas, mas só saem com o envio ligado e depois de aprovadas.</>}{" "}
+        Data, horário, local, vagas, nome e link de inscrição entram sozinhos no texto.
       </div>
       <div className="pg-vis">
-        <button className={visao === "linha" ? "on" : ""} onClick={() => setVisao("linha")}>Linha do tempo</button>
-        <button className={visao === "evento" ? "on" : ""} onClick={() => setVisao("evento")}>Por evento</button>
+        <button className={visao === "fluxo" ? "on" : ""} onClick={() => setVisao("fluxo")}>Fluxo por evento</button>
+        <button className={visao === "agenda" ? "on" : ""} onClick={() => setVisao("agenda")}>Agenda de envios</button>
       </div>
       {eventos.length === 0 && <div style={ui.aviso}>Nenhum evento futuro cadastrado.</div>}
-      {visao === "linha" && (() => {
-        // Todas as mensagens de todos os eventos, na ordem em que saem. As que dependem das inscrições ficam no fim.
-        const itens = eventos.flatMap((e) => (porTrilha[e.trilha] || []).map((m) => ({ e, m, a: ajuste(e.id, m.chave), q: quando(m, e) })));
-        const comData = itens.filter((x) => x.q.data).sort((x, y) => x.q.data!.getTime() - y.q.data!.getTime());
-        const semData = itens.filter((x) => !x.q.data);
-        const aguardando = itens.filter((x) => situacao(x.m, x.a).cls === "aguarda").length;
-        const aprovadas = itens.filter((x) => situacao(x.m, x.a).cls === "ok").length;
-        const linha = (x: (typeof itens)[number], mostraHora: boolean) => {
-          const texto = x.a?.texto || x.m.texto;
-          const midia = midiaDa(x.m, x.e, x.a);
-          const falta = faltando(texto, x.e);
-          if (x.m.usa_arte && !x.a?.sem_midia && !midia) falta.push("arte do evento");
-          const st = situacao(x.m, x.a);
-          const ativo = (x.a?.ativo ?? true) && x.m.ativo;
-          return (
-            <div key={x.e.id + x.m.chave} className={"pg-t" + (ativo ? "" : " off")}>
-              <span className="pg-hora">{mostraHora && x.q.data ? x.q.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
-              <div><b>{x.m.titulo}</b><div className="pg-m">{x.e.titulo} · {x.e.quando}</div>{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
-              <div className="pg-m">{mostraHora ? (destino(x.m, x.a).publico !== "inscritos" || x.a?.individual === "todos" ? destino(x.m, x.a).rotulo : `${inscritos[x.e.id] || 0} inscrito(s)`) : x.q.texto}</div>
-              <div className="pg-m">{mostraHora ? "" : destino(x.m, x.a).publico !== "inscritos" ? destino(x.m, x.a).rotulo : "Cada inscrito"}</div>
-              <div className={"pg-st " + st.cls}>{st.txt}</div>
-              <div className="pg-b">
-                <button className="pg-sw" onClick={() => abrir(x.e, x.m, texto, midia)}>Ver texto</button>
-                {st.cls === "aguarda" && <button className="pg-sw on" onClick={() => aprovar(x.e, x.m)}>Aprovar</button>}
-              </div>
-            </div>
-          );
-        };
-        let dia = "";
-        return (
-          <div>
-            <div className="pg-res"><span><b>{aguardando}</b> aguardando aprovação</span><span><b>{aprovadas}</b> aprovadas</span><span><b>{eventos.length}</b> evento(s)</span>
-              {aguardando > 0 && <button className="pg-sw on" style={{ marginLeft: "auto" }} onClick={() => aprovarTodas(itens.filter((x) => situacao(x.m, x.a).cls === "aguarda"), "de todos os eventos")}>Aprovar todas ({aguardando})</button>}</div>
-            <div className="pg-t pg-cab"><span>Hora</span><span>Mensagem · evento</span><span>Para onde</span><span /><span>Situação</span><span>Ações</span></div>
-            {comData.map((x) => {
-              const d = x.q.data!.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
-              const cab = d !== dia ? <div className="pg-dia">{d}</div> : null; dia = d;
-              return <div key={x.e.id + x.m.chave + "w"}>{cab}{linha(x, true)}</div>;
-            })}
-            {semData.length > 0 && <><div className="pg-dia">Sem data fixa (dependem das inscrições)</div>{semData.map((x) => linha(x, false))}</>}
-          </div>
-        );
-      })()}
-      {visao === "evento" && eventos.map((e) => {
+      {eventos.length > 0 && (
+        <div className="pg-res">
+          <span><b>{cont("aguarda")}</b> aguardando aprovação</span>
+          <span><b>{cont("ok")}</b> {cont("ok") === 1 ? "aprovada" : "aprovadas"}</span>
+          <span><b>{cont("feita")}</b> {cont("feita") === 1 ? "enviada ou pulada" : "enviadas ou puladas"}</span>
+          <span><b>{eventos.length}</b> {eventos.length === 1 ? "evento" : "eventos"}</span>
+          {cont("aguarda") + cont("pausa") > 0 && <span className="pg-dir"><button className="pg-btn pri" onClick={() => aprovarTodas(todos, "de todos os eventos")}>Aprovar todas as prontas</button></span>}
+        </div>
+      )}
+
+      {visao === "fluxo" && eventos.map((e) => {
         const ms = porTrilha[e.trilha] || [];
         const n = inscritos[e.id] || 0;
+        const pend = ms.filter((m) => ["aguarda", "pausa"].includes(info(e, m).st.cls)).length;
+        let fase = "";
         return (
           <section key={e.id} className="pg-ev">
             <div className="pg-ev-cab" onClick={() => setAberto(aberto === e.id ? null : e.id)}>
-              <div><span className="pg-tipo">{TIPO[e.trilha] || e.trilha}</span><br /><b>{e.titulo}</b><small>{e.quando}{e.dia_semana ? ` · ${e.dia_semana}` : ""}{horario(e) ? ` · ${horario(e)}` : ""} · {n} inscrito(s){e.vagas ? ` de ${e.vagas} vagas` : ""}</small></div>
-              <span className="pg-m" style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                {(() => { const pend = ms.filter((m) => situacao(m, ajuste(e.id, m.chave)).cls === "aguarda"); return pend.length > 0 && <button className="pg-sw on" onClick={(ev) => { ev.stopPropagation(); aprovarTodas(pend.map((m) => ({ e, m })), `de ${e.titulo} (${e.quando})`); }}>Aprovar todas ({pend.length})</button>; })()}
-                {ms.length} mensagens {aberto === e.id ? "▴" : "▾"}</span>
+              <div style={{ minWidth: 0 }}><span className="pg-tipo">{TIPO[e.trilha] || e.trilha}</span><h3>{e.titulo}</h3>
+                <small>{[e.quando, e.dia_semana, horario(e)].filter(Boolean).join(" · ")} · {plural(n, "inscrito", "inscritos")}{e.vagas ? ` de ${e.vagas} vagas` : ""}</small></div>
+              <div style={{ display: "flex", gap: 12, alignItems: "center", flex: "none" }}>
+                <span className="pg-m">{pend ? `${pend} para aprovar` : "tudo aprovado"}</span>
+                {pend > 0 && <button className="pg-btn pri" onClick={(ev) => { ev.stopPropagation(); aprovarTodas(ms.map((m) => ({ e, m })), `de ${e.titulo} (${e.quando})`); }}>Aprovar fluxo</button>}
+                <span className="pg-m">{aberto === e.id ? "▴" : "▾"}</span>
+              </div>
             </div>
-            {aberto === e.id && ms.length > 0 && <div className="pg-l pg-cab" style={{ margin: "0 12px", borderTop: 0 }}><span>#</span><span>Mensagem</span><span>Quando sai · situação</span><span>Para onde</span><span>Ações</span></div>}
-            {aberto === e.id && ms.map((m) => {
-              const a = ajuste(e.id, m.chave);
-              const ativo = (a?.ativo ?? true) && m.ativo;
-              const texto = a?.texto || m.texto;
-              const q = quando(m, e);
-              const falta = faltando(texto, e);
-              const midia = midiaDa(m, e, a);
-              if (m.usa_arte && !a?.sem_midia && !midia) falta.push("arte do evento (envie no cadastro do evento)");
-              const passou = q.data && q.data < new Date() && !a?.enviado_em;
-              return (
-                <div key={m.chave} className={"pg-l" + (ativo ? "" : " off")}>
-                  <span className="pg-n">{m.ordem}</span>
-                  <div><b>{m.titulo}</b>{a?.texto && <div className="pg-m">texto ajustado para este evento</div>}{midia && <div className="pg-m">+ {midia.tipo.startsWith("image/") ? "imagem" : "arquivo"}: {midia.nome}{!a?.midia_url && m.usa_arte ? " (arte do evento, como no Trello)" : ""}</div>}{falta.length > 0 && <div className="pg-falta">Falta: {falta.join(", ")}</div>}</div>
-                  <div>{q.texto}{a?.status === "pulada" ? <div className="pg-m">pulada: {a.erro}</div> : passou && <div className="pg-m">hora já passou: sai na próxima rodada se ainda fizer sentido (ex.: vagas ainda abertas); se a fase já passou, é pulada</div>}<div className={"pg-st " + situacao(m, a).cls}>{situacao(m, a).txt}</div></div>
-                  <div>{destino(m, a).publico !== "inscritos" || a?.individual === "todos" ? destino(m, a).rotulo : `${n} inscrito(s)`}</div>
-                  <div className="pg-b">
-                    <button className="pg-sw" onClick={() => abrir(e, m, texto, midia)}>Ver texto</button>
-                    {situacao(m, a).cls === "aguarda" && <button className="pg-sw on" onClick={() => aprovar(e, m)}>Aprovar</button>}
-                    <button className={"pg-sw" + (ativo ? " on" : "")} onClick={() => salvarAjuste(e, m, { ativo: !ativo, status: !ativo ? "programada" : "desligada" })}>{ativo ? "Ligada" : "Desligada"}</button>
-                  </div>
-                </div>
-              );
-            })}
-            {aberto === e.id && ms.length === 0 && <div className="pg-l"><span /><span className="pg-m">Este tipo de evento ainda não tem fluxo de mensagens.</span></div>}
+            {aberto === e.id && (
+              <div className="pg-fluxo">
+                {ms.length === 0 && <div className="pg-m" style={{ padding: "12px 0" }}>Este tipo de evento ainda não tem fluxo de mensagens.</div>}
+                {ms.map((m, k) => {
+                  const i = info(e, m);
+                  const f = FASE[m.gatilho] || "";
+                  const cab = f !== fase ? <div className="pg-fase">{f}</div> : null; fase = f;
+                  return (
+                    <div key={m.chave}>
+                      {cab}
+                      <div className="pg-etapa">
+                        <span className={"pg-num " + i.st.cls}>{k + 1}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="pg-nome">{m.titulo}</div>
+                          <div className="pg-quando">{i.q.texto} · {i.para}</div>
+                          <Detalhes m={m} i={i} />
+                        </div>
+                        <Situacao st={i.st} passou={i.passou} />
+                        <Acoes e={e} m={m} i={i} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         );
       })}
-      {editando && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }} onClick={() => setEditando(null)}>
-          <div style={{ ...ui.cartao, width: "min(920px, 94vw)", maxHeight: "90vh", overflow: "auto", margin: 0 }} onClick={(ev) => ev.stopPropagation()}>
-            <b style={{ fontSize: 16 }}>{editando.m.titulo} · {editando.e.titulo}</b>
-            <p className="pg-m" style={{ margin: "4px 0 14px" }}>Ajuste vale só para este evento. Campos automáticos: {"{nome} {titulo} {data} {dia_semana} {horario} {local} {vagas} {link}"}</p>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-              <textarea style={{ ...ui.input, minHeight: 340, fontFamily: "inherit", lineHeight: 1.5 }} value={editando.texto} onChange={(ev) => setEditando({ ...editando, texto: ev.target.value })} />
-              <div><div className="pg-m" style={{ marginBottom: 6 }}>Como chega (exemplo com o nome Ana)</div>
-                <div className="pg-prev">
-                  {editando.midia && (editando.midia.tipo.startsWith("image/")
-                    ? <img src={editando.midia.url} alt="" style={{ display: "block", width: "100%", borderRadius: 8, marginBottom: 10 }} />
-                    : <div style={{ background: "#1f2c34", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>📎 {editando.midia.nome}</div>)}
-                  {preencher(editando.texto, editando.e)}
+
+      {visao === "agenda" && (() => {
+        // Todas as mensagens de todos os eventos, na ordem em que saem. As que dependem das inscrições ficam no fim.
+        const itens = todos.map((x) => ({ ...x, i: info(x.e, x.m) }));
+        const comData = itens.filter((x) => x.i.q.data).sort((x, y) => x.i.q.data!.getTime() - y.i.q.data!.getTime());
+        const semData = itens.filter((x) => !x.i.q.data);
+        const linha = (x: (typeof itens)[number], hora: string) => (
+          <div key={x.e.id + x.m.chave} className="pg-tl">
+            <span className="pg-hora">{hora}</span>
+            <div style={{ minWidth: 0 }}><div className="pg-nome pg-um">{x.m.titulo}</div><div className="pg-m pg-um">{x.e.titulo} · {x.e.quando}</div><Detalhes m={x.m} i={x.i} /></div>
+            <div className="pg-m" style={{ minWidth: 0 }}>{hora === "—" && <div>{x.i.q.texto}</div>}<div className="pg-um" title={x.i.para}>{x.i.para}</div></div>
+            <Situacao st={x.i.st} passou={x.i.passou} />
+            <Acoes e={x.e} m={x.m} i={x.i} />
+          </div>
+        );
+        let dia = "";
+        return (
+          <div className="pg-tab">
+            <div className="pg-tl pg-cab"><span>Hora</span><span>Mensagem · evento</span><span>Para onde</span><span>Situação</span><span style={{ textAlign: "right" }}>Ações</span></div>
+            {comData.map((x) => {
+              const d = x.i.q.data!.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+              const cab = d !== dia ? <div className="pg-dia">{d}</div> : null; dia = d;
+              return <div key={x.e.id + x.m.chave + "w"}>{cab}{linha(x, x.i.q.data!.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))}</div>;
+            })}
+            {semData.length > 0 && <><div className="pg-dia">Sem data fixa (dependem das inscrições)</div>{semData.map((x) => linha(x, "—"))}</>}
+          </div>
+        );
+      })()}
+
+      {editando && (() => {
+        const a = ajuste(editando.e.id, editando.m.chave);
+        const sugerida = midiaDa(editando.m, editando.e, undefined);
+        const md = editando.midia;
+        const igualSugerida = (md?.url || null) === (sugerida?.url || null);
+        const campos: Partial<Ajuste> = {
+          texto: editando.texto === editando.m.texto ? null : editando.texto,
+          midia_url: igualSugerida ? null : md?.url || null, midia_nome: igualSugerida ? null : md?.nome || null, midia_tipo: igualSugerida ? null : md?.tipo || null,
+          sem_midia: !md && !!sugerida,
+          publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
+          grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
+          grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
+          individual: editando.publico !== "grupo" && editando.individual === "todos" ? "todos" : null,
+        };
+        // Só perde a aprovação se algo mudou de verdade.
+        const mudou = (Object.keys(campos) as (keyof Ajuste)[]).some((k) => (campos[k] ?? null) !== ((a?.[k] as unknown) ?? (k === "sem_midia" ? false : null)));
+        const fechar = () => { setEditando(null); alertar(""); setTeste({ ids: [], numero: "" }); };
+        const falta = faltando(editando.texto, editando.e);
+        const g = editando.publico !== "inscritos", ind = editando.publico !== "grupo";
+        const mudar = (ng: boolean, ni: boolean) => { if (!ng && !ni) return; setEditando({ ...editando, publico: ng && ni ? "ambos" : ng ? "grupo" : "inscritos", grupo: editando.grupo || grupoPadrao }); };
+        const podeTodos = !["ao_confirmar", "ao_promover"].includes(editando.m.gatilho);
+        return (
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }} onClick={fechar}>
+            <div style={{ ...ui.cartao, width: "min(960px, 94vw)", maxHeight: "92vh", overflow: "auto", margin: 0 }} onClick={(ev) => ev.stopPropagation()}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+                <div><div className="pg-tipo">{TIPO[editando.e.trilha] || editando.e.trilha} · {editando.e.quando}</div>
+                  <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 600 }}>{editando.m.titulo}</h3>
+                  <div className="pg-m">{quando(editando.m, editando.e).texto}. Ajuste vale só para este evento.</div></div>
+                <Situacao st={situacao(editando.m, a)} />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 14 }}>
+                <div>
+                  <div className="pg-m" style={{ marginBottom: 6 }}>Texto</div>
+                  <textarea style={{ ...ui.input, minHeight: 300, fontFamily: "inherit", lineHeight: 1.5, width: "100%" }} value={editando.texto} onChange={(ev) => setEditando({ ...editando, texto: ev.target.value })} />
+                  <div className="pg-m" style={{ marginTop: 6 }}>Entram sozinhos: {"{nome} {titulo} {data} {dia_semana} {horario} {local} {vagas} {link}"}</div>
+                  {falta.length > 0 && <div className="pg-falta" style={{ marginTop: 4 }}>Falta no evento: {falta.join(", ")}</div>}
+                </div>
+                <div><div className="pg-m" style={{ marginBottom: 6 }}>Como chega no WhatsApp (exemplo com o nome Ana)</div>
+                  <div className="pg-prev">
+                    {md && (md.tipo.startsWith("image/")
+                      ? <img src={md.url} alt="" style={{ display: "block", width: "100%", borderRadius: 8, marginBottom: 10 }} />
+                      : <div style={{ background: "#1f2c34", borderRadius: 8, padding: "10px 12px", marginBottom: 10 }}>Arquivo: {md.nome}</div>)}
+                    {preencher(editando.texto, editando.e)}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-              <b style={{ fontSize: 13.5 }}>Para onde vai:</b>
-              {(() => {
-                // Dois interruptores separados: grupo e individual. Os dois ligados = sai nos dois.
-                const g = editando.publico !== "inscritos", i = editando.publico !== "grupo";
-                const mudar = (ng: boolean, ni: boolean) => { if (!ng && !ni) return; setEditando({ ...editando, publico: ng && ni ? "ambos" : ng ? "grupo" : "inscritos", grupo: editando.grupo || grupoPadrao }); };
-                return <>
-                  <button className={"pg-sw" + (g ? " on" : "")} onClick={() => mudar(!g, i)}>{g ? "✓ " : ""}Grupo</button>
-                  <button className={"pg-sw" + (i ? " on" : "")} onClick={() => mudar(g, !i)}>{i ? "✓ " : ""}Individual (no privado)</button>
-                  {i && (
-                    <select style={{ ...ui.input, width: "auto", padding: "5px 9px", fontSize: 13 }} value={editando.individual} onChange={(ev) => setEditando({ ...editando, individual: ev.target.value as "inscritos" | "todos" })}>
+              <div style={{ marginTop: 14 }}>
+                <div className="pg-sec"><b>Para onde vai</b>
+                  <div className="pg-linha">
+                    <button className={"pg-sw" + (g ? " on" : "")} onClick={() => mudar(!g, ind)}>{g ? "✓" : "○"} Grupo</button>
+                    {g && <select style={{ ...ui.input, width: "auto", minHeight: 32, padding: "0 9px", fontSize: 13 }} value={editando.grupo || ""} onChange={(ev) => setEditando({ ...editando, grupo: ev.target.value || null })}>
+                      <option value="">{grupos === null ? "Carregando grupos…" : "Escolha o grupo…"}</option>
+                      {(grupos || []).map((x) => <option key={x.id} value={x.id}>{x.nome}{x.id === grupoPadrao ? " (grupo de membros)" : ""}</option>)}
+                    </select>}
+                    <button className={"pg-sw" + (ind ? " on" : "")} onClick={() => mudar(g, !ind)}>{ind ? "✓" : "○"} Individual (privado)</button>
+                    {ind && podeTodos && <select style={{ ...ui.input, width: "auto", minHeight: 32, padding: "0 9px", fontSize: 13 }} value={editando.individual} onChange={(ev) => setEditando({ ...editando, individual: ev.target.value as "inscritos" | "todos" })}>
                       <option value="inscritos">Inscritos do evento</option>
-                      {editando.m.gatilho !== "ao_confirmar" && <option value="todos">Todos os membros</option>}
-                    </select>
-                  )}
-                </>;
-              })()}
-              {editando.publico !== "inscritos" && (
-                <select style={{ ...ui.input, width: "auto", padding: "5px 9px", fontSize: 13 }} value={editando.grupo || ""} onChange={(ev) => setEditando({ ...editando, grupo: ev.target.value || null })}>
-                  <option value="">{grupos === null ? "Carregando grupos…" : "Escolha o grupo…"}</option>
-                  {(grupos || []).map((g) => <option key={g.id} value={g.id}>{g.nome}{g.id === grupoPadrao ? " (grupo de membros)" : ""}</option>)}
-                </select>
-              )}
-            </div>
-            <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-              <b style={{ fontSize: 13.5 }}>Imagem ou arquivo junto da mensagem:</b>
-              <span className="pg-m">{editando.midia ? editando.midia.nome : "nenhum"}</span>
-              {(editando.e.midias || []).filter((x) => x.url !== editando.midia?.url).map((x) => (
-                <button key={x.url} className="pg-sw" onClick={() => setEditando({ ...editando, midia: x })}>Usar {x.nome}</button>
-              ))}
-              <label className="pg-sw">{editando.enviando ? "Enviando..." : "Enviar outro arquivo"}
-                <input type="file" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) anexar(f); ev.target.value = ""; }} />
-              </label>
-              {editando.midia && <button className="pg-sw" onClick={() => setEditando({ ...editando, midia: null })}>Tirar</button>}
-              {aviso && <span className="pg-falta">{aviso}</span>}
-            </div>
-            <div style={{ marginTop: 14, padding: "12px 14px", border: "1px solid var(--p-line)", borderRadius: 10 }}>
-              <b style={{ fontSize: 13.5 }}>Enviar teste</b> <span className="pg-m">(chega com "[TESTE]" no topo; ninguém fora da lista recebe)</span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "8px 0" }}>
-                {equipe.map((p) => (
-                  <label key={p.id} className={"pg-sw" + (teste.ids.includes(p.id) ? " on" : "")} style={{ opacity: p.tem ? 1 : 0.45 }} title={p.tem ? "" : "Sem WhatsApp no cadastro"}>
-                    <input type="checkbox" hidden disabled={!p.tem} checked={teste.ids.includes(p.id)} onChange={() => setTeste({ ...teste, ids: teste.ids.includes(p.id) ? teste.ids.filter((x) => x !== p.id) : [...teste.ids, p.id] })} />
-                    {p.nome.split(/\s+/).slice(0, 2).join(" ")}
-                  </label>
-                ))}
+                      <option value="todos">Todos os membros</option>
+                    </select>}
+                  </div>
+                </div>
+                <div className="pg-sec"><b>Imagem ou arquivo</b>
+                  <div className="pg-linha">
+                    <span className="pg-m">{md ? md.nome : "nenhum"}</span>
+                    {(editando.e.midias || []).filter((x) => x.url !== md?.url).map((x) => <button key={x.url} className="pg-sw" onClick={() => setEditando({ ...editando, midia: x })}>Usar {x.nome}</button>)}
+                    <label className="pg-sw">{editando.enviando ? "Enviando…" : "Enviar arquivo"}<input type="file" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) anexar(f); ev.target.value = ""; }} /></label>
+                    {md && <button className="pg-sw" onClick={() => setEditando({ ...editando, midia: null })}>Tirar</button>}
+                    {aviso && <span className="pg-falta">{aviso}</span>}
+                  </div>
+                </div>
+                <div className="pg-sec"><b>Enviar teste</b>
+                  <div>
+                    <div className="pg-linha">
+                      {equipe.map((p) => (
+                        <label key={p.id} className={"pg-sw" + (teste.ids.includes(p.id) ? " on" : "")} style={{ opacity: p.tem ? 1 : 0.45, cursor: p.tem ? "pointer" : "default" }} title={p.tem ? "" : "Sem WhatsApp no cadastro"}>
+                          <input type="checkbox" hidden disabled={!p.tem} checked={teste.ids.includes(p.id)} onChange={() => setTeste({ ...teste, ids: teste.ids.includes(p.id) ? teste.ids.filter((x) => x !== p.id) : [...teste.ids, p.id] })} />
+                          {p.nome.split(/\s+/).slice(0, 2).join(" ")}
+                        </label>
+                      ))}
+                    </div>
+                    <div className="pg-linha" style={{ marginTop: 8 }}>
+                      <input style={{ ...ui.input, width: 240, minHeight: 32, padding: "0 10px", fontSize: 13 }} placeholder="ou um número com DDD" value={teste.numero} onChange={(ev) => setTeste({ ...teste, numero: ev.target.value })} />
+                      <button className="pg-btn" disabled={teste.enviando || (!teste.ids.length && teste.numero.replace(/\D/g, "").length < 10)} onClick={enviarTeste}>{teste.enviando ? "Enviando…" : "Enviar teste"}</button>
+                      <span className="pg-m">{teste.res || "Chega com [TESTE] no topo. Só quem você marcar recebe."}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <input style={{ ...ui.input, width: 280, padding: "6px 10px" }} placeholder="Ou digite um número com DDD" value={teste.numero} onChange={(ev) => setTeste({ ...teste, numero: ev.target.value })} />
-                <button className="pg-sw on" disabled={teste.enviando || (!teste.ids.length && teste.numero.replace(/\D/g, "").length < 10)} onClick={enviarTeste}>{teste.enviando ? "Enviando…" : "Enviar teste"}</button>
-                {teste.res && <span className="pg-m">{teste.res}</span>}
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--p-line)" }}>
+                {a?.texto && <button style={{ ...ui.botaoSecundario, marginRight: "auto" }} onClick={async () => { await salvarAjuste(editando.e, editando.m, { texto: null, aprovada_em: null, aprovada_por: null }); fechar(); }}>Voltar ao texto do Trello</button>}
+                <button style={ui.botaoSecundario} onClick={fechar}>Fechar</button>
+                <button style={ui.botaoSecundario} disabled={!mudou} onClick={async () => { await salvarAjuste(editando.e, editando.m, { ...campos, aprovada_em: null, aprovada_por: null }); fechar(); }}>Salvar</button>
+                {situacao(editando.m, a).cls === "ok" && !mudou ? <button style={ui.botaoSecundario} onClick={async () => { await pausar(editando.e, editando.m); fechar(); }}>Pausar</button> :
+                <button style={{ ...ui.botao, opacity: falta.length ? 0.5 : 1 }} disabled={falta.length > 0} title={falta.length ? `Falta no evento: ${falta.join(", ")}` : ""}
+                  onClick={async () => { await salvarAjuste(editando.e, editando.m, { ...campos, aprovada_em: new Date().toISOString(), aprovada_por: quem || null, status: "programada", ativo: true }); fechar(); }}>{mudou ? "Salvar e aprovar" : "Aprovar"}</button>}
               </div>
-            </div>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14 }}>
-              <button style={ui.botaoSecundario} onClick={() => setEditando(null)}>Fechar</button>
-              {ajuste(editando.e.id, editando.m.chave)?.texto && <button style={ui.botaoSecundario} onClick={async () => { await salvarAjuste(editando.e, editando.m, { texto: null }); setEditando(null); }}>Voltar ao texto do fluxo</button>}
-              <button style={ui.botao} onClick={async () => {
-                const sugerida = midiaDa(editando.m, editando.e, undefined);
-                const md = editando.midia;
-                const igualSugerida = (md?.url || null) === (sugerida?.url || null);
-                await salvarAjuste(editando.e, editando.m, {
-                  texto: editando.texto === editando.m.texto ? null : editando.texto,
-                  midia_url: igualSugerida ? null : md?.url || null, midia_nome: igualSugerida ? null : md?.nome || null, midia_tipo: igualSugerida ? null : md?.tipo || null,
-                  sem_midia: !md && !!sugerida,
-                  publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
-                  grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
-                  grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
-                  individual: editando.publico !== "grupo" && editando.individual === "todos" ? "todos" : null,
-                  aprovada_em: null, aprovada_por: null, // mudou o texto ou a mídia: precisa de nova aprovação
-                });
-                setEditando(null); alertar("");
-              }}>Salvar para este evento</button>
-              <button style={ui.botao} onClick={async () => {
-                const sugerida = midiaDa(editando.m, editando.e, undefined);
-                const md = editando.midia;
-                const igualSugerida = (md?.url || null) === (sugerida?.url || null);
-                await salvarAjuste(editando.e, editando.m, {
-                  texto: editando.texto === editando.m.texto ? null : editando.texto,
-                  midia_url: igualSugerida ? null : md?.url || null, midia_nome: igualSugerida ? null : md?.nome || null, midia_tipo: igualSugerida ? null : md?.tipo || null,
-                  sem_midia: !md && !!sugerida,
-                  publico: editando.publico === editando.m.publico && (editando.publico === "inscritos" || !editando.grupo || editando.grupo === grupoPadrao) ? null : editando.publico,
-                  grupo_id: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? editando.grupo : null,
-                  grupo_nome: editando.publico !== "inscritos" && editando.grupo && editando.grupo !== grupoPadrao ? grupos?.find((g) => g.id === editando.grupo)?.nome || null : null,
-                  individual: editando.publico !== "grupo" && editando.individual === "todos" ? "todos" : null,
-                  aprovada_em: new Date().toISOString(), aprovada_por: quem || null,
-                });
-                setEditando(null); alertar("");
-              }}>Aprovar</button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

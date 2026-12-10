@@ -191,11 +191,20 @@ function Disparos() {
 
   const corpo = () => ({ titulo: titulo.trim() || texto.trim().slice(0, 60), texto, publico, midia_url: midia?.url, midia_tipo: midia?.tipo, midia_nome: midia?.nome,
     agendado_para: agendar && quando ? new Date(quando).toISOString() : undefined });
+  // Teste igual ao das Programadas (auditoria de 09/12/2026): escolhe quem da equipe recebe, ou digita um número.
+  const [equipeT, setEquipeT] = useState<{ id: string; nome: string; tem: boolean }[]>([]);
+  const [testeT, setTesteT] = useState<{ ids: string[]; numero: string; aberto: boolean }>({ ids: [], numero: "", aberto: false });
+  useEffect(() => {
+    supabase.from("membros").select("id,nome,telefone_whatsapp").eq("ativo", true).or("equipe.eq.true,is_admin.eq.true").order("nome")
+      .then(({ data }) => setEquipeT(((data || []) as { id: string; nome: string; telefone_whatsapp: string | null }[]).map((m) => ({ id: m.id, nome: m.nome, tem: !!m.telefone_whatsapp }))));
+  }, []);
   async function teste() {
     setOcupado("teste"); setMsg(null);
-    const r = await chamar({ acao: "teste", ...corpo() });
+    const t = "*[TESTE]*\n\n" + texto.replaceAll("{primeiro_nome}", "{nome}").replaceAll("{empresa}", "Sua Empresa");
+    const r = await chamar({ acao: "teste_equipe", membro_ids: testeT.ids, numero: testeT.numero, texto: t, midia_url: midia?.url, midia_tipo: midia?.tipo, midia_nome: midia?.nome });
     setOcupado("");
-    setMsg(r.erro ? { tipo: "erro", texto: r.erro } : { tipo: "ok", texto: "Teste enviado para o seu WhatsApp." });
+    const res = r.resultado as { nome: string; ok: boolean }[] | undefined;
+    setMsg(r.erro || !res ? { tipo: "erro", texto: (r.erro as string) || "Não foi possível enviar o teste." } : { tipo: "ok", texto: res.map((x) => `${x.nome.split(" ")[0]}: ${x.ok ? "enviado" : "falhou"}`).join(" · ") });
   }
   async function disparar() {
     setOcupado("disparar"); setMsg(null); setConfirmar(false);
@@ -344,9 +353,24 @@ function Disparos() {
             </div>
             {agendar && <div className="wa-campo"><input type="datetime-local" style={ui.input} value={quando} onChange={(e) => setQuando(e.target.value)} /></div>}
           </div>
+          {testeT.aberto && (
+            <div style={{ border: "1px solid var(--p-line)", borderRadius: 10, padding: "12px 14px", marginBottom: 12 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>Enviar teste para <span style={{ fontWeight: 400, color: "var(--p-muted)" }}>(chega com "[TESTE]" no topo; só quem você marcar recebe)</span></div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                {equipeT.map((p) => { const on = testeT.ids.includes(p.id); return (
+                  <button key={p.id} type="button" disabled={!p.tem} title={p.tem ? "" : "Sem WhatsApp no cadastro"} onClick={() => setTesteT({ ...testeT, ids: on ? testeT.ids.filter((x) => x !== p.id) : [...testeT.ids, p.id] })}
+                    style={{ border: `1px solid ${on ? "var(--p-accent)" : "var(--p-line2)"}`, background: on ? "var(--p-accent-bg)" : "var(--p-card)", color: on ? "var(--p-accent-text)" : "var(--p-text)", borderRadius: 6, minHeight: 32, padding: "0 10px", font: "inherit", fontSize: 13, cursor: p.tem ? "pointer" : "default", opacity: p.tem ? 1 : 0.45 }}>
+                    {on ? "✓ " : ""}{p.nome.split(/\s+/).slice(0, 2).join(" ")}</button>); })}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <input style={{ ...ui.input, width: 240, minHeight: 34, padding: "0 10px", fontSize: 13 }} placeholder="ou um número com DDD" value={testeT.numero} onChange={(e) => setTesteT({ ...testeT, numero: e.target.value })} />
+                <button style={ui.botao} disabled={!(texto.trim() || midia) || !!ocupado || (!testeT.ids.length && testeT.numero.replace(/\D/g, "").length < 10)} onClick={teste}>{ocupado === "teste" ? "Enviando…" : "Enviar teste"}</button>
+              </div>
+            </div>
+          )}
           {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button style={ui.botaoSecundario} disabled={!(texto.trim() || midia) || !!ocupado} onClick={teste}>{ocupado === "teste" ? "Enviando…" : "Enviar teste para mim"}</button>
+            <button style={ui.botaoSecundario} disabled={!(texto.trim() || midia) || !!ocupado} onClick={() => setTesteT({ ...testeT, aberto: !testeT.aberto })}>{testeT.aberto ? "Fechar teste" : "Enviar teste"}</button>
             {texto.trim() && <button style={ui.botaoSecundario} onClick={salvarModelo}>Salvar como modelo</button>}
             {!confirmar
               ? <button style={{ ...ui.botao, opacity: pode ? 1 : 0.5 }} disabled={!pode || !!ocupado} onClick={() => setConfirmar(true)}>{agendar ? "Agendar" : "Enviar"}: {resumoDestino || "escolha o destino"}</button>

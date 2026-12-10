@@ -195,8 +195,10 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
             {passado && <span style={{ marginLeft: 4, background: "var(--p-accent-bg)", color: "var(--p-accent-text)", borderRadius: 6, padding: "2px 8px", letterSpacing: 0.5 }}>Realizado</span>}
           </div>
           {passado && (e.videoUrl || e.videoPrevia) ? <VideoEvento e={e} onAbrir={() => setVideoDe(e)} /> : (<>
-          <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 700, color: passado ? "var(--p-warn)" : "var(--p-accent-text)", letterSpacing: -0.2 }}>{e.titulo}{e.local ? ` · ${e.local}` : ""}</h3>
-          <div style={{ fontSize: 14, color: C.suave }}>{e.quando}{e.diaSemana ? ` · ${e.diaSemana}` : ""}{horario(e) ? ` · ${horario(e)}` : ""}</div></>)}
+          <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 700, color: passado ? "var(--p-warn)" : "var(--p-accent-text)", letterSpacing: -0.2 }}>{e.titulo}</h3>
+          <div style={{ fontSize: 14, color: C.suave }}>{[e.quando, e.diaSemana, horario(e)].filter(Boolean).join(" · ")}</div>
+          {/* Endereço fora do título (auditoria de 09/12/2026). */}
+          {e.local && <div style={{ fontSize: 13.5, color: C.suave, marginTop: 2 }}>{e.local}</div>}</>)}
           {!passado && <div style={{ marginTop: 8 }}><FotosConfirmados v={e.vaga} /></div>}
         </div>
         <div className="ag-acao">{acao(e)}</div>

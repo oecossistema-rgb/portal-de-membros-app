@@ -71,19 +71,20 @@ const CSS = `
 .wa-lista{ max-height:240px; overflow:auto; border:1px solid var(--p-line); border-radius:10px; padding:6px 10px; font-size:13px }
 .wa-lista div{ padding:4px 0; border-bottom:1px solid var(--p-line) }
 .wa-lista div:last-child{ border-bottom:0 }
-.wa-chat{ display:grid; grid-template-columns:300px minmax(0,1fr); height:min(72vh,720px); border:1px solid var(--p-line); border-radius:10px; overflow:hidden; background:var(--p-card) }
-.wa-pessoas{ border-right:1px solid var(--p-line); overflow:auto }
+/* A linha da grade fica presa na altura da caixa (minmax(0,1fr)): sem isso, uma conversa longa esticava a lista e o painel e nada rolava. */
+.wa-chat{ display:grid; grid-template-columns:clamp(220px,32%,360px) minmax(0,1fr); grid-template-rows:minmax(0,1fr); height:clamp(460px,calc(100dvh - 328px),900px); border:1px solid var(--p-line); border-radius:10px; overflow:hidden; background:var(--p-card) }
+.wa-pessoas{ border-right:1px solid var(--p-line); min-height:0; overflow:auto }
 .wa-pessoa{ display:flex; gap:10px; align-items:center; padding:10px 12px; width:100%; border:0; border-bottom:1px solid var(--p-line); background:none; color:var(--p-text); text-align:left; cursor:pointer; font:inherit }
 .wa-pessoa.on{ background:var(--p-hover) }
 .wa-av{ width:40px; height:40px; border-radius:50%; flex:none; object-fit:cover; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px }
 .wa-pessoa div{ min-width:0; flex:1 } .wa-pessoa strong{ display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .wa-pessoa div span{ display:block; font-size:12.5px; color:var(--p-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .wa-nlida{ background:#25D366; color:#fff; border-radius:6px; font-size:11px; font-weight:800; padding:1px 7px }
-.wa-conversa{ display:flex; flex-direction:column; min-width:0 }
+.wa-conversa{ display:flex; flex-direction:column; min-width:0; min-height:0 }
 .wa-topo{ padding:12px 16px; border-bottom:1px solid var(--p-line); display:flex; gap:10px; align-items:center }
-.wa-msgs{ flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:6px; background:#0b141a; background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px); background-size:14px 14px }
+.wa-msgs{ flex:1; min-height:0; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:6px; background:#0b141a; background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px); background-size:14px 14px }
 .wa-envio{ display:flex; gap:8px; padding:10px; border-top:1px solid var(--p-line) }
-@media (max-width:900px){ .wa-grid{ grid-template-columns:1fr } .wa-chat{ grid-template-columns:1fr; height:auto } .wa-pessoas{ max-height:260px; border-right:0; border-bottom:1px solid var(--p-line) } .wa-msgs{ min-height:360px } }
+@media (max-width:900px){ .wa-grid{ grid-template-columns:1fr } .wa-chat{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto; height:auto } .wa-pessoas{ max-height:260px; border-right:0; border-bottom:1px solid var(--p-line) } .wa-conversa{ height:clamp(420px,70dvh,640px); scroll-margin-top:64px } }
 `;
 
 export function AdminWhatsApp({ onVerPerfil }: { onVerPerfil?: (id: string) => void } = {}) {
@@ -453,6 +454,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const fim = useRef<HTMLDivElement>(null);
+  const painelConversa = useRef<HTMLDivElement>(null);
 
   async function carregar() {
     const { data } = await supabase.from("wa_mensagens").select("*").order("momento", { ascending: true }).limit(3000);
@@ -490,10 +492,17 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const autor = (m: Msg) => { const n = (m.enviado_por && equipe[m.enviado_por]) || ""; return m.origem === "disparo" ? (n ? `Disparo de ${n}` : "Disparo") : m.origem === "externo" ? "Pelo Kommo/celular" : n || "Equipe"; };
 
   useEffect(() => {
-    fim.current?.scrollIntoView({ block: "end" });
+    // Rola só o painel de mensagens até a última (scrollIntoView puxava a página inteira junto).
+    const painel = fim.current?.parentElement; if (painel) painel.scrollTop = painel.scrollHeight;
     const naoLidas = conversa.filter((m) => m.direcao === "entrada" && !m.lida).map((m) => m.id);
     if (naoLidas.length) supabase.from("wa_mensagens").update({ lida: true }).in("id", naoLidas).then(() => {});
-  }, [sel, conversa.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sel, atual?.id, conversa.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // No celular a conversa fica embaixo da lista: ao escolher alguém, a página desce até ela.
+  function escolher(id: string) {
+    setSel(id);
+    if (window.matchMedia("(max-width:900px)").matches) requestAnimationFrame(() => painelConversa.current?.scrollIntoView({ block: "start" }));
+  }
 
   async function enviar() {
     if (!sel || !texto.trim()) return;
@@ -514,7 +523,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
           {lista.map((m) => {
             const r = resumo.get(m.id);
             return (
-              <button key={m.id} className={`wa-pessoa${sel === m.id ? " on" : ""}`} onClick={() => setSel(m.id)}>
+              <button key={m.id} className={`wa-pessoa${sel === m.id ? " on" : ""}`} onClick={() => escolher(m.id)}>
                 <Av m={m} />
                 <div><strong>{m.nome}</strong><span>{r ? `${r.ultima.direcao === "saida" ? `${autor(r.ultima)}: ` : ""}${r.ultima.texto || (r.ultima.midia_tipo ? `[${r.ultima.midia_tipo}]` : "")}` : m.telefone_whatsapp ? m.empresa || "" : <em style={{ color: "var(--p-danger)", fontStyle: "normal" }}>sem WhatsApp no cadastro</em>}</span></div>
                 {r?.naoLidas ? <span className="wa-nlida">{r.naoLidas}</span> : null}
@@ -522,7 +531,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
             );
           })}
         </div>
-        <div className="wa-conversa">
+        <div className="wa-conversa" ref={painelConversa}>
           {!atual ? <div style={{ margin: "auto", color: "var(--p-muted)", padding: 40, textAlign: "center" }}>Escolha um membro para ver a conversa</div> : (
             <>
               <div className="wa-topo"><Av m={atual} /><div style={{ flex: 1, minWidth: 0 }}><strong>{atual.nome}</strong><div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{[atual.empresa, atual.telefone_whatsapp ? fone(atual.telefone_whatsapp) : null].filter(Boolean).join(" · ")}{!atual.telefone_whatsapp && <span style={{ color: "var(--p-danger)" }}>{atual.empresa ? " · " : ""}sem WhatsApp no cadastro</span>}</div></div>

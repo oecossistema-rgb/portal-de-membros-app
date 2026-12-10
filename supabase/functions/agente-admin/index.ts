@@ -28,7 +28,7 @@ const FERRAMENTAS = [
     texto: { type: "string", description: "Nome, empresa, cidade ou segmento (só com filtro=busca)." } }, required: ["filtro"] } },
   { name: "eventos", description: "Eventos futuros (ou um evento) com data, local, vagas, inscrições abertas e confirmados. Com evento_id traz também os nomes de quem confirmou.", input_schema: { type: "object", properties: {
     evento_id: { type: "string" }, incluir_passados: { type: "boolean" } } } },
-  { name: "mensagens_programadas", description: "Mensagens do fluxo de cada evento (anúncio, abertura, últimas vagas, encerradas, confirmação, lembretes): situação (programada, enviada, pulada, pausada), se está aprovada, quando foi enviada e erros. Também os últimos envios feitos.", input_schema: { type: "object", properties: { evento_id: { type: "string" } } } },
+  { name: "mensagens_programadas", description: "Use evento_id (da ferramenta eventos) quando a pergunta for sobre um evento. Mensagens do fluxo de cada evento (anúncio, abertura, últimas vagas, encerradas, confirmação, lembretes): situação (programada, enviada, pulada, pausada), se está aprovada, quando foi enviada e erros. Também os últimos envios feitos.", input_schema: { type: "object", properties: { evento_id: { type: "string" } } } },
   { name: "disparos_whatsapp", description: "Últimos disparos feitos pela equipe no WhatsApp (título, público, situação, quantos enviados, entregues, lidos e com erro) e conversas de membros não lidas.", input_schema: { type: "object", properties: { dias: { type: "number", description: "Últimos N dias (padrão 15)." } } } },
   { name: "chat_suporte", description: "Perguntas que os membros fizeram no chat de ajuda, dizendo quais o chat não soube responder, e quantas vezes pediram para falar com a equipe.", input_schema: { type: "object", properties: { dias: { type: "number", description: "Padrão 7." }, so_sem_resposta: { type: "boolean" } } } },
   { name: "contratos", description: "Contratos: quantos em cada etapa, os que estão parados (formulário ou assinatura há mais de 3 dias, erro de envio) e os que vencem nos próximos 90 dias.", input_schema: { type: "object", properties: {} } },
@@ -115,13 +115,13 @@ async function executar(nome: string, a: Reg): Promise<unknown> {
     case "eventos": {
       let q = db.from("eventos").select("id, titulo, trilha, data_inicio, hora_inicio, hora_fim, local, vagas, inscricoes_abertas, vagas_abrem_em, ativo").order("data_inicio");
       if (a.evento_id) q = q.eq("id", a.evento_id);
-      else { q = q.eq("ativo", true); if (!a.incluir_passados) q = q.gte("data_inicio", diasAtras(1)); }
+      else { q = q.eq("ativo", true); if (!a.incluir_passados) q = q.gte("data_inicio", hoje); }
       const { data: evs } = await q.limit(30);
       const ids = ((evs || []) as Reg[]).map((e) => e.id);
       const { data: pres } = ids.length ? await db.from("presencas").select("evento_id, membro, confirmado_em").in("evento_id", ids) : { data: [] };
       return ((evs || []) as Reg[]).map((e) => {
         const p = ((pres || []) as Reg[]).filter((x) => x.evento_id === e.id);
-        return { evento_id: e.id, titulo: e.titulo, trilha: e.trilha, data: dataHora(e.data_inicio), horario: [e.hora_inicio, e.hora_fim].filter(Boolean).join(" às ") || null, local: e.local || null,
+        return { evento_id: e.id, titulo: e.titulo, trilha: e.trilha, data: e.data_inicio ? e.data_inicio.split("-").reverse().join("/") : null, horario: [e.hora_inicio, e.hora_fim].filter(Boolean).map((h: string) => String(h).slice(0, 5)).join(" às ") || null, local: e.local || null,
           vagas: e.vagas ?? null, inscricoes_abertas: !!e.inscricoes_abertas, vagas_abrem_em: dataHora(e.vagas_abrem_em), ativo: e.ativo, confirmados: p.length,
           ...(a.evento_id ? { quem_confirmou: p.map((x) => x.membro).filter(Boolean) } : {}) };
       });
@@ -139,7 +139,7 @@ async function executar(nome: string, a: Reg): Promise<unknown> {
         envio_ligado: (() => { try { return JSON.parse(cfg?.valor || "{}").envio === true; } catch { return null; } })(),
         observacao: "Nenhuma mensagem sai sem aprovação. 'pulada' = a fase já tinha passado quando o evento foi ativado.",
         mensagens: ((ms || []) as Reg[]).filter((m) => ev.get(m.evento_id)).sort((x, y) => String(ev.get(x.evento_id)?.data_inicio).localeCompare(String(ev.get(y.evento_id)?.data_inicio))).map((m) => ({
-          evento: ev.get(m.evento_id)?.titulo, data_do_evento: dia(ev.get(m.evento_id)?.data_inicio), mensagem: m.chave, situacao: m.status, aprovada: !!m.aprovada_em,
+          evento: ev.get(m.evento_id)?.titulo, evento_id: m.evento_id, data_do_evento: ev.get(m.evento_id)?.data_inicio ? String(ev.get(m.evento_id).data_inicio).split("-").reverse().join("/") : null, mensagem: m.chave, situacao: m.status, aprovada: !!m.aprovada_em,
           enviada_em: dataHora(m.enviado_em), enviados: m.enviados ?? null, erro: m.erro || null,
           destino: [m.publico === "grupo" || m.publico === "ambos" ? `grupo ${m.grupo_nome || ""}`.trim() : null, m.publico !== "grupo" ? (m.individual === "todos" ? "todos os membros" : "inscritos") : null].filter(Boolean).join(" + "),
           arquivo: m.sem_midia ? "sem arquivo" : (m.midia_nome || null) })),

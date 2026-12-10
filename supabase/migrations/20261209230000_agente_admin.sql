@@ -43,3 +43,8 @@ revoke all on function public.agente_admin_liberado() from public, anon;
 grant execute on function public.agente_admin_liberado() to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Leitura pelo agente (função no servidor): permissões explícitas.
+grant select, insert on public.agente_admin_log to service_role;
+grant select on public.portal_acessos, public.portal_alertas, public.portal_vigia to service_role;
+notify pgrst, 'reload schema';

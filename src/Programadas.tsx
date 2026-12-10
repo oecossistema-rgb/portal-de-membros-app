@@ -9,7 +9,7 @@ type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo
 type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null; individual?: "inscritos" | "todos" | null };
 type Grupo = { id: string; nome: string };
 type Midia = { url: string; nome: string; tipo: string };
-type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean; midias?: Midia[] | null };
+type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean; midias?: Midia[] | null; fluxo_no_ar_em?: string | null; fluxo_no_ar_por?: string | null };
 // Mídia que vai junto da mensagem: a escolhida para este evento; senão, nas mensagens que no Trello levam arte,
 // a primeira imagem do evento (sugestão automática). "sem_midia" tira a sugestão.
 export function midiaDa(m: Modelo, e: Evento, a?: Ajuste): Midia | null {
@@ -54,6 +54,34 @@ function quando(m: Modelo, e: Evento): { texto: string; data: Date | null } {
 }
 
 const CSS = `
+.pg-noar{font-size:12.5px;font-weight:600;color:#2F6FB3;white-space:nowrap}.pg-noar.on{color:var(--p-accent-text)}
+.rv-fundo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:40}
+.rv{width:min(1080px,96vw);max-height:94vh;overflow:auto;background:var(--p-card);border-radius:14px;padding:20px 22px}
+.rv-cab{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;border-bottom:1px solid var(--p-line);padding-bottom:12px}
+.rv-cab h3{margin:2px 0;font-size:19px}
+.rv-barra{height:8px;border-radius:8px;background:var(--p-hover);overflow:hidden;margin-top:8px;max-width:360px}.rv-barra i{display:block;height:100%;background:var(--p-accent)}
+.rv-corpo{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;margin-top:14px;align-items:start}
+.rv-it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:10px;padding:9px;font:inherit;color:var(--p-text);cursor:pointer}
+.rv-it:hover{border-color:var(--p-line)}.rv-it.sel{border-color:var(--p-accent);background:var(--p-accent-bg)}
+.rv-it.fora{opacity:.55}
+.rv-it small{display:block;color:var(--p-muted);font-size:12.5px}
+.rv-tag{font-size:12px;border:1px solid var(--p-line2);border-radius:20px;padding:2px 8px;white-space:nowrap;color:var(--p-muted)}
+.rv-tag.ok{color:var(--p-accent-text);border-color:var(--p-accent)}.rv-tag.er{color:var(--p-danger);border-color:var(--p-danger)}
+.rv-fone{border-radius:40px;padding:11px;background:#111;box-shadow:0 14px 40px rgba(0,0,0,.35),inset 0 0 0 2px #2b2b2b}
+.rv-tela{border-radius:30px;overflow:hidden;background:#0b141a;height:560px;display:flex;flex-direction:column}
+.rv-topo{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;background:#1f2c34;color:#e9edef}
+.rv-av{width:34px;height:34px;border-radius:50%;background:#0b1f12;display:grid;place-items:center;color:#d4a017;font-weight:700;font-size:13px}
+.rv-topo b{display:block;font-size:14.5px}.rv-topo small{color:#8696a0;font-size:12px}
+.rv-chat{flex:1;overflow-y:auto;padding:12px 10px}
+.rv-dia{text-align:center;margin-bottom:10px}.rv-dia span{background:#182229;color:#8696a0;font-size:12px;padding:4px 10px;border-radius:8px}
+.rv-bal{background:#202c33;color:#e9edef;border-radius:0 10px 10px 10px;padding:6px 8px 8px;max-width:90%;font-size:14px;line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere}
+.rv-bal img{display:block;width:100%;border-radius:7px;margin-bottom:6px}
+.rv-pdf{display:flex;gap:10px;align-items:center;background:#182229;border-radius:7px;padding:10px;margin-bottom:6px}.rv-pdf i{font-style:normal;background:#e94b3c;color:#fff;font-size:11px;font-weight:700;padding:5px;border-radius:4px}
+.rv-falta{background:#5a1d1d;color:#ffd7d3;border-radius:4px;padding:0 4px}
+.rv-para{padding:9px 12px;background:#1f2c34;color:#8696a0;font-size:12.5px}
+.rv-acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.rv-pe{display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap;border-top:1px solid var(--p-line);margin-top:16px;padding-top:14px}
+@media (max-width:860px){.rv-corpo{grid-template-columns:1fr}}
 .pg-alvo{ outline:2px solid #d4a017; outline-offset:4px; border-radius:10px; animation:pgAlvo 1.2s ease 3 }
 @keyframes pgAlvo{ 50%{ outline-color:transparent } }
 .pg-aviso{background:var(--p-card);border:1px solid var(--p-line);border-left:3px solid var(--p-accent);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13.5px;color:var(--p-text2);line-height:1.5}
@@ -172,7 +200,7 @@ export function Programadas() {
   async function carregar() {
     const hoje = new Date().toISOString().slice(0, 10);
     const [ev, mo, aj, pr, cfg] = await Promise.all([
-      supabase.from("eventos").select("id,trilha,titulo,quando,dia_semana,data_inicio,hora_inicio,hora_fim,local,vagas,vagas_abrem_em,ativo,midias").gte("data_inicio", hoje).eq("ativo", true).order("data_inicio"),
+      supabase.from("eventos").select("id,trilha,titulo,quando,dia_semana,data_inicio,hora_inicio,hora_fim,local,vagas,vagas_abrem_em,ativo,midias,fluxo_no_ar_em,fluxo_no_ar_por").gte("data_inicio", hoje).eq("ativo", true).order("data_inicio"),
       supabase.from("evento_msg_modelos").select("*").order("ordem"),
       supabase.from("evento_msgs").select("*"),
       supabase.from("presencas").select("evento_id"),
@@ -206,6 +234,7 @@ export function Programadas() {
     if (a?.enviado_em && a.status === "falhou") return { txt: "Falhou", cls: "erro", detalhe: a.erro || "" };
     if (a?.enviado_em) return { txt: `Enviada ${new Date(a.enviado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`, cls: "feita" };
     if (a?.status === "pulada") return { txt: "Pulada", cls: "feita", detalhe: a.erro || "" };
+    if (a?.status === "desligada" || a?.ativo === false) return { txt: "Desligada", cls: "pausa" };
     if (a?.status === "pausada" || !m.ativo) return { txt: "Pausada", cls: "pausa" };
     if (a?.aprovada_em) return { txt: "Aprovada", cls: "ok", detalhe: "sai sozinha na hora marcada" };
     return { txt: "Aguardando aprovação", cls: "aguarda" };
@@ -218,7 +247,9 @@ export function Programadas() {
     const falta = faltando(texto, e);
     if (m.usa_arte && !a?.sem_midia && !midia) falta.push("arte do evento");
     const q = quando(m, e);
-    const st = situacao(m, a);
+    const st0 = situacao(m, a);
+    // Aprovada, mas o fluxo do evento ainda não foi colocado no ar: não sai (10/12/2026).
+    const st: Sit = st0.cls === "ok" && !e.fluxo_no_ar_em ? { txt: "Aprovada", cls: "ok", detalhe: "sai quando o fluxo do evento for colocado no ar" } : st0;
     const passou = !!q.data && q.data < new Date() && (st.cls === "aguarda" || st.cls === "ok");
     const d = destino(m, a);
     const pessoas = m.gatilho === "ao_promover" ? "quem ganhou a vaga" : m.gatilho === "ao_confirmar" ? "quem confirmou" : `${plural(inscritos[e.id] || 0, "inscrito", "inscritos")}`;
@@ -238,18 +269,25 @@ export function Programadas() {
     await confirmar(error || !r?.ok ? `Não foi possível enviar: ${r?.erro || "tente de novo em instantes."}` : "Enviada. Mensagens para todos os membros saem pela fila, uma por vez, com intervalo de segurança.", { ok: "Entendi" });
     carregar();
   }
-  async function pausar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: null, aprovada_por: null, status: "pausada" }); }
-  // Aprovar várias: só as que estão prontas (sem "Falta"); as com pendência ficam para revisar.
-  async function aprovarTodas(lista: { e: Evento; m: Modelo }[], onde: string) {
-    const pend = lista.filter((x) => ["aguarda", "pausa"].includes(info(x.e, x.m).st.cls));
-    const prontas = pend.filter((x) => info(x.e, x.m).falta.length === 0);
-    const comFalta = pend.length - prontas.length;
-    if (!prontas.length) { await confirmar(`Nenhuma mensagem pronta para aprovar ${onde}.\n\n${plural(comFalta, "mensagem tem", "mensagens têm")} pendência (falta local, horário, vagas ou arte). Complete o evento e aprove.`, { ok: "Entendi" }); return; }
-    if (!(await confirmar(`Aprovar ${plural(prontas.length, "mensagem", "mensagens")} ${onde}?\n\nElas saem sozinhas na hora marcada, com o texto, a imagem e o destino que estão agora.${comFalta ? `\n\n${plural(comFalta, "mensagem fica", "mensagens ficam")} de fora por pendência (falta local, horário, vagas ou arte).` : ""}`, { ok: "Aprovar" }))) return;
-    const agora = new Date().toISOString();
-    await supabase.from("evento_msgs").upsert(prontas.map(({ e, m }) => ({ evento_id: e.id, chave: m.chave, ...(ajuste(e.id, m.chave) || {}), aprovada_em: agora, aprovada_por: quem || null, status: "programada", ativo: true, atualizado_em: agora })), { onConflict: "evento_id,chave" });
+  // Revisão do evento no formato do celular (10/12/2026): aprova uma a uma e coloca o fluxo no ar.
+  const [revisando, setRevisando] = useState<{ id: string; sel: number } | null>(null);
+  const foraDoFluxo = (m: Modelo, a?: Ajuste) => !!a?.enviado_em || a?.status === "pulada" || a?.status === "desligada" || a?.status === "pausada" || a?.ativo === false || !m.ativo;
+  function revisar(e: Evento) {
+    const ms = porTrilha[e.trilha] || [];
+    const k = ms.findIndex((m) => !foraDoFluxo(m, ajuste(e.id, m.chave)) && !ajuste(e.id, m.chave)?.aprovada_em);
+    setRevisando({ id: e.id, sel: Math.max(0, k) });
+  }
+  async function colocarNoAr(e: Evento) {
+    if (!(await confirmar(`Colocar no ar o fluxo de ${e.titulo} (${e.quando})?\n\nA partir de agora as mensagens saem sozinhas, na hora marcada, exatamente como você viu. Se o evento ou um texto mudar, o fluxo sai do ar e volta para aprovação.`, { ok: "Colocar no ar" }))) return;
+    await supabase.from("eventos").update({ fluxo_no_ar_em: new Date().toISOString(), fluxo_no_ar_por: quem || null }).eq("id", e.id);
     carregar();
   }
+  async function tirarDoAr(e: Evento) {
+    if (!(await confirmar(`Tirar do ar o fluxo de ${e.titulo}? Nenhuma mensagem automática dele sai até ser colocado no ar de novo.`, { ok: "Tirar do ar" }))) return;
+    await supabase.from("eventos").update({ fluxo_no_ar_em: null, fluxo_no_ar_por: null }).eq("id", e.id);
+    carregar();
+  }
+  async function pausar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: null, aprovada_por: null, status: "pausada" }); }
   const porTrilha = useMemo(() => { const r: Record<string, Modelo[]> = {}; for (const m of modelos) (r[m.trilha] ||= []).push(m); return r; }, [modelos]);
   const todos = eventos.flatMap((e) => (porTrilha[e.trilha] || []).map((m) => ({ e, m })));
   const cont = (c: string) => todos.filter((x) => info(x.e, x.m).st.cls === c).length;
@@ -262,7 +300,6 @@ export function Programadas() {
   const Acoes = ({ e, m, i }: { e: Evento; m: Modelo; i: ReturnType<typeof info> }) => (
     <div className="pg-b">
       <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
-      {(i.st.cls === "aguarda" || i.st.cls === "pausa") && <button className="pg-btn pri" disabled={i.falta.length > 0} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => aprovar(e, m)}>Aprovar</button>}
       {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
       {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn pri" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
         {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar" : "Enviar agora"}</button>}
@@ -282,7 +319,7 @@ export function Programadas() {
     <div>
       <style>{CSS}</style>
       <div className="pg-aviso">
-        {envioLigado ? <><b style={{ color: "var(--p-text)" }}>Fluxo do Trello ligado.</b> Nenhuma mensagem sai sem aprovação. Mudou o texto, a imagem ou o destino, precisa aprovar de novo.</> : <><b style={{ color: "var(--p-text)" }}>Envio automático desligado.</b> As mensagens abaixo estão programadas, mas só saem com o envio ligado e depois de aprovadas.</>}{" "}
+        {envioLigado ? <><b style={{ color: "var(--p-text)" }}>Aprovação por evento.</b> Em cada evento, clique em <b>Revisar e aprovar</b>: veja cada mensagem como chega no celular, aprove uma a uma e coloque o fluxo no ar. Só eventos com o fluxo no ar enviam mensagens. Mudou o evento (data, horário, local, vagas) ou um texto: o fluxo sai do ar e volta para aprovação.</> : <><b style={{ color: "var(--p-text)" }}>Envio automático desligado.</b> As mensagens abaixo estão programadas, mas só saem com o envio ligado e depois de aprovadas.</>}{" "}
         Data, horário, local, vagas, nome e link de inscrição entram sozinhos no texto.
       </div>
       <div className="pg-vis">
@@ -296,14 +333,13 @@ export function Programadas() {
           <span><b>{cont("ok")}</b> {cont("ok") === 1 ? "aprovada" : "aprovadas"}</span>
           <span><b>{cont("feita")}</b> {cont("feita") === 1 ? "enviada ou pulada" : "enviadas ou puladas"}</span>
           <span><b>{eventos.length}</b> {eventos.length === 1 ? "evento" : "eventos"}</span>
-          {cont("aguarda") + cont("pausa") > 0 && <span className="pg-dir"><button className="pg-btn pri" onClick={() => aprovarTodas(todos, "de todos os eventos")}>Aprovar todas as prontas</button></span>}
         </div>
       )}
 
       {visao === "fluxo" && eventos.map((e) => {
         const ms = porTrilha[e.trilha] || [];
         const n = inscritos[e.id] || 0;
-        const pend = ms.filter((m) => ["aguarda", "pausa"].includes(info(e, m).st.cls)).length;
+        const pend = ms.filter((m) => { const a = ajuste(e.id, m.chave); return !foraDoFluxo(m, a) && !a?.aprovada_em; }).length;
         let fase = "";
         return (
           <section key={e.id} className="pg-ev">
@@ -311,8 +347,8 @@ export function Programadas() {
               <div style={{ minWidth: 0 }}><span className="pg-tipo">{TIPO[e.trilha] || e.trilha}</span><h3>{e.titulo}</h3>
                 <small>{[e.quando, e.dia_semana, horario(e)].filter(Boolean).join(" · ")} · {plural(n, "inscrito", "inscritos")}{e.vagas ? ` de ${e.vagas} vagas` : ""}</small></div>
               <div style={{ display: "flex", gap: 12, alignItems: "center", flex: "none" }}>
-                <span className="pg-m">{pend ? `${pend} para aprovar` : "tudo aprovado"}</span>
-                {pend > 0 && <button className="pg-btn pri" onClick={(ev) => { ev.stopPropagation(); aprovarTodas(ms.map((m) => ({ e, m })), `de ${e.titulo} (${e.quando})`); }}>Aprovar fluxo</button>}
+                {e.fluxo_no_ar_em ? <span className="pg-noar on">● Fluxo no ar</span> : <span className="pg-noar">{pend ? `Fora do ar · ${pend} para aprovar` : "Fora do ar"}</span>}
+                {ms.length > 0 && <button className={"pg-btn" + (e.fluxo_no_ar_em ? "" : " pri")} onClick={(ev) => { ev.stopPropagation(); revisar(e); }}>{e.fluxo_no_ar_em ? "Ver como chega" : "Revisar e aprovar"}</button>}
                 <span className="pg-m">{aberto === e.id ? "▴" : "▾"}</span>
               </div>
             </div>
@@ -369,6 +405,83 @@ export function Programadas() {
               return <div key={x.e.id + x.m.chave + "w"}>{cab}{linha(x, x.i.q.data!.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))}</div>;
             })}
             {semData.length > 0 && <><div className="pg-dia">Sem data fixa (dependem das inscrições)</div>{semData.map((x) => linha(x, "—"))}</>}
+          </div>
+        );
+      })()}
+
+      {revisando && (() => {
+        const e = eventos.find((x) => x.id === revisando.id); if (!e) return null;
+        const ms = porTrilha[e.trilha] || [];
+        const linhas = ms.map((m) => { const a = ajuste(e.id, m.chave); return { m, a, i: info(e, m), fora: foraDoFluxo(m, a) }; });
+        const pend = linhas.filter((x) => !x.fora);
+        const aprov = pend.filter((x) => !!x.a?.aprovada_em).length;
+        const comFalta = pend.filter((x) => x.i.falta.length > 0).length;
+        const sel = linhas[revisando.sel] || linhas[0]; if (!sel) return null;
+        const ir = (k: number) => setRevisando({ id: e.id, sel: k });
+        const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+        // Texto como chega no WhatsApp: *negrito*, _itálico_, e o que falta no cadastro em vermelho.
+        const bal = (() => {
+          const t = sel.a?.texto || sel.m.texto;
+          const f = faltando(t, e);
+          let h = esc(preencher(t.replace(/\{local\}/g, e.local ? "{local}" : "\u0001local\u0001").replace(/\{horario\}/g, e.hora_inicio ? "{horario}" : "\u0001horário\u0001").replace(/\{vagas\}/g, e.vagas ? "{vagas}" : "\u0001vagas\u0001"), e));
+          h = h.replace(/\u0001([^\u0001]+)\u0001/g, '<span class="rv-falta">falta $1</span>').replace(/\[Ajuste[^\]]*\]/g, (x) => `<span class="rv-falta">${x}</span>`);
+          h = h.replace(/\*([^*\n<]+)\*/g, "<b>$1</b>").replace(/(^|[\s(])_([^_\n<]+)_/g, "$1<i>$2</i>");
+          return { h, f };
+        })();
+        const md = sel.i.midia;
+        const proxima = (desde: number) => { const k = linhas.findIndex((x, n) => n > desde && !x.fora && !x.a?.aprovada_em); return k >= 0 ? k : linhas.findIndex((x) => !x.fora && !x.a?.aprovada_em); };
+        let fase = "";
+        return (
+          <div className="rv-fundo" onClick={() => setRevisando(null)}>
+            <div className="rv" onClick={(ev) => ev.stopPropagation()}>
+              <div className="rv-cab">
+                <div><div className="pg-tipo">{TIPO[e.trilha] || e.trilha} · revisão do fluxo</div>
+                  <h3>{e.titulo} · {e.quando}</h3>
+                  <div className="pg-m">{[e.dia_semana, horario(e), e.local, e.vagas ? `${e.vagas} vagas` : ""].filter(Boolean).join(" · ")}</div>
+                  <div className="rv-barra"><i style={{ width: `${pend.length ? (aprov / pend.length) * 100 : 0}%` }} /></div>
+                  <div className="pg-m" style={{ marginTop: 4 }}>{aprov} de {pend.length} aprovadas{comFalta ? ` · ${comFalta} com informação faltando` : ""}</div></div>
+                <div style={{ textAlign: "right" }}>{e.fluxo_no_ar_em ? <span className="pg-noar on">● Fluxo no ar</span> : <span className="pg-noar">Fora do ar</span>}
+                  <div style={{ marginTop: 8 }}><button className="pg-btn" onClick={() => setRevisando(null)}>Fechar</button></div></div>
+              </div>
+              <div className="rv-corpo">
+                <div>
+                  {linhas.map((x, n) => {
+                    const f = FASE[x.m.gatilho] || ""; const cab = f !== fase ? <div className="pg-fase" style={{ paddingLeft: 4 }}>{f}</div> : null; fase = f;
+                    const tag = x.a?.enviado_em ? ["já enviada", ""] : x.a?.status === "pulada" ? ["pulada", ""] : x.fora ? ["desligada", ""] : x.i.falta.length ? ["falta: " + x.i.falta[0], "er"] : x.a?.aprovada_em ? ["aprovada", "ok"] : ["a aprovar", ""];
+                    return <div key={x.m.chave}>{cab}<button className={"rv-it" + (n === revisando.sel ? " sel" : "") + (x.fora ? " fora" : "")} onClick={() => ir(n)}>
+                      <span className={"pg-num " + x.i.st.cls}>{x.a?.aprovada_em && !x.fora ? "✓" : n + 1}</span>
+                      <span><b style={{ fontWeight: 600 }}>{x.m.titulo}</b><small>{x.i.q.texto} · {x.i.para}{x.i.midia ? " · " + (x.i.midia.tipo.startsWith("image/") ? "com imagem" : "com arquivo") : ""}</small></span>
+                      <span className={"rv-tag " + tag[1]}>{tag[0]}</span></button></div>;
+                  })}
+                </div>
+                <div>
+                  <div className="rv-fone"><div className="rv-tela">
+                    <div className="rv-topo"><div className="rv-av">EB</div><div><b>{sel.i.para.startsWith("Grupo") ? sel.i.para.replace(/^Grupo: /, "") : "Ana (membro de exemplo)"}</b><small>Ecossistema Business</small></div></div>
+                    <div className="rv-chat">
+                      <div className="rv-dia"><span>{sel.i.q.texto}</span></div>
+                      <div className="rv-bal">
+                        {md && (md.tipo.startsWith("image/") ? <img src={md.url} alt="" /> : <div className="rv-pdf"><i>{(md.nome.split(".").pop() || "ARQ").toUpperCase().slice(0, 4)}</i><span>{md.nome}</span></div>)}
+                        <span dangerouslySetInnerHTML={{ __html: bal.h }} />
+                      </div>
+                    </div>
+                    <div className="rv-para">Vai para: {sel.i.para}</div>
+                  </div></div>
+                  <div className="rv-acoes">
+                    <button className="pg-btn" disabled={revisando.sel === 0} onClick={() => ir(revisando.sel - 1)}>‹ Anterior</button>
+                    <button className="pg-btn" onClick={() => abrir(e, sel.m, sel.i.texto, sel.i.midia)}>Editar</button>
+                    {!sel.fora && (sel.a?.aprovada_em
+                      ? <button className="pg-btn" onClick={() => salvarAjuste(e, sel.m, { aprovada_em: null, aprovada_por: null })}>Desfazer aprovação</button>
+                      : <button className="pg-btn pri" disabled={sel.i.falta.length > 0} title={sel.i.falta.length ? "Complete o que falta antes de aprovar" : ""}
+                          onClick={async () => { await aprovar(e, sel.m); const k = proxima(revisando.sel); if (k >= 0) ir(k); }}>{sel.i.falta.length ? `Falta: ${sel.i.falta.join(", ")}` : "Aprovar e ver a próxima"}</button>)}
+                  </div>
+                </div>
+              </div>
+              <div className="rv-pe">
+                <span className="pg-m" style={{ marginRight: "auto" }}>{e.fluxo_no_ar_em ? "As mensagens saem sozinhas. Se o evento ou um texto mudar, o fluxo sai do ar." : comFalta ? "Complete o cadastro do evento e os textos marcados em vermelho." : aprov === pend.length ? "Tudo aprovado. Um clique e o evento roda sozinho até o fim." : "O fluxo só entra no ar quando todas as mensagens estiverem aprovadas."}</span>
+                {e.fluxo_no_ar_em ? <button className="pg-btn" onClick={() => tirarDoAr(e)}>Tirar do ar</button>
+                  : <button className="pg-btn pri" disabled={aprov !== pend.length || comFalta > 0 || !pend.length} onClick={() => colocarNoAr(e)}>Colocar o fluxo no ar</button>}
+              </div>
+            </div>
           </div>
         );
       })()}

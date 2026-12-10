@@ -79,7 +79,7 @@ async function avisar(tipo: string, e: Evento, userId: string) {
   return { user_id: userId, ...r };
 }
 
-const CAMPOS = "id, trilha, titulo, quando, dia_semana, local, vagas, data_inicio, hora_inicio, hora_fim, vagas_abrem_em, inscricoes_abertas, midias";
+const CAMPOS = "id, trilha, titulo, quando, dia_semana, local, vagas, data_inicio, hora_inicio, hora_fim, vagas_abrem_em, inscricoes_abertas, midias, fluxo_no_ar_em";
 
 // ---------- Fluxo programado (Trello) ----------
 type Modelo = { trilha: string; chave: string; ordem: number; gatilho: string; dias: number | null; hora: string | null; publico: string; texto: string; ativo: boolean };
@@ -193,7 +193,8 @@ async function varreduraProgramada(_ligadoEm?: string) {
   for (const e of (evs || []) as Evento[]) {
     const inicio = new Date(`${e.data_inicio}T${((e.hora_inicio as string | null) || "08:00").slice(0, 5)}:00-03:00`);
     if (agora >= inicio) continue;
-    // Só entram as mensagens aprovadas pela equipe na aba Programadas.
+    // Só eventos com o fluxo no ar (todas as mensagens revistas e aprovadas pela equipe, 10/12/2026); e só as aprovadas.
+    if (!(e as Reg).fluxo_no_ar_em) continue;
     const ms = (await modelosDo(e)).filter((m) => m.aprovada);
     const { count: conf } = await db.from("presencas").select("id", { count: "exact", head: true }).eq("evento_id", e.id);
     const v = (e as Reg).vagas as number | null;
@@ -226,6 +227,7 @@ async function varreduraProgramada(_ligadoEm?: string) {
 // Confirmação (ao confirmar) e vaga liberada da fila (ao ser promovido): com o fluxo ligado, só saem se aprovadas
 // na aba Programadas (decisão do Rodrigo em 09/12/2026: tudo depende de aprovação).
 async function confirmacaoProgramada(e: Evento, userId: string, gatilho = "ao_confirmar") {
+  if (!(e as Reg).fluxo_no_ar_em) return { ok: true, fluxo_fora_do_ar: true };
   const m = (await modelosDo(e)).find((x) => x.gatilho === gatilho);
   if (!m || !m.aprovada) return { ok: true, sem_aprovacao: true };
   if (await jaEnviado(e.id, m.chave, userId)) return { ok: true, ja_enviada: true };

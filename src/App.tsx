@@ -15,7 +15,6 @@ import { supabase } from "./supabase";
 import Membros from "./Membros";
 import MeuPerfil from "./MeuPerfil";
 import Admin, { ABAS_ADMIN, MENU_ADMIN, useContagensAdmin, type AbaAdmin } from "./Admin";
-import { useAgenteLiberado } from "./AgenteAdmin";
 import { contarSolicitacoes } from "./Solicitacoes";
 import Onboarding from "./Onboarding";
 import ContratoPendente from "./ContratoPendente";
@@ -892,7 +891,6 @@ function PortalConteudo({ membro, onSair }) {
     window.addEventListener("portal:ir", f); return () => window.removeEventListener("portal:ir", f);
   });
   const contagens = useContagensAdmin(!!membro.isAdmin && !verComo, `${secao}/${adminAba}`);
-  const agenteLiberado = useAgenteLiberado(!!membro.isAdmin && !verComo);
   useEffect(() => {
     async function carregarConfirmacoes() {
       const { data: authData, error: authError } =
@@ -1055,7 +1053,7 @@ function PortalConteudo({ membro, onSair }) {
         { titulo: "Ajuda", icone: "ajuda" as const, itens: [{ id: "central", titulo: "Central de Ajuda", icone: "ajuda" as const }] },
       ] as GrupoMenu[]).concat(
         // Área da equipe (botão "Equipe" no alto da barra): só os grupos da equipe, sem misturar com o menu do membro.
-        membro.isAdmin && !verComo && secao === "admin" ? MENU_ADMIN.filter((g) => agenteLiberado || !g.itens.every((it) => it.aba === "agente")).map((g) => ({
+        membro.isAdmin && !verComo && secao === "admin" ? MENU_ADMIN.map((g) => ({
           titulo: g.grupo, chave: `admin-${g.grupo}`, icone: g.icone,
           itens: [
             ...g.itens.map((it) => ({

@@ -94,7 +94,9 @@ function preencher(t: string, e: Evento, nome: string | null) {
     .replaceAll("{vagas}", e.vagas ? String(e.vagas) : "").replaceAll("{link}", LINK);
 }
 async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null; individual?: string })[]> {
-  const { data: ms } = await db.from("evento_msg_modelos").select("*").eq("trilha", (e as Reg).trilha).eq("ativo", true).order("ordem");
+  // Mensagens do padrão do tipo de evento + as criadas só para este evento (10/12/2026).
+  const { data: ms } = await db.from("evento_msg_modelos").select("*").eq("trilha", (e as Reg).trilha).eq("ativo", true)
+    .or(`evento_id.is.null,evento_id.eq."${String(e.id).replace(/"/g, "")}"`).order("ordem");
   const { data: aj } = await db.from("evento_msgs").select("chave, texto, ativo, midia_url, midia_nome, midia_tipo, sem_midia, aprovada_em, publico, grupo_id, individual").eq("evento_id", e.id);
   const a = Object.fromEntries((aj || []).map((x: Reg) => [x.chave, x]));
   const arte = (((e as Reg).midias || []) as Midia[]).find((x) => (x.tipo || "").startsWith("image/")) || null;

@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { confirmar } from "./confirmar";
 
-type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean };
+type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean; evento_id?: string | null };
 type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null; individual?: "inscritos" | "todos" | null };
 type Grupo = { id: string; nome: string };
 type Midia = { url: string; nome: string; tipo: string };
@@ -273,7 +273,7 @@ export function Programadas() {
   const [revisando, setRevisando] = useState<{ id: string; sel: number } | null>(null);
   const foraDoFluxo = (m: Modelo, a?: Ajuste) => !!a?.enviado_em || a?.status === "pulada" || a?.status === "desligada" || a?.status === "pausada" || a?.ativo === false || !m.ativo;
   function revisar(e: Evento) {
-    const ms = porTrilha[e.trilha] || [];
+    const ms = doEvento(e);
     const k = ms.findIndex((m) => !foraDoFluxo(m, ajuste(e.id, m.chave)) && !ajuste(e.id, m.chave)?.aprovada_em);
     setRevisando({ id: e.id, sel: Math.max(0, k) });
   }
@@ -287,9 +287,37 @@ export function Programadas() {
     await supabase.from("eventos").update({ fluxo_no_ar_em: null, fluxo_no_ar_por: null }).eq("id", e.id);
     carregar();
   }
+  // Excluir uma mensagem do fluxo de um evento: a do padrão sai só deste evento (dá para restaurar); a própria do evento é apagada.
+  async function excluir(e: Evento, m: Modelo) {
+    const propria = m.evento_id === e.id;
+    if (!(await confirmar(`Excluir "${m.titulo}" do fluxo de ${e.titulo}?\n\n${propria ? "Esta mensagem foi criada só para este evento e será apagada." : "Ela sai só deste evento; os outros eventos do mesmo tipo continuam com ela. Dá para restaurar depois."}`, { ok: "Excluir" }))) return;
+    if (propria) { await supabase.from("evento_msgs").delete().eq("evento_id", e.id).eq("chave", m.chave); await supabase.from("evento_msg_modelos").delete().eq("id", m.id); carregar(); }
+    else await salvarAjuste(e, m, { ativo: false, status: "excluida", aprovada_em: null, aprovada_por: null });
+  }
+  async function restaurar(e: Evento) {
+    const ex = modelos.filter((m) => m.trilha === e.trilha && !m.evento_id && excluida(e, m));
+    for (const m of ex) await supabase.from("evento_msgs").upsert({ evento_id: e.id, chave: m.chave, ...(ajuste(e.id, m.chave) || {}), ativo: true, status: "programada", aprovada_em: null, aprovada_por: null, atualizado_em: new Date().toISOString() }, { onConflict: "evento_id,chave" });
+    await supabase.from("eventos").update({ fluxo_no_ar_em: null, fluxo_no_ar_por: null }).eq("id", e.id);
+    carregar();
+  }
+  // Nova mensagem só deste evento (fluxos que não seguem o padrão do tipo).
+  const [nova, setNova] = useState<{ e: Evento; titulo: string; gatilho: string; dias: number; hora: string; publico: "grupo" | "inscritos"; texto: string; salvando?: boolean } | null>(null);
+  async function criarNova() {
+    if (!nova || !nova.titulo.trim() || !nova.texto.trim()) return;
+    setNova({ ...nova, salvando: true });
+    const ordem = Math.max(0, ...doEvento(nova.e).map((m) => m.ordem)) + 1;
+    const { error } = await supabase.from("evento_msg_modelos").insert({ trilha: nova.e.trilha, evento_id: nova.e.id, chave: "ev" + Date.now().toString(36), ordem, titulo: nova.titulo.trim(), gatilho: nova.gatilho,
+      dias: nova.gatilho === "dias_antes" ? nova.dias : nova.gatilho === "antes_abertura" ? 1 : null, hora: nova.gatilho === "dias_antes" ? nova.hora + ":00" : null,
+      publico: ["ao_confirmar"].includes(nova.gatilho) ? "inscritos" : nova.publico, texto: nova.texto.trim(), ativo: true, usa_arte: false });
+    if (error) { setNova({ ...nova, salvando: false }); await confirmar("Não foi possível criar a mensagem: " + error.message, { ok: "Entendi" }); return; }
+    await supabase.from("eventos").update({ fluxo_no_ar_em: null, fluxo_no_ar_por: null }).eq("id", nova.e.id);
+    setNova(null); carregar();
+  }
   async function pausar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: null, aprovada_por: null, status: "pausada" }); }
-  const porTrilha = useMemo(() => { const r: Record<string, Modelo[]> = {}; for (const m of modelos) (r[m.trilha] ||= []).push(m); return r; }, [modelos]);
-  const todos = eventos.flatMap((e) => (porTrilha[e.trilha] || []).map((m) => ({ e, m })));
+  // Mensagens de cada evento: as do padrão do tipo (menos as excluídas dele) e as próprias do evento (10/12/2026).
+  const excluida = (e: Evento, m: Modelo) => ajuste(e.id, m.chave)?.status === "excluida";
+  const doEvento = (e: Evento) => modelos.filter((m) => ((m.trilha === e.trilha && !m.evento_id) || m.evento_id === e.id) && !excluida(e, m));
+  const todos = eventos.flatMap((e) => doEvento(e).map((m) => ({ e, m })));
   const cont = (c: string) => todos.filter((x) => info(x.e, x.m).st.cls === c).length;
 
   const Situacao = ({ st, passou }: { st: Sit; passou?: boolean }) => (
@@ -300,6 +328,7 @@ export function Programadas() {
   const Acoes = ({ e, m, i }: { e: Evento; m: Modelo; i: ReturnType<typeof info> }) => (
     <div className="pg-b">
       <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
+      {!i.a?.enviado_em && <button className="pg-btn" title="Tirar esta mensagem do fluxo deste evento" onClick={() => excluir(e, m)}>Excluir</button>}
       {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
       {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn pri" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
         {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar" : "Enviar agora"}</button>}
@@ -337,7 +366,7 @@ export function Programadas() {
       )}
 
       {visao === "fluxo" && eventos.map((e) => {
-        const ms = porTrilha[e.trilha] || [];
+        const ms = doEvento(e);
         const n = inscritos[e.id] || 0;
         const pend = ms.filter((m) => { const a = ajuste(e.id, m.chave); return !foraDoFluxo(m, a) && !a?.aprovada_em; }).length;
         let fase = "";
@@ -354,7 +383,7 @@ export function Programadas() {
             </div>
             {aberto === e.id && (
               <div className="pg-fluxo">
-                {ms.length === 0 && <div className="pg-m" style={{ padding: "12px 0" }}>Este tipo de evento ainda não tem fluxo de mensagens.</div>}
+                {ms.length === 0 && <div className="pg-m" style={{ padding: "12px 0" }}>Este evento ainda não tem mensagens. Crie as mensagens do fluxo dele abaixo.</div>}
                 {ms.map((m, k) => {
                   const i = info(e, m);
                   const f = FASE[m.gatilho] || "";
@@ -375,6 +404,10 @@ export function Programadas() {
                     </div>
                   );
                 })}
+                <div className="pg-linha" style={{ padding: "12px 0 4px", borderTop: ms.length ? "1px solid var(--p-line)" : 0 }}>
+                  <button className="pg-btn pri" onClick={() => setNova({ e, titulo: "", gatilho: "dias_antes", dias: 2, hora: "10:00", publico: "inscritos", texto: "" })}>+ Adicionar mensagem a este evento</button>
+                  {(() => { const n = modelos.filter((m) => m.trilha === e.trilha && !m.evento_id && excluida(e, m)).length; return n > 0 ? <span className="pg-m">{plural(n, "mensagem do padrão excluída", "mensagens do padrão excluídas")} deste evento · <button className="pg-sw" onClick={() => restaurar(e)}>Restaurar</button></span> : null; })()}
+                </div>
               </div>
             )}
           </section>
@@ -409,9 +442,40 @@ export function Programadas() {
         );
       })()}
 
+      {nova && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }} onClick={() => setNova(null)}>
+          <div style={{ ...ui.cartao, width: "min(820px, 94vw)", maxHeight: "92vh", overflow: "auto", margin: 0 }} onClick={(ev) => ev.stopPropagation()}>
+            <div className="pg-tipo">{nova.e.titulo} · {nova.e.quando}</div>
+            <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 600 }}>Nova mensagem só deste evento</h3>
+            <div className="pg-m">Ela entra no fluxo deste evento e passa pela revisão antes de ir ao ar.</div>
+            <div className="pg-sec"><b>Nome</b><input style={ui.input} placeholder="Ex.: Programação da noite" value={nova.titulo} onChange={(ev) => setNova({ ...nova, titulo: ev.target.value })} /></div>
+            <div className="pg-sec"><b>Quando sai</b><div className="pg-linha">
+              <select style={{ ...ui.input, width: "auto" }} value={nova.gatilho} onChange={(ev) => setNova({ ...nova, gatilho: ev.target.value })}>
+                <option value="dias_antes">Dias antes do evento</option><option value="antes_abertura">1 dia antes da abertura das inscrições</option>
+                <option value="abertura">Na abertura das inscrições</option><option value="ao_confirmar">Na hora em que o membro confirma</option>
+              </select>
+              {nova.gatilho === "dias_antes" && <><input type="number" min={0} max={60} style={{ ...ui.input, width: 80 }} value={nova.dias} onChange={(ev) => setNova({ ...nova, dias: Math.max(0, Number(ev.target.value) || 0) })} /><span className="pg-m">dias antes, às</span>
+                <input type="time" style={{ ...ui.input, width: 120 }} value={nova.hora} onChange={(ev) => setNova({ ...nova, hora: ev.target.value || "10:00" })} /></>}
+            </div></div>
+            {nova.gatilho !== "ao_confirmar" && <div className="pg-sec"><b>Para onde vai</b><div className="pg-linha">
+              <button className={"pg-sw" + (nova.publico === "grupo" ? " on" : "")} onClick={() => setNova({ ...nova, publico: "grupo" })}>Grupo de membros</button>
+              <button className={"pg-sw" + (nova.publico === "inscritos" ? " on" : "")} onClick={() => setNova({ ...nova, publico: "inscritos" })}>Privado: inscritos do evento</button>
+            </div></div>}
+            <div className="pg-sec" style={{ alignItems: "start" }}><b>Texto</b><div>
+              <textarea style={{ ...ui.input, minHeight: 220, fontFamily: "inherit", lineHeight: 1.5, width: "100%" }} value={nova.texto} onChange={(ev) => setNova({ ...nova, texto: ev.target.value })} placeholder={"Olá, *{nome}!*\n\n..."} />
+              <div className="pg-m" style={{ marginTop: 6 }}>Entram sozinhos: {"{nome} {titulo} {data} {dia_semana} {horario} {local} {vagas} {link}"}. Imagem ou arquivo: depois de criar, em "Ver e editar".</div>
+            </div></div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--p-line)" }}>
+              <button style={ui.botaoSecundario} onClick={() => setNova(null)}>Cancelar</button>
+              <button style={ui.botao} disabled={nova.salvando || !nova.titulo.trim() || !nova.texto.trim()} onClick={criarNova}>{nova.salvando ? "Criando…" : "Criar mensagem"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {revisando && (() => {
         const e = eventos.find((x) => x.id === revisando.id); if (!e) return null;
-        const ms = porTrilha[e.trilha] || [];
+        const ms = doEvento(e);
         const linhas = ms.map((m) => { const a = ajuste(e.id, m.chave); return { m, a, i: info(e, m), fora: foraDoFluxo(m, a) }; });
         const pend = linhas.filter((x) => !x.fora);
         const aprov = pend.filter((x) => !!x.a?.aprovada_em).length;

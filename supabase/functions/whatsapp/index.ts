@@ -7,7 +7,8 @@
 //   { acao: "parar" | "retomar" | "cancelar", id }  -> controla um disparo
 //   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
-//   { oferta_nova: id } -> avisa no grupo da equipe ("GESTÃO DE CONTRATO") que um membro publicou uma oferta.
+//   { oferta_nova: id } -> divulga no grupo dos MEMBROS (portal_config.grupo_membros_whatsapp) a oferta que um membro publicou
+//                         no portal, com a imagem (09/12/2026; antes ia para o grupo da equipe, em teste).
 //   { pedido_ajuda: id } -> avisa no grupo da equipe que um membro pediu ajuda (29/11).
 //   { aviso_claude: texto } -> avisa no WhatsApp do Rodrigo que o Claude precisa de uma ação/aprovação no chat (28/11).
 //     Quem recebe fica em portal_config.aviso_claude_membro (id do membro). Só pelo banco (código interno).
@@ -94,16 +95,27 @@ export function resumo(t: string, n = 110): string {
   return s.slice(0, n + 1).replace(/\s+\S*$/, "").replace(/[ ,.;:-]+$/, "") + "…";
 }
 async function ofertaNova(id: string): Promise<Reg> {
-  const { data: o } = await db.from("ofertas").select("titulo, tipo, descricao, membro_id").eq("id", id).maybeSingle();
-  if (!o) return { ignorado: true };
+  const { data: o } = await db.from("ofertas").select("titulo, tipo, descricao, membro_id, imagem_url, ativo").eq("id", id).maybeSingle();
+  if (!o || o.ativo === false) return { ignorado: true };
+  // Oferta que veio do próprio grupo dos membros (lida pela IA e aprovada pela equipe): o membro já divulgou lá, não repete.
+  const { count: doGrupo } = await db.from("ofertas_sugeridas").select("id", { count: "exact", head: true })
+    .eq("membro_id", o.membro_id).or(`oferta_id.eq.${id},titulo.eq.${JSON.stringify(String(o.titulo))}`);
+  if ((doGrupo || 0) > 0) return { ignorado: true, motivo: "veio do grupo" };
   const { data: m } = await db.from("membros").select("nome, empresa").eq("id", o.membro_id).maybeSingle();
-  // Aprovado em 27/11/2026 (simulado no celular): tipo no cabeçalho, título em negrito, quem publicou, resumo em itálico,
+  // Formato aprovado em 27/11/2026: tipo no cabeçalho, título em negrito, quem publicou, resumo em itálico,
   // link curto (sem https:// e com 8 caracteres do código da oferta). Sem ícones, sem preço, sem condição.
   const texto = `*NOVA OPORTUNIDADE · ${o.tipo === "produto" ? "PRODUTO" : "SERVIÇO"}*\n\n` +
     `*${String(o.titulo).trim().replace(/\.$/, "")}*\n${m?.nome || "Membro"}${m?.empresa ? ` · ${m.empresa}` : ""}\n\n` +
     `_${resumo(o.descricao)}_\n\n` +
     `Clique no link abaixo para acessar a oportunidade:\nportal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
-  return await avisarGrupo(texto);
+  const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
+  const grupo = (cfg?.valor || "").trim();
+  if (!grupo) return { ok: false, erro: "grupo dos membros não configurado" };
+  if (o.imagem_url && /^https:\/\//.test(o.imagem_url)) {
+    const r = await zapi("send-image", { phone: grupo, image: o.imagem_url, caption: texto });
+    if (r.ok) return r;
+  }
+  return await zapi("send-text", { phone: grupo, message: texto });
 }
 
 // Pedido de ajuda novo: aviso curto no grupo da equipe, no mesmo formato das ofertas. A equipe vê o nome mesmo

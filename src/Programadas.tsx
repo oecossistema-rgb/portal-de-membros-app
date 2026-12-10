@@ -54,6 +54,8 @@ function quando(m: Modelo, e: Evento): { texto: string; data: Date | null } {
 }
 
 const CSS = `
+.pg-alvo{ outline:2px solid #d4a017; outline-offset:4px; border-radius:10px; animation:pgAlvo 1.2s ease 3 }
+@keyframes pgAlvo{ 50%{ outline-color:transparent } }
 .pg-aviso{background:var(--p-card);border:1px solid var(--p-line);border-left:3px solid var(--p-accent);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13.5px;color:var(--p-text2);line-height:1.5}
 .pg-vis{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--p-line)}
 .pg-vis button{border:0;background:transparent;padding:9px 14px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;color:var(--p-muted);border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -114,7 +116,9 @@ export function Programadas() {
   const [ajustes, setAjustes] = useState<Ajuste[]>([]);
   const [inscritos, setInscritos] = useState<Record<string, number>>({});
   const [envioLigado, setEnvioLigado] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
+  // Link direto: #admin/whatsapp/programadas/<evento>/<mensagem> abre o evento e destaca a mensagem (10/12/2026).
+  const alvo = (() => { const p = window.location.hash.replace("#", "").split("/"); return p[2] === "programadas" ? { evento: decodeURIComponent(p[3] || ""), chave: decodeURIComponent(p[4] || "") } : null; })();
+  const [aberto, setAberto] = useState<string | null>(alvo?.evento || null);
   const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos" | "ambos"; grupo: string | null; individual: "inscritos" | "todos" } | null>(null);
   const [equipe, setEquipe] = useState<{ id: string; nome: string; tem: boolean }[]>([]);
   const [teste, setTeste] = useState<{ ids: string[]; numero: string; enviando?: boolean; res?: string }>({ ids: [], numero: "" });
@@ -181,6 +185,10 @@ export function Programadas() {
     if (!aberto && ev.data?.length) setAberto((ev.data as Evento[])[0].id);
   }
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (carregando || !alvo?.chave) return;
+    setTimeout(() => document.getElementById(`pg-${alvo.evento}-${alvo.chave}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+  }, [carregando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ajuste = (e: string, c: string) => ajustes.find((a) => a.evento_id === e && a.chave === c);
   async function salvarAjuste(e: Evento, m: Modelo, campos: Partial<Ajuste>) {
@@ -318,7 +326,7 @@ export function Programadas() {
                   return (
                     <div key={m.chave}>
                       {cab}
-                      <div className="pg-etapa">
+                      <div className={"pg-etapa" + (alvo?.evento === e.id && alvo.chave === m.chave ? " pg-alvo" : "")} id={`pg-${e.id}-${m.chave}`}>
                         <span className={"pg-num " + i.st.cls}>{k + 1}</span>
                         <div style={{ minWidth: 0 }}>
                           <div className="pg-nome">{m.titulo}</div>

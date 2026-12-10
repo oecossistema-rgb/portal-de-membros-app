@@ -88,6 +88,8 @@ const CSS = `
 
 export function AdminWhatsApp({ onVerPerfil }: { onVerPerfil?: (id: string) => void } = {}) {
   const [sub, setSub] = useLembrar<"disparos" | "conversas" | "programadas">("wa-sub", "conversas");
+  // Link direto (ex.: botão "Abrir" do ONE): #admin/whatsapp/<aba>/... abre a aba certa (10/12/2026).
+  useEffect(() => { const p = window.location.hash.replace("#", "").split("/"); if (p[0] === "admin" && p[1] === "whatsapp" && ["disparos", "conversas", "programadas"].includes(p[2])) setSub(p[2] as "programadas"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="wa">
       <style>{CSS}</style>
@@ -448,6 +450,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const [equipe, setEquipe] = useState<Record<string, string>>({}); // id -> nome de quem respondeu
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [sel, setSel] = useLembrar<string | null>("wa-conversa", null);
+  useEffect(() => { const p = window.location.hash.replace("#", "").split("/"); if (p[2] === "conversas" && /^[0-9a-f-]{36}$/.test(p[3] || "")) setSel(p[3]); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [busca, setBusca] = useState("");
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);

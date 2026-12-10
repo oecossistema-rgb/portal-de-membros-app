@@ -137,6 +137,17 @@ async function avisoClaude(texto: string): Promise<Reg> {
   return await enviar(m.telefone_whatsapp, msg);
 }
 
+// Aviso em tempo real do ONE (10/12/2026): o vigia manda o que é urgente ou precisa de decisão para os sócios.
+// Só vai para pessoas da equipe/administradores (nunca para membros), no privado de cada um.
+async function avisoOne(texto: string, pessoas: string[]): Promise<Reg> {
+  const ids = (pessoas || []).filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 5);
+  if (!ids.length || !texto.trim()) return { ok: false, erro: "sem destinatário ou texto" };
+  const { data: eq } = await db.from("membros").select("id, telefone_whatsapp").in("id", ids).eq("ativo", true).or("equipe.eq.true,is_admin.eq.true");
+  const out: Reg[] = [];
+  for (const m of (eq || []) as Reg[]) if (m.telefone_whatsapp) out.push({ id: m.id, ...(await enviar(m.telefone_whatsapp, texto.trim().slice(0, 1500))) });
+  return { ok: out.length > 0 && out.every((x) => x.ok), enviados: out.length };
+}
+
 async function souAdmin(req: Request): Promise<Reg | null> {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
@@ -358,6 +369,7 @@ Deno.serve(async (req) => {
       if (c.oferta_nova) return resp(200, await ofertaNova(String(c.oferta_nova)));
       if (c.pedido_ajuda) return resp(200, await pedidoAjuda(String(c.pedido_ajuda)));
       if (c.aviso_claude) return resp(200, await avisoClaude(String(c.aviso_claude)));
+      if (c.aviso_one) return resp(200, await avisoOne(String(c.aviso_one), Array.isArray(c.pessoas) ? c.pessoas.map(String) : []));
       // Leitura (só leitura) da Z-API para montar as ofertas a partir do grupo dos membros (02/12/2026).
       if (c.ler === "grupos") return resp(200, await zapiGet("chats?page=1&pageSize=200", (j) => (Array.isArray(j) ? j : []).filter((x: Reg) => x.isGroup).map((x: Reg) => ({ id: x.phone, nome: x.name, ultima: x.lastMessageTime }))));
       if (c.ler === "mensagens" && /^[0-9-]+(-group)?$/.test(String(c.grupo || ""))) return resp(200, await zapiGet(`chat-messages/${c.grupo}?amount=${Math.min(Number(c.quantidade) || 500, 1000)}`, (j) => j));

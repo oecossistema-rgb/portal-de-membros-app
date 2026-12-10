@@ -6,6 +6,7 @@ import { pedirAbrir, pegarPedido } from "./Sino";
 import { AdminWhatsApp } from "./WhatsApp";
 import { useEffect, useMemo, useState } from "react";
 import { AdminConteudo } from "./Conteudo";
+import { AjudaAdmin } from "./AjudaAdmin";
 import { AdminContratos } from "./Contratos";
 import { AdminFinanceiro } from "./Financeiro";
 import type { CSSProperties } from "react";
@@ -22,7 +23,7 @@ import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
 import { Abas, Cabecalho, MaisAcoes } from "./Cabecalho";
 
-type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro";
+type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda";
 
 type Membro = {
   id: string;
@@ -118,6 +119,7 @@ export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto
   ] },
   { grupo: "Conteúdo do portal", icone: "play", itens: [
     { aba: "conteudo", titulo: "Conteúdo do portal", descricao: "Vídeos, podcasts, galeria e materiais que os membros veem no portal." },
+    { aba: "ajuda", titulo: "Central de Ajuda", descricao: "Artigos de passo a passo que os membros leem e que o chat de suporte usa para responder." },
   ] },
   { grupo: "Configurações", icone: "engrenagem", itens: [
     { aba: "acessos", titulo: "Acessos da equipe", descricao: "Setores, permissões de cada pessoa da equipe e registro de atividades." },
@@ -152,6 +154,7 @@ export default function Admin({ aba, onAba, onSolicitacoes }: { aba: Aba; onAba:
       {aba === "eventos" && <AdminEventos />}
       {aba === "presencas" && <AdminPresencas />}
       {aba === "conteudo" && <AdminConteudo />}
+      {aba === "ajuda" && <AjudaAdmin />}
       {aba === "contratos" && <AdminContratos />}
       {aba === "indicacoes" && <AdminIndicacoes />}
       {aba === "pesquisas" && <AdminPesquisas />}

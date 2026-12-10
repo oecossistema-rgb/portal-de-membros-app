@@ -1,3 +1,5 @@
+import { CentralAjuda } from "./CentralAjuda";
+import { SuporteChat } from "./SuporteChat";
 import { PainelMembro, OportunidadesDoMembro } from "./Painel";
 import { Agenda, type Galeria } from "./Agenda";
 import { PortalShell, VisaoGeral, type GrupoMenu } from "./Visao";
@@ -811,7 +813,7 @@ function PortalConteudo({ membro, onSair }) {
   const [solicitacoesAbertas, setSolicitacoesAbertas] = useState(0);
   const atualizarSolicitacoes = () => { if (membro.isAdmin) contarSolicitacoes().then(setSolicitacoesAbertas).catch(() => {}); };
   useEffect(() => { atualizarSolicitacoes(); }, [membro.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
-  type Secao = "visao" | "agenda" | "conteudo" | "ofertas" | "indicacoes" | "ajuda" | "pesquisas" | "reunioes" | "jornada" | "membros" | "painel" | "perfil" | "entregas" | "cultura" | "regras" | "admin";
+  type Secao = "central" | "visao" | "agenda" | "conteudo" | "ofertas" | "indicacoes" | "ajuda" | "pesquisas" | "reunioes" | "jornada" | "membros" | "painel" | "perfil" | "entregas" | "cultura" | "regras" | "admin";
   const hashInicial = window.location.hash.replace("#", "").split("/")[0] as Secao; // ex.: #agenda/galeria/... abre a Agenda
   // Aba Ofertas: até ser liberada, só administradores veem.
   const [ofertasAberta, setOfertasAberta] = useState(false);
@@ -833,8 +835,8 @@ function PortalConteudo({ membro, onSair }) {
   useEffect(() => { reunioesMembroLiberada().then(setReunioesAberta).catch(() => {}); }, []);
   const verReunioes = !verComo && !membro.equipe && (reunioesAberta || membro.isAdmin);
   const verIndicacoes = verComo ? indicacoesAberta : (indicacoesAberta || (membro.isAdmin && !membro.equipe));
-  const secoesMembro: Secao[] = ["visao", "painel", ...(ajudaAberta ? ["ajuda" as Secao] : []), "agenda", "conteudo", ...(ofertasAberta ? ["ofertas" as Secao] : []), ...(indicacoesAberta ? ["indicacoes" as Secao] : []), "membros", "entregas", "cultura", "regras"];
-  const secoesValidas: Secao[] = verComo ? secoesMembro : ["visao" as Secao, "agenda", "conteudo", ...(verOfertas ? ["ofertas" as Secao] : []), ...(verIndicacoes ? ["indicacoes" as Secao] : []), ...(verAjuda ? ["ajuda" as Secao] : []), ...(verPesquisas ? ["pesquisas" as Secao] : []), ...(verReunioes ? ["reunioes", "jornada"] as Secao[] : []), "membros", ...(membro.equipe ? ["perfil"] : ["painel", "perfil"]) as Secao[], "entregas", "cultura", "regras", ...(membro.isAdmin ? ["admin" as Secao] : [])];
+  const secoesMembro: Secao[] = ["central", "visao", "painel", ...(ajudaAberta ? ["ajuda" as Secao] : []), "agenda", "conteudo", ...(ofertasAberta ? ["ofertas" as Secao] : []), ...(indicacoesAberta ? ["indicacoes" as Secao] : []), "membros", "entregas", "cultura", "regras"];
+  const secoesValidas: Secao[] = verComo ? secoesMembro : ["central" as Secao, "visao" as Secao, "agenda", "conteudo", ...(verOfertas ? ["ofertas" as Secao] : []), ...(verIndicacoes ? ["indicacoes" as Secao] : []), ...(verAjuda ? ["ajuda" as Secao] : []), ...(verPesquisas ? ["pesquisas" as Secao] : []), ...(verReunioes ? ["reunioes", "jornada"] as Secao[] : []), "membros", ...(membro.equipe ? ["perfil"] : ["painel", "perfil"]) as Secao[], "entregas", "cultura", "regras", ...(membro.isAdmin ? ["admin" as Secao] : [])];
   const [eventos, setEventos] = useState<EventoAgenda[]>([]);
   const [carregandoEventos, setCarregandoEventos] = useState(true);
 
@@ -1047,6 +1049,8 @@ function PortalConteudo({ membro, onSair }) {
           { id: "cultura", titulo: "Cultura", icone: "escudo" as const },
           { id: "regras", titulo: "Regras do Grupo", icone: "info" as const },
         ] },
+        // Central de Ajuda (09/12/2026): passo a passo de tudo o que dá para fazer no portal.
+        { titulo: "Ajuda", icone: "ajuda" as const, itens: [{ id: "central", titulo: "Central de Ajuda", icone: "ajuda" as const }] },
       ] as GrupoMenu[]).concat(
         // Área da equipe (botão "Equipe" no alto da barra): só os grupos da equipe, sem misturar com o menu do membro.
         membro.isAdmin && !verComo && secao === "admin" ? MENU_ADMIN.map((g) => ({
@@ -1092,6 +1096,9 @@ function PortalConteudo({ membro, onSair }) {
           confirmacoes={verComo ? confVisto : confirmacoes} onConfirmar={verComo ? undefined : abrirConfirmacao} onCancelar={verComo ? undefined : cancelarPresenca} onLista={verComo ? undefined : onLista} />
       )}
       {secao === "conteudo" && <ConteudoMembro />}
+      {secao === "central" && <CentralAjuda />}
+      {/* Chat de suporte em todas as telas do portal (não na área da equipe). */}
+      {secao !== "admin" && !verComo && <SuporteChat nome={membro.nome} secao={secao} />}
       {secao === "ofertas" && verOfertas && <Ofertas admin={membro.isAdmin && !verComo} somenteVer={!!verComo} />}
       {secao === "pesquisas" && verPesquisas && <Pesquisas />}
       {secao === "reunioes" && verReunioes && <MinhasReunioes />}

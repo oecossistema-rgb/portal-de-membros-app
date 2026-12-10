@@ -6,6 +6,7 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { Cabecalho } from "./Cabecalho";
 import { Ic, type IconeV } from "./Visao";
+import { abrirChat } from "./SuporteChat";
 
 export type Passo = { texto: string; imagem?: string | null };
 export type Artigo = { id: string; publico: "membro" | "equipe"; assunto: string; titulo: string; resumo: string | null; passos: Passo[]; pagina: string | null; ordem: number; publicado: boolean };
@@ -40,10 +41,12 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
     }, () => setArtigos([]));
   }, [demo]);
 
-  // "?" do topo: abre o artigo ligado à página onde a pessoa estava.
+  // Abre um artigo pedido: pela página de origem ou pelo chat ("Ver com imagens").
   useEffect(() => {
-    if (!abrirPagina || !artigos) return;
-    const a = artigos.find((x) => x.pagina === abrirPagina);
+    if (!artigos) return;
+    let id: string | null = null;
+    try { id = sessionStorage.getItem("portal-ajuda:abrir"); sessionStorage.removeItem("portal-ajuda:abrir"); } catch { /* */ }
+    const a = artigos.find((x) => (id ? x.id === id : !!abrirPagina && x.pagina === abrirPagina));
     if (a) setAberto(a);
   }, [abrirPagina, artigos]);
 
@@ -57,7 +60,8 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
     setVoto((v) => ({ ...v, [a.id]: util }));
     if (!demo) await supabase.rpc("votar_ajuda", { p_artigo: a.id, p_util: util });
   }
-  const linkEquipe = (assuntoTxt: string) => whats ? `https://wa.me/${whats}?text=${encodeURIComponent(`Olá! Estou no portal e preciso de ajuda com: ${assuntoTxt}`)}` : null;
+  // "Falar com a equipe" abre o chat de suporte já na mensagem para a equipe (cai em WhatsApp › Conversas).
+  const linkEquipe = (assuntoTxt: string) => demo && whats ? `https://wa.me/${whats}?text=${encodeURIComponent(`Olá! Estou no portal e preciso de ajuda com: ${assuntoTxt}`)}` : `#equipe:${assuntoTxt}`;
 
   if (!artigos) return <div style={ui.aviso}>Carregando…</div>;
 
@@ -86,7 +90,7 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
             {aberto.id in voto
               ? <span className="aj-obrigado">{voto[aberto.id] ? "Que bom! Obrigado por avisar." : "Obrigado. Vamos melhorar este artigo."}</span>
               : <span className="aj-voto">Isso ajudou? <button onClick={() => votar(aberto, true)}>Sim</button><button onClick={() => votar(aberto, false)}>Não</button></span>}
-            {link && <a className="aj-falar" href={link} target="_blank" rel="noopener noreferrer"><Ic n="aperto" t={16} />Falar com a equipe</a>}
+            {link && <a className="aj-falar" href={link} onClick={(e) => { if (link.startsWith("#")) { e.preventDefault(); abrirChat({ modo: "equipe", texto: `Sobre "${aberto.titulo}": ` }); } }} target="_blank" rel="noopener noreferrer"><Ic n="aperto" t={16} />Falar com a equipe</a>}
           </div>
         </article>
       </div>
@@ -145,8 +149,8 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
 
       {geral && !aberto && (
         <div className="aj-contato">
-          <div><b>Não achou o que procurava?</b><span>A equipe do Ecossistema responde pelo WhatsApp.</span></div>
-          <a className="aj-falar" href={geral} target="_blank" rel="noopener noreferrer"><Ic n="aperto" t={16} />Falar com a equipe</a>
+          <div><b>Não achou o que procurava?</b><span>Escreva para a equipe pelo chat de ajuda. A resposta chega no seu WhatsApp.</span></div>
+          <a className="aj-falar" href={geral} onClick={(e) => { if (geral.startsWith("#")) { e.preventDefault(); abrirChat({ modo: "equipe" }); } }} target="_blank" rel="noopener noreferrer"><Ic n="aperto" t={16} />Falar com a equipe</a>
         </div>
       )}
     </div>
@@ -177,7 +181,7 @@ const CSS = `
 .aj-passos li{ display:flex; gap:14px }
 .aj-n{ flex:none; width:30px; height:30px; border-radius:50%; background:var(--p-accent); color:var(--p-on-accent); font-weight:700; font-size:14px; display:flex; align-items:center; justify-content:center; margin-top:1px }
 .aj-passo-txt{ font-size:15.5px; line-height:1.55; color:var(--p-text); white-space:pre-wrap }
-.aj-img{ display:block; width:100%; max-width:640px; border-radius:10px; border:1px solid var(--p-line); margin-top:12px }
+.aj-img{ display:block; width:100%; max-width:340px; border-radius:10px; border:1px solid var(--p-line); margin-top:12px }
 .aj-rodape{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--p-line); margin-top:28px; padding-top:18px }
 .aj-voto{ font-size:14.5px; font-weight:600; color:var(--p-text2); display:inline-flex; align-items:center; gap:8px }
 .aj-voto button{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:6px 16px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }

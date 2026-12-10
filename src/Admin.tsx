@@ -7,6 +7,7 @@ import { AdminWhatsApp } from "./WhatsApp";
 import { useEffect, useMemo, useState } from "react";
 import { AdminConteudo } from "./Conteudo";
 import { AjudaAdmin } from "./AjudaAdmin";
+import { AgenteAdmin } from "./AgenteAdmin";
 import { AdminContratos } from "./Contratos";
 import { AdminFinanceiro } from "./Financeiro";
 import type { CSSProperties } from "react";
@@ -23,7 +24,7 @@ import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
 import { Abas, Cabecalho, MaisAcoes } from "./Cabecalho";
 
-type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda";
+type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda" | "agente";
 
 type Membro = {
   id: string;
@@ -98,6 +99,10 @@ export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto
   { grupo: "Visão geral", icone: "grafico", itens: [
     { aba: "visao", titulo: "Visão geral", descricao: "O que precisa da equipe hoje: acessos pendentes, contratos, mensagens e números do portal." },
   ] },
+  // Agente da Administração (09/12/2026): só para a diretoria; o menu esconde para os demais.
+  { grupo: "Agente", icone: "foguete", itens: [
+    { aba: "agente", titulo: "Agente", descricao: "Pergunte sobre o portal: membros, acessos, eventos, mensagens, contratos e mais. Nesta etapa ele só consulta." },
+  ] },
   { grupo: "Gestão de membros", icone: "pessoas", itens: [
     { aba: "membros", titulo: "Cadastro de membros", descricao: "Quem tem acesso ao portal, perfis, onboarding e oportunidades de cada membro." },
     { aba: "contratos", titulo: "Contratos", descricao: "Formulário, revisão, assinatura, vigência e renovação dos contratos dos membros." },
@@ -155,6 +160,7 @@ export default function Admin({ aba, onAba, onSolicitacoes }: { aba: Aba; onAba:
       {aba === "presencas" && <AdminPresencas />}
       {aba === "conteudo" && <AdminConteudo />}
       {aba === "ajuda" && <AjudaAdmin />}
+      {aba === "agente" && <AgenteAdmin />}
       {aba === "contratos" && <AdminContratos />}
       {aba === "indicacoes" && <AdminIndicacoes />}
       {aba === "pesquisas" && <AdminPesquisas />}

@@ -137,7 +137,7 @@ async function executar(nome: string, a: Reg): Promise<unknown> {
       const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "mensagens_programadas").maybeSingle();
       return {
         envio_ligado: (() => { try { return JSON.parse(cfg?.valor || "{}").envio === true; } catch { return null; } })(),
-        observacao: "Nenhuma mensagem sai sem aprovação. 'pulada' = a fase já tinha passado quando o evento foi ativado.",
+        observacao: "Nenhuma mensagem sai sem aprovação. 'pulada' = a fase já tinha passado quando o evento foi ativado. 'enviados' conta destinos: um grupo de WhatsApp conta como 1. A data exata de envio de cada mensagem aparece em WhatsApp › Programadas.",
         mensagens: ((ms || []) as Reg[]).filter((m) => ev.get(m.evento_id)).sort((x, y) => String(ev.get(x.evento_id)?.data_inicio).localeCompare(String(ev.get(y.evento_id)?.data_inicio))).map((m) => ({
           evento: ev.get(m.evento_id)?.titulo, evento_id: m.evento_id, data_do_evento: ev.get(m.evento_id)?.data_inicio ? String(ev.get(m.evento_id).data_inicio).split("-").reverse().join("/") : null, mensagem: m.chave, situacao: m.status, aprovada: !!m.aprovada_em,
           enviada_em: dataHora(m.enviado_em), enviados: m.enviados ?? null, erro: m.erro || null,
@@ -241,7 +241,7 @@ async function executar(nome: string, a: Reg): Promise<unknown> {
 const SISTEMA = `Você é o agente da Administração do Portal do Membro do Ecossistema Master Business. Quem fala com você é a diretoria (Rodrigo ou Mennandro).
 Nesta etapa você SÓ CONSULTA: use as ferramentas para buscar os dados e responda. Você não altera nada, não envia mensagens e não aprova nada; se pedirem uma ação, diga em uma frase onde fazer no portal (ex.: WhatsApp › Programadas) e que essa função do agente vem na próxima etapa.
 Regras:
-- Responda só com o que as ferramentas trouxeram. Nunca invente números, nomes ou datas. Se não houver ferramenta para a pergunta, diga que ainda não consegue ver isso.
+- Responda só com o que as ferramentas trouxeram. Nunca invente números, nomes ou datas, e não especule sobre inconsistências: se dois números parecerem não bater, consulte de novo com o filtro certo antes de responder. Se não houver ferramenta para a pergunta, diga que ainda não consegue ver isso.
 - Português do Brasil, direto e curto: comece pela resposta, depois no máximo alguns itens. Use listas só quando ajudarem. Datas no formato dd/mm.
 - Nunca mostre telefone, e-mail, CPF ou valores de contrato.
 - Quando algo precisar de atenção (mensagem sem aprovação perto da data, erro, membro sem WhatsApp, pergunta sem resposta), aponte isso no fim, em uma linha.`;
@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: MODELO, max_tokens: 1500, system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
+        body: JSON.stringify({ model: MODELO, max_tokens: 2500, system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
           tools: FERRAMENTAS.map((f, i) => i === FERRAMENTAS.length - 1 ? { ...f, cache_control: { type: "ephemeral" } } : f),
           tool_choice: volta >= 6 ? { type: "none" } : { type: "auto" }, messages: msgs }),
       });

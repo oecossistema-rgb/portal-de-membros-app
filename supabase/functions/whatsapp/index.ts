@@ -7,8 +7,8 @@
 //   { acao: "parar" | "retomar" | "cancelar", id }  -> controla um disparo
 //   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
-//   { oferta_nova: id } -> divulga no grupo dos MEMBROS (portal_config.grupo_membros_whatsapp) a oferta que um membro publicou
-//                         no portal, com a imagem (09/12/2026; antes ia para o grupo da equipe, em teste).
+//   { oferta_nova: id } -> aviso curto no grupo dos MEMBROS (portal_config.grupo_membros_whatsapp): quem publicou uma
+//                         oportunidade no portal e o link; sem imagem nem descrição (09/12/2026).
 //   { pedido_ajuda: id } -> avisa no grupo da equipe que um membro pediu ajuda (29/11).
 //   { aviso_claude: texto } -> avisa no WhatsApp do Rodrigo que o Claude precisa de uma ação/aprovação no chat (28/11).
 //     Quem recebe fica em portal_config.aviso_claude_membro (id do membro). Só pelo banco (código interno).
@@ -102,19 +102,14 @@ async function ofertaNova(id: string): Promise<Reg> {
     .eq("membro_id", o.membro_id).or(`oferta_id.eq.${id},titulo.eq.${JSON.stringify(String(o.titulo))}`);
   if ((doGrupo || 0) > 0) return { ignorado: true, motivo: "veio do grupo" };
   const { data: m } = await db.from("membros").select("nome, empresa").eq("id", o.membro_id).maybeSingle();
-  // Formato aprovado em 27/11/2026: tipo no cabeçalho, título em negrito, quem publicou, resumo em itálico,
-  // link curto (sem https:// e com 8 caracteres do código da oferta). Sem ícones, sem preço, sem condição.
-  const texto = `*NOVA OPORTUNIDADE · ${o.tipo === "produto" ? "PRODUTO" : "SERVIÇO"}*\n\n` +
-    `*${String(o.titulo).trim().replace(/\.$/, "")}*\n${m?.nome || "Membro"}${m?.empresa ? ` · ${m.empresa}` : ""}\n\n` +
-    `_${resumo(o.descricao)}_\n\n` +
-    `Clique no link abaixo para acessar a oportunidade:\nportal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
+  // Aviso curto (Rodrigo, 09/12/2026): só quem publicou e o link, para gerar curiosidade. Sem imagem, sem descrição,
+  // para o grupo não virar propaganda. Ex.: "*Multifilmes* · Adriano de Barros acabou de colocar uma oportunidade no portal."
+  const curto = String(o.titulo).split(/\s+[—–-]\s+|:\s/)[0].trim().replace(/\.$/, "").slice(0, 60);
+  const texto = `*${curto}* · ${m?.nome || "Um membro"} acabou de colocar uma oportunidade no portal.\n` +
+    `portal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
   const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
   const grupo = (cfg?.valor || "").trim();
   if (!grupo) return { ok: false, erro: "grupo dos membros não configurado" };
-  if (o.imagem_url && /^https:\/\//.test(o.imagem_url)) {
-    const r = await zapi("send-image", { phone: grupo, image: o.imagem_url, caption: texto });
-    if (r.ok) return r;
-  }
   return await zapi("send-text", { phone: grupo, message: texto });
 }
 

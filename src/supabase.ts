@@ -39,7 +39,12 @@ supabase.functions.invoke = (async (nome: string, opcoes?: { body?: unknown }) =
 // Só o nome da tela (sem o código do link do contrato).
 const tela = () => `tela ${(location.hash || "#inicio").split("/")[0]}`;
 if (typeof window !== "undefined") {
-  window.addEventListener("error", (e) => registrarErro(tela(), String(e.message || "erro na tela"), e.filename ? `${e.filename}:${e.lineno}` : undefined));
+  window.addEventListener("error", (e) => {
+    // "Script error." sem arquivo = falha de um código de fora do portal (navegador interno do WhatsApp/Instagram,
+    // tradutor, extensão). O navegador esconde o detalhe e não há o que corrigir aqui: não vira alerta (10/12/2026).
+    if (/^script error\.?$/i.test(String(e.message || "").trim()) && !e.filename) return;
+    registrarErro(tela(), String(e.message || "erro na tela"), e.filename ? `${e.filename}:${e.lineno}` : undefined);
+  });
   window.addEventListener("unhandledrejection", (e) => {
     const m = e.reason instanceof Error ? e.reason.message : String(e.reason ?? "erro");
     registrarErro(tela(), m);

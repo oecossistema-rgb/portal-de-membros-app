@@ -19,7 +19,6 @@ export const ASSUNTOS: Assunto[] = [
   { id: "negocios", titulo: "Negócios", icone: "maleta", descricao: "Ofertas, Indicações e Cashback." },
   { id: "agenda", titulo: "Agenda e reuniões", icone: "cal", descricao: "Eventos, confirmar presença e reuniões com o mentor." },
   { id: "conteudo", titulo: "Conteúdo e meu espaço", icone: "play", descricao: "Vídeos, pesquisas, Meu Perfil e Minha Jornada." },
-  { id: "contrato", titulo: "Contrato e renovação", icone: "escudo", descricao: "Vigência, assinatura e renovação do contrato." },
   { id: "duvidas", titulo: "Perguntas frequentes", icone: "ajuda", descricao: "As dúvidas que mais chegam para a equipe." },
 ];
 
@@ -71,7 +70,7 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
     return (
       <div className="aj">
         <style>{CSS}</style>
-        <button className="aj-voltar" onClick={() => setAberto(null)}>← Central de Ajuda{as ? ` › ${as.titulo}` : ""}</button>
+        <button className="aj-voltar" onClick={() => setAberto(null)}><i>←</i>{as ? `Voltar para ${as.titulo}` : "Voltar à Central de Ajuda"}</button>
         <article className="aj-artigo">
           <h1>{aberto.titulo}</h1>
           {aberto.resumo && <p className="aj-resumo">{aberto.resumo}</p>}
@@ -126,7 +125,7 @@ export function CentralAjuda({ abrirPagina, demo }: { abrirPagina?: string | nul
         </>
       ) : asAtual ? (
         <>
-          <button className="aj-voltar" onClick={() => setAssunto(null)}>← Todos os assuntos</button>
+          <button className="aj-voltar" onClick={() => setAssunto(null)}><i>←</i>Todos os assuntos</button>
           <h2 className="aj-h2">{asAtual.titulo}</h2>
           {lista(artigos.filter((a) => a.assunto === asAtual.id).sort((x, y) => x.ordem - y.ordem))}
         </>
@@ -173,7 +172,9 @@ const CSS = `
 .aj-item:first-child{ border-top:0 } .aj-item:hover{ background:var(--p-card2) }
 .aj-item b{ display:block; font-size:15px } .aj-item span span{ display:block; font-size:13px; color:var(--p-muted); margin-top:2px }
 .aj-seta{ font-size:22px; color:var(--p-muted) }
-.aj-voltar{ background:none; border:0; padding:0; font:inherit; font-size:13.5px; font-weight:600; color:var(--p-accent-text); cursor:pointer; margin-bottom:14px }
+.aj-voltar{ display:inline-flex; align-items:center; gap:10px; background:var(--p-card); border:1.5px solid var(--p-accent); border-radius:10px; padding:10px 16px 10px 12px; font:inherit; font-size:15px; font-weight:700; color:var(--p-accent-text); cursor:pointer; margin-bottom:18px; box-shadow:var(--p-shadow); transition:background .15s }
+.aj-voltar:hover{ background:var(--p-accent-bg) }
+.aj-voltar i{ font-style:normal; width:28px; height:28px; border-radius:8px; background:var(--p-accent); color:var(--p-on-accent); display:inline-flex; align-items:center; justify-content:center; font-size:17px; line-height:1 }
 .aj-artigo{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:clamp(20px,4vw,40px); box-shadow:var(--p-shadow) }
 .aj-artigo h1{ font-size:28px; line-height:1.15; font-weight:750; letter-spacing:-.025em; margin:0 0 8px; color:var(--p-text) }
 .aj-resumo{ font-size:15.5px; color:var(--p-muted); margin:0 0 22px; line-height:1.5 }

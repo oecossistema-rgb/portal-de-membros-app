@@ -9,7 +9,8 @@
 // "vaga garantida", "é amanhã", "vagas abriram" e "abriu uma vaga" (fila) deixam de sair pelo motor antigo: tudo sai pelo fluxo, aprovado.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const resp = (s: number, c: unknown) => new Response(JSON.stringify(c), { status: s, headers: { "Content-Type": "application/json" } });
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
+const resp = (s: number, c: unknown) => new Response(JSON.stringify(c), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const PORTAL = "portal.oecossistemabusiness.com";
 
@@ -105,7 +106,8 @@ async function modelosDo(e: Evento): Promise<(Modelo & { textoFinal: string; mid
   });
 }
 // Registro de cada envio (evita mandar duas vezes a mesma mensagem para a mesma pessoa/grupo).
-async function jaEnviado(evento: string, chave: string, destino: string) {
+const jaEnviado = (evento: string, chave: string, destino: string) => jaEnviadoReg(evento, chave, destino);
+async function jaEnviadoReg(evento: string, chave: string, destino: string) {
   const { data } = await db.from("evento_msg_envios").select("evento_id").eq("evento_id", evento).eq("chave", chave).eq("destino", destino).maybeSingle();
   return !!data;
 }
@@ -116,12 +118,14 @@ async function grupoMembros(): Promise<string | null> {
   const { data } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
   return data?.valor ? String(data.valor).trim() : null;
 }
-async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null; individual?: string }) {
+async function enviarProgramada(e: Evento, m: Modelo & { textoFinal: string; midia: Midia | null; aprovada: boolean; grupoId: string | null; individual?: string }, forcar = false) {
   const out: unknown[] = [];
+  // forcar (botão "Enviar agora / Reenviar" da equipe, 10/12/2026): manda de novo mesmo que já tenha saído ou sido pulada.
+  const jaEnviado = (ev: string, ch: string, de: string) => (forcar ? Promise.resolve(false) : jaEnviadoReg(ev, ch, de));
   // "ambos": sai no grupo e também no privado de cada inscrito.
   if (m.publico === "ambos") {
-    out.push(...(await enviarProgramada(e, { ...m, publico: "grupo" })));
-    out.push(...(await enviarProgramada(e, { ...m, publico: "inscritos" })));
+    out.push(...(await enviarProgramada(e, { ...m, publico: "grupo" }, forcar)));
+    out.push(...(await enviarProgramada(e, { ...m, publico: "inscritos" }, forcar)));
     return out;
   }
   if (m.publico === "grupo") {
@@ -264,10 +268,38 @@ async function varredura() {
   return feitos;
 }
 
+// Administrador logado (botão "Enviar agora / Reenviar" na aba Programadas).
+async function souAdmin(req: Request): Promise<Reg | null> {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return null;
+  const { data: u } = await db.auth.getUser(jwt);
+  if (!u?.user) return null;
+  const { data: m } = await db.from("membros").select("id, nome, is_admin, ativo").eq("auth_user_id", u.user.id).maybeSingle();
+  return m?.ativo && m.is_admin ? m : null;
+}
+async function enviarAgora(eventoId: string, chave: string, quem: Reg) {
+  const { data: e } = await db.from("eventos").select(CAMPOS).eq("id", eventoId).maybeSingle();
+  if (!e) return { ok: false, erro: "evento não encontrado" };
+  const m = (await modelosDo(e as Evento)).find((x) => x.chave === chave);
+  if (!m) return { ok: false, erro: "mensagem não encontrada ou desligada neste evento" };
+  // O clique da equipe vale como aprovação desta mensagem.
+  await db.from("evento_msgs").upsert({ evento_id: eventoId, chave, aprovada_em: new Date().toISOString(), aprovada_por: String(quem.nome || "equipe"), ativo: true }, { onConflict: "evento_id,chave" });
+  const r = await enviarProgramada(e as Evento, { ...m, aprovada: true }, true) as Reg[];
+  return { ok: r.length > 0 && r.every((x) => x.ok), resultado: r };
+}
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return resp(405, { erro: "método não permitido" });
   const interno = req.headers.get("x-portal-interno");
-  if (!interno) return resp(401, { erro: "somente chamada interna" });
+  if (!interno) {
+    const admin = await souAdmin(req);
+    if (!admin) return resp(401, { erro: "somente administradores" });
+    let b: { acao?: string; evento_id?: string; chave?: string } = {};
+    try { b = await req.json(); } catch { /* vazio */ }
+    if (b.acao === "enviar_agora" && b.evento_id && b.chave) return resp(200, await enviarAgora(b.evento_id, b.chave, admin));
+    return resp(400, { erro: "pedido inválido" });
+  }
   const { data: valido } = await db.rpc("token_interno_valido", { p_token: interno });
   if (valido !== true) return resp(401, { erro: "código interno inválido" });
   let c: { tipo?: string; evento_id?: string; user_id?: string; varredura?: boolean; previa?: boolean } = {};

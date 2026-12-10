@@ -218,6 +218,18 @@ export function Programadas() {
     return { a, texto, midia, falta, q, st, passou, para };
   }
   async function aprovar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: new Date().toISOString(), aprovada_por: quem || null, status: "programada", ativo: true }); }
+  // Enviar agora / Reenviar (10/12/2026): para mensagem pulada, que falhou ou que já saiu. Manda na hora, com o texto e o destino atuais.
+  const [enviandoAgora, setEnviandoAgora] = useState("");
+  async function enviarAgora(e: Evento, m: Modelo, i: ReturnType<typeof info>) {
+    const de = i.a?.enviado_em ? "Ela já foi enviada antes; vai sair de novo para todos do destino." : "";
+    if (!(await confirmar(`${i.a?.enviado_em ? "Reenviar" : "Enviar agora"} "${m.titulo}" de ${e.titulo} (${e.quando})?\n\nPara: ${i.para}\n\nSai agora, com o texto e a imagem que estão em "Ver e editar". Confira o texto antes. ${de}`, { ok: i.a?.enviado_em ? "Reenviar agora" : "Enviar agora" }))) return;
+    setEnviandoAgora(e.id + m.chave);
+    const { data, error } = await supabase.functions.invoke("eventos-avisos", { body: { acao: "enviar_agora", evento_id: e.id, chave: m.chave } });
+    setEnviandoAgora("");
+    const r = data as { ok?: boolean; erro?: string } | null;
+    await confirmar(error || !r?.ok ? `Não foi possível enviar: ${r?.erro || "tente de novo em instantes."}` : "Enviada. Mensagens para todos os membros saem pela fila, uma por vez, com intervalo de segurança.", { ok: "Entendi" });
+    carregar();
+  }
   async function pausar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: null, aprovada_por: null, status: "pausada" }); }
   // Aprovar várias: só as que estão prontas (sem "Falta"); as com pendência ficam para revisar.
   async function aprovarTodas(lista: { e: Evento; m: Modelo }[], onde: string) {
@@ -244,6 +256,8 @@ export function Programadas() {
       <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
       {(i.st.cls === "aguarda" || i.st.cls === "pausa") && <button className="pg-btn pri" disabled={i.falta.length > 0} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => aprovar(e, m)}>Aprovar</button>}
       {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
+      {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn pri" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
+        {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar" : "Enviar agora"}</button>}
     </div>
   );
   const Detalhes = ({ m, i }: { m: Modelo; i: ReturnType<typeof info> }) => (

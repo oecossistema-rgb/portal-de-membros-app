@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLembrar } from "./lembrar";
 import { Abas, Etiqueta } from "./Cabecalho";
+import { MensagensFinanceiro, useResumoMensagens } from "./FinanceiroMensagens";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -53,12 +54,14 @@ const CSS = `
 `;
 
 export function AdminFinanceiro() {
-  const [parte, setParte] = useLembrar<"cobrancas" | "ofertas" | "regras">("fin-parte", "cobrancas");
+  const [parte, setParte] = useLembrar<"cobrancas" | "mensagens" | "ofertas" | "regras">("fin-parte", "cobrancas");
+  const [resumo, recarregarResumo] = useResumoMensagens();
   return (
     <div>
       <style>{CSS}</style>
-      <Abas itens={[["cobrancas", "Cobranças"], ["ofertas", "Ofertas da Greenn"], ["regras", "Regras e envios"]] as const} ativa={parte} onTrocar={setParte} />
+      <Abas itens={[["cobrancas", "Cobranças"], ["mensagens", "Mensagens", resumo?.pendentes ?? 0], ["ofertas", "Ofertas da Greenn"], ["regras", "Regras e envios"]] as const} ativa={parte} onTrocar={setParte} />
       {parte === "cobrancas" && <Cobrancas />}
+      {parte === "mensagens" && <MensagensFinanceiro resumo={resumo} onMudou={recarregarResumo} />}
       {parte === "ofertas" && <Ofertas />}
       {parte === "regras" && <RegrasEnvio />}
     </div>

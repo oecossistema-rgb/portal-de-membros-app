@@ -139,7 +139,7 @@ const CSS = `
 .pg-ev-cab small{display:block;color:var(--p-muted);font-size:12.5px;margin-top:2px}
 .pg-tipo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-accent-text)}
 .pg-fluxo{padding:8px 20px 12px}
-.pg-etapa{display:grid;grid-template-columns:34px minmax(0,1fr) 190px 200px;gap:14px;align-items:center;position:relative;padding:12px 0}
+.pg-etapa{display:grid;grid-template-columns:34px minmax(0,1fr) 160px 470px;gap:14px;align-items:center;position:relative;padding:12px 0}
 .pg-etapa + .pg-etapa{border-top:1px solid var(--p-line)}
 .pg-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;border:1.5px solid currentColor;background:var(--p-card);position:relative;z-index:1}
 .pg-num.aguarda{color:#2F6FB3}.pg-num.ok{color:var(--p-accent)}.pg-num.feita,.pg-num.pausa{color:var(--p-muted)}.pg-num.erro{color:var(--p-danger)}
@@ -149,7 +149,7 @@ const CSS = `
 .pg-quando{font-size:13px;color:var(--p-text2);font-variant-numeric:tabular-nums}
 /* agenda de envios */
 .pg-tab{border:1px solid var(--p-line);border-radius:10px;background:var(--p-card);overflow:hidden}
-.pg-tl{display:grid;grid-template-columns:70px minmax(0,1.6fr) minmax(0,1.1fr) 170px 200px;gap:14px;align-items:center;padding:11px 16px;font-size:13.5px}
+.pg-tl{display:grid;grid-template-columns:70px minmax(0,1.6fr) minmax(0,1.1fr) 160px 470px;gap:14px;align-items:center;padding:11px 16px;font-size:13.5px}
 .pg-tl + .pg-tl{border-top:1px solid var(--p-line)}
 .pg-cab{background:var(--p-accent-bg);color:var(--p-accent-text);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:9px}
 .pg-dia{background:var(--p-hover);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-text2);padding:7px 16px;border-top:1px solid var(--p-line)}
@@ -257,10 +257,10 @@ export function Programadas() {
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
   // Situação de cada mensagem. Uma chave só: Aprovar (sai na hora marcada) ou Pausar (não sai).
-  type Sit = { txt: string; cls: "aguarda" | "ok" | "feita" | "pausa" | "erro"; detalhe?: string };
+  type Sit = { txt: string; cls: "aguarda" | "ok" | "feita" | "pausa" | "erro"; detalhe?: string; quando?: string };
   function situacao(m: Modelo, a?: Ajuste): Sit {
     if (a?.enviado_em && a.status === "falhou") return { txt: "Falhou", cls: "erro", detalhe: a.erro || "" };
-    if (a?.enviado_em) return { txt: `Enviada ${new Date(a.enviado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`, cls: "feita" };
+    if (a?.enviado_em) return { txt: "Enviada", quando: new Date(a.enviado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às"), cls: "feita" };
     if (a?.status === "pulada") return { txt: "Pulada", cls: "feita", detalhe: a.erro || "" };
     if (a?.status === "desligada" || a?.ativo === false) return { txt: "Desligada", cls: "pausa" };
     if (a?.status === "pausada" || !m.ativo) return { txt: "Pausada", cls: "pausa" };
@@ -368,6 +368,7 @@ export function Programadas() {
 
   const Situacao = ({ st, passou }: { st: Sit; passou?: boolean }) => (
     <div><span className={"pg-st " + st.cls} title={st.detalhe}><i />{st.txt}</span>
+      {st.quando && <div className="pg-m">{st.quando}</div>}
       {st.cls === "feita" && st.detalhe && <div className="pg-m pg-um" title={st.detalhe}>{st.detalhe}</div>}
       {passou && <div className="pg-m" title="Sai na próxima rodada se ainda fizer sentido (por exemplo, vagas ainda abertas); se a fase já passou, é pulada.">hora já passou</div>}</div>
   );

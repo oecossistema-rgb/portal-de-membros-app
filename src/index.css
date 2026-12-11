@@ -1,15 +1,6 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* (restos do modelo inicial do Vite removidos: as cores vêm do Design System, mais abaixo) */
+  --code-bg: var(--surface-raised);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -90,32 +81,54 @@ code {
   background: var(--code-bg);
 }
 
-/* ===== Tema do portal (estilo Apple): claro e escuro, verde só nos detalhes =====
-   O tema vem do atributo data-tema no <html> ("claro" ou "escuro"); o padrão é o claro. */
-:root, :root[data-tema="claro"] {
-  /* Acabamento (02/12/2026): off-white quente, grafite no texto, verde profundo da marca e ouro só em detalhe */
-  --p-bg: #F7F6F3; --p-side: #F2F1ED; --p-card: #FFFFFF; --p-card2: #F7F6F3; --p-field: #FFFFFF; --p-hover: rgba(28,27,25,.045);
-  --p-line: #E7E5E0; --p-line2: #DAD7D0;
-  --p-text: #1C1B19; --p-text2: #3D3B37; --p-muted: #75726B; --p-faint: #9A968E;
-  --p-accent: #14503B; --p-accent-text: #14503B; --p-on-accent: #FFFFFF; --p-accent-bg: rgba(20,80,59,.08);
-  --p-gold: #A57C2C;
-  --p-danger: #C2261D; --p-danger-line: #F1C9C5; --p-warn: #A35A00;
+/* ===== Design System Portal Ecossistema (11/12/2026) =====
+   Tema padrão: Grafite. O tema Claro fica no botão do topo (atributo data-tema="claro" no <html>).
+   Nenhuma tela escreve cor fixa: tudo sai destes tokens. A cor de destaque fica só em --accent,
+   --accent-hover, --accent-text e --text-on-accent (pendente: turquesa ou azul). */
+:root, :root[data-tema="escuro"] {
+  --bg-page: #16181c; --bg-sidebar: #0f1114; --surface-card: #1f2228; --surface-raised: #272b32; --surface-inverse: #e6e8eb;
+  --border: #2e333b; --border-strong: #4a505a;
+  --text-primary: #e6e8eb; --text-secondary: #9aa0a8; --text-on-inverse: #16181c;
+  --accent: #14d9c4; --accent-hover: #10b8a6; --text-on-accent: #0e3b36; --accent-text: #14d9c4;
+  --danger: #f26b5e; --success: #3dd68c; --warning: #f2b84b;
+  --overlay: #000000b3; --shadow-overlay: 0 12px 32px #00000080;
+  --p-shadow: 0 0 0 1px rgba(255,255,255,.02) inset; --p-shadow-hover: 0 0 0 1px rgba(255,255,255,.04) inset, 0 14px 36px rgba(0,0,0,.45);
+  color-scheme: dark;
+}
+:root[data-tema="claro"] {
+  --bg-page: #f4f5f7; --bg-sidebar: #ffffff; --surface-card: #ffffff; --surface-raised: #f0f1f3; --surface-inverse: #16181c;
+  --border: #dde0e4; --border-strong: #9aa0a8;
+  --text-primary: #16181c; --text-secondary: #5a6068; --text-on-inverse: #e6e8eb;
+  --accent: #14d9c4; --accent-hover: #10b8a6; --text-on-accent: #0e3b36; --accent-text: #0b7f73;
+  --danger: #c2261d; --success: #1a7a43; --warning: #8f5a00;
+  --overlay: #16181c66; --shadow-overlay: 0 12px 32px #16181c26;
   --p-shadow: 0 1px 1px rgba(28,27,25,.03), 0 2px 6px rgba(28,27,25,.04);
   --p-shadow-hover: 0 1px 2px rgba(28,27,25,.05), 0 10px 28px rgba(28,27,25,.08);
-  --p-top: rgba(247,246,243,.82);
   color-scheme: light;
 }
-:root[data-tema="escuro"] {
-  /* Grafite quente (sem azulado), camadas sutis, texto off-white (nunca branco puro), ouro só no que importa */
-  --p-bg: #0F1011; --p-side: #121314; --p-card: #17181A; --p-card2: #1C1D1F; --p-field: #151618; --p-hover: rgba(255,255,255,.045);
-  --p-line: #232427; --p-line2: #2D2F32;
-  --p-text: #ECEBE7; --p-text2: #C9C7C1; --p-muted: #8D8B86; --p-faint: #6B6965;
-  --p-accent: #D2AE63; --p-accent-text: #DDBD7A; --p-on-accent: #17130A; --p-accent-bg: rgba(210,174,99,.10);
-  --p-gold: #D2AE63;
-  --p-danger: #E5675C; --p-danger-line: #4A2421; --p-warn: #E0A04A;
-  --p-shadow: 0 0 0 1px rgba(255,255,255,.02) inset; --p-shadow-hover: 0 0 0 1px rgba(255,255,255,.04) inset, 0 14px 36px rgba(0,0,0,.45);
-  --p-top: rgba(15,16,17,.82);
-  color-scheme: dark;
+/* Fotos, vídeos e artes: texto branco e véu escuro por cima da imagem, nos dois temas. */
+:root {
+  --on-media: #ffffff; --media-bg: #000000; --scrim: rgba(0,0,0,.55); --scrim-strong: rgba(0,0,0,.92);
+  --scrim-soft: rgba(255,255,255,.18);
+  /* Simulação do celular ("Como chega no WhatsApp"): imita o próprio WhatsApp, por isso não segue o tema. */
+  --wa-bg: #0b141a; --wa-bar: #1f2c34; --wa-in: #202c33; --wa-out: #005c4b; --wa-text: #e9edef; --wa-muted: #8696a0; --wa-chip: #182229; --wa-green: #25d366;
+  /* Papel do contrato (prévia do documento): sempre branco com texto escuro, como o PDF. */
+  --paper: #ffffff; --paper-text: #1a1a1a;
+  /* Cores de categoria (tipo de evento, gráficos): tons derivados dos tokens, para distinguir séries. */
+  --cat-1: var(--accent); --cat-2: var(--success); --cat-3: var(--warning); --cat-4: var(--text-secondary); --cat-5: var(--danger);
+}
+/* Nomes antigos do portal (--p-*) apontam para os tokens do Design System: as telas continuam iguais por dentro. */
+:root {
+  --p-bg: var(--bg-page); --p-side: var(--bg-sidebar); --p-card: var(--surface-card); --p-card2: var(--surface-raised);
+  --p-field: var(--surface-card); --p-hover: var(--surface-raised);
+  --p-line: var(--border); --p-line2: var(--border-strong);
+  --p-text: var(--text-primary); --p-text2: var(--text-primary); --p-muted: var(--text-secondary); --p-faint: var(--text-secondary);
+  --p-accent: var(--accent); --p-accent-text: var(--accent-text); --p-on-accent: var(--text-on-accent);
+  --p-accent-bg: color-mix(in srgb, var(--accent) 12%, transparent);
+  --p-gold: var(--warning);
+  --p-danger: var(--danger); --p-danger-line: color-mix(in srgb, var(--danger) 35%, transparent); --p-warn: var(--warning);
+  --p-ok: var(--success);
+  --p-top: color-mix(in srgb, var(--bg-sidebar) 82%, transparent);
 }
 body, #root { font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-feature-settings: "cv11", "ss01"; }
 
@@ -136,4 +149,4 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 input:focus, select:focus, textarea:focus { border-color:var(--p-accent) !important }
 
 /* Padrão 02/12/2026: cores sempre pelo tema do portal (nunca pelo modo escuro do computador). */
-:root[data-tema="escuro"] { color-scheme: dark } :root, :root[data-tema="claro"] { color-scheme: light }
+:root, :root[data-tema="escuro"] { color-scheme: dark } :root[data-tema="claro"] { color-scheme: light }

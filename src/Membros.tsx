@@ -571,7 +571,7 @@ const styles: Record<string, React.CSSProperties> = {
   overlay: {
     position: "fixed",
     inset: 0,
-    background: "rgba(0,0,0,.55)",
+    background: "color-mix(in srgb, var(--media-bg) 55%, transparent)",
     zIndex: 9999,
     display: "flex",
     alignItems: "center",

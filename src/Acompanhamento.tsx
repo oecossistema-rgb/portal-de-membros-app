@@ -33,7 +33,7 @@ const haDias = (iso?: string | null) => {
   const d = Math.floor((Date.now() - new Date(iso.length === 10 ? iso + "T12:00:00" : iso).getTime()) / 864e5);
   return d <= 0 ? "hoje" : d === 1 ? "ontem" : `há ${d} dias`;
 };
-const COR = { verde: "#16A34A", amarelo: "#D97706", vermelho: "#DC2626" } as const;
+const COR = { verde: "var(--success)", amarelo: "var(--warning)", vermelho: "var(--danger)" } as const;
 const ROTULO_COR = { verde: "Em dia", amarelo: "Atenção", vermelho: "Precisa de contato" } as const;
 const ICONE: Record<string, IconeV> = { entrada: "seta", contrato: "info", onboarding: "foguete", reuniao: "play", compromisso: "check", evento: "cal", oferta: "tag", ajuda: "aperto", indicacao: "estrela", interacao: "rede" };
 const TIPO_INTERACAO: [string, string][] = [["ligacao", "Ligação"], ["almoco", "Almoço"], ["mensagem", "Mensagem"], ["visita", "Visita"], ["evento", "Conversa em evento"], ["outro", "Outro"]];
@@ -59,7 +59,7 @@ const CSS = `
 .ac-term{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; border-radius:6px; padding:3px 10px; white-space:nowrap }
 .ac-alertas{ display:flex; flex-wrap:wrap; gap:4px; margin-top:4px }
 .ac-alerta{ font-size:11.5px; border-radius:6px; padding:2px 7px; background:var(--p-hover); color:var(--p-text2) }
-.ac-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
+.ac-ex{ font-size:10.5px; font-weight:700; color:var(--warning); background:color-mix(in srgb, var(--warning) 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
 .ac-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:18px; color:var(--p-text); margin-bottom:10px }
 .ac-bloco{ margin-top:10px }
 .ac-bloco h4{ margin:0 0 6px; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--p-muted); font-weight:700 }
@@ -67,7 +67,7 @@ const CSS = `
 .ac-comp{ display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px solid var(--p-line); font-size:14.5px; line-height:1.45 }
 .ac-comp:first-child{ border-top:0 }
 .ac-comp.feito .t{ text-decoration:line-through; color:var(--p-muted) }
-.ac-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:flex-start; justify-content:center; z-index:60; padding:24px 16px; overflow:auto }
+.ac-modal{ position:fixed; inset:0; background:var(--overlay); display:flex; align-items:flex-start; justify-content:center; z-index:60; padding:24px 16px; overflow:auto }
 .ac-form{ background:var(--p-card); border-radius:10px; padding:24px; width:min(760px,100%); color:var(--p-text) }
 .ac-form label.t{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:14px 0 6px }
 .ac-grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px }

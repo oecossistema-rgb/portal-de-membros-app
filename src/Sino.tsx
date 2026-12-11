@@ -74,7 +74,7 @@ export function Sino({ onIr, cor }: { onIr: (secao: string) => void; cor: string
           <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" />
         </svg>
         {novas > 0 && <span style={{ position: "absolute", top: 1, right: 0, minWidth: 17, height: 17, padding: "0 4px", borderRadius: 6,
-          background: "var(--p-danger)", color: "#fff", fontSize: 10.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
+          background: "var(--p-danger)", color: "var(--on-media)", fontSize: 10.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
           border: "2px solid var(--p-card)" }}>{novas > 9 ? "9+" : novas}</span>}
       </button>
       {aberto && (

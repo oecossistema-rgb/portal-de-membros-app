@@ -21,7 +21,7 @@ export function Aviso({ msg, onFechar }: { msg: { tipo: "ok" | "erro"; texto: st
       <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>{erro ? "!" : "✓"}</span>
       <span style={{ flex: 1 }}>{msg.texto}</span>
       <button onClick={onFechar} aria-label="Fechar aviso" style={{
-        background: "none", border: 0, cursor: "pointer", fontSize: 20, lineHeight: 1, color: "var(--p-muted, #888)", padding: 0,
+        background: "none", border: 0, cursor: "pointer", fontSize: 20, lineHeight: 1, color: "var(--p-muted)", padding: 0,
       }}>×</button>
     </div>
   );

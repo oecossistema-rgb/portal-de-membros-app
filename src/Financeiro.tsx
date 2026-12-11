@@ -19,12 +19,12 @@ type Regras = { envio_automatico: boolean; dias_inadimplente: number; lembrete_d
 
 export const SITUACAO: Record<Status, { nome: string; cor: string; ajuda: string }> = {
   em_dia: { nome: "Em dia", cor: "var(--p-accent-text)", ajuda: "Pagou o mês e o próximo vencimento ainda está longe." },
-  a_vencer: { nome: "A vencer", cor: "#b7791f", ajuda: "Vence nos próximos dias." },
-  vencido: { nome: "Vencido", cor: "#c05621", ajuda: "Passou do vencimento e ainda não chegou o pagamento." },
+  a_vencer: { nome: "A vencer", cor: "var(--warning)", ajuda: "Vence nos próximos dias." },
+  vencido: { nome: "Vencido", cor: "var(--danger)", ajuda: "Passou do vencimento e ainda não chegou o pagamento." },
   inadimplente: { nome: "Inadimplente", cor: "var(--p-danger)", ajuda: "Atraso igual ou maior que o limite das regras." },
   aguardando_envio: { nome: "Aguardando link", cor: "var(--p-muted)", ajuda: "Contrato assinado; o link da assinatura ainda não foi enviado." },
   aguardando_pagamento: { nome: "1º pagamento pendente", cor: "var(--p-muted)", ajuda: "Link enviado; o primeiro pagamento ainda não chegou." },
-  conferir: { nome: "Conferir", cor: "#6b46c1", ajuda: "Contrato antigo: o plano foi lido do contrato e comparado com o que a Greenn recebeu, mas parte dos pagamentos vai por PIX ou boleto direto ao banco, fora da Greenn. Não é atraso confirmado." },
+  conferir: { nome: "Conferir", cor: "var(--accent-text)", ajuda: "Contrato antigo: o plano foi lido do contrato e comparado com o que a Greenn recebeu, mas parte dos pagamentos vai por PIX ou boleto direto ao banco, fora da Greenn. Não é atraso confirmado." },
   encerrada: { nome: "Encerrada", cor: "var(--p-faint)", ajuda: "Contrato fora da vigência." },
 };
 const ORDEM: Status[] = ["inadimplente", "vencido", "a_vencer", "conferir", "aguardando_envio", "aguardando_pagamento", "em_dia", "encerrada"];

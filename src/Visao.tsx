@@ -43,7 +43,7 @@ export const CSS_V = `
 .pv-subs{ display:none; flex-direction:column; gap:1px; margin:1px 0 6px }
 .pv-grupo.aberto .pv-subs{ display:flex }
 .pv-sub{ height:36px; padding-left:42px; font-size:14px; color:var(--p-text2) } .pv-sub.on{ color:var(--p-text); box-shadow:inset 2px 0 0 var(--p-accent) }
-.pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 22px 0 18px; border-radius:8px; border:1px solid rgba(255,255,255,.08); background:#0B0B0C; color:#FFFFFF; font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
+.pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 22px 0 18px; border-radius:8px; border:1px solid color-mix(in srgb, var(--on-media) 8%, transparent); background:var(--surface-card); color:var(--text-primary); font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
 .pv-acao-topo:hover{ box-shadow:0 6px 18px rgba(0,0,0,.28); transform:translateY(-1px) }
 .pv-acao-topo:focus-visible{ outline:2px solid var(--p-accent); outline-offset:2px }
 @media (max-width:640px){ .pv-acao-topo span{ display:none } .pv-acao-topo{ padding:9px 11px } }
@@ -98,8 +98,8 @@ export const CSS_V = `
 .pv-seg button{ border:0; background:transparent; color:var(--p-text2); font:inherit; font-size:12.5px; font-weight:500; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap }
 .pv-seg button.on{ background:var(--p-card); color:var(--p-text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04) }
 .pv-chip{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; color:var(--p-accent-text); background:var(--p-accent-bg); border:0; border-radius:4px; padding:3px 9px }
-.pv-logo-led{ display:block; border-radius:50%; box-shadow:0 0 0 1.5px #3BA7FF, 0 0 10px 2px rgba(59,167,255,.75), 0 0 26px 6px rgba(59,167,255,.32); animation:pv-led 3.2s ease-in-out infinite }
-@keyframes pv-led{ 0%,100%{ box-shadow:0 0 0 1.5px #3BA7FF, 0 0 10px 2px rgba(59,167,255,.75), 0 0 26px 6px rgba(59,167,255,.32) } 50%{ box-shadow:0 0 0 1.5px #6CC0FF, 0 0 14px 3px rgba(59,167,255,.95), 0 0 34px 10px rgba(59,167,255,.45) } }
+.pv-logo-led{ display:block; border-radius:50%; box-shadow:0 0 0 1.5px var(--accent), 0 0 10px 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 26px 6px color-mix(in srgb, var(--accent) 32%, transparent); animation:pv-led 3.2s ease-in-out infinite }
+@keyframes pv-led{ 0%,100%{ box-shadow:0 0 0 1.5px var(--accent), 0 0 10px 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 26px 6px color-mix(in srgb, var(--accent) 32%, transparent) } 50%{ box-shadow:0 0 0 1.5px var(--accent), 0 0 14px 3px color-mix(in srgb, var(--accent) 95%, transparent), 0 0 34px 10px color-mix(in srgb, var(--accent) 45%, transparent) } }
 @media (prefers-reduced-motion: reduce){ .pv-logo-led{ animation:none } }
 .pv-marca{ display:inline-block; text-transform:uppercase; color:var(--p-text) }
 .pv-marca1{ font-size:12.5px; font-weight:600; letter-spacing:.42em; margin-right:-.42em; line-height:1.3 }
@@ -113,7 +113,7 @@ export const CSS_V = `
   .pv-side .pv-logo, .pv-side .pv-promo{ display:none } .pv-item{ width:auto; white-space:nowrap }
   /* Menu do celular: no topo, como abas (traço embaixo da aba atual), no padrão novo. */
   .pv-side{ gap:2px !important; padding:4px 10px 0 !important; border-right:0; border-bottom:1px solid var(--p-line); background:var(--p-card); box-shadow:0 6px 18px -14px rgba(0,0,0,.35); scrollbar-width:none;
-    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%); mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%) }
+    -webkit-mask-image:linear-gradient(90deg,var(--media-bg) 0,var(--media-bg) calc(100% - 28px),transparent 100%); mask-image:linear-gradient(90deg,var(--media-bg) 0,var(--media-bg) calc(100% - 28px),transparent 100%) }
   .pv-side::-webkit-scrollbar{ display:none }
   .pv-side::after{ content:""; flex:0 0 24px }
   .pv-side .pv-item{ flex:0 0 auto; height:auto; padding:13px 12px 12px; border-radius:0; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--p-muted); font-size:14.5px; font-weight:600; box-shadow:none !important }
@@ -145,7 +145,7 @@ export function Ic({ n, t = 18 }: { n: IconeV; t?: number }) {
 export function LogoM({ t = 44 }: { t?: number }) {
   return (
     <svg width={t * 1.25} height={t} viewBox="0 0 60 48" aria-hidden="true">
-      <defs><linearGradient id="lgm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4CF58A" /><stop offset="1" stopColor="#13A84A" /></linearGradient></defs>
+      <defs><linearGradient id="lgm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--success)" /><stop offset="1" stopColor="var(--success)" /></linearGradient></defs>
       <path d="M2 46 L16 6 L30 30 L44 6 L58 46 H46 L42 30 L30 46 L18 30 L14 46 Z" fill="url(#lgm)" />
       <path d="M16 6 L22 24 L30 30 Z" fill="var(--p-accent-bg)" opacity=".55" />
       <path d="M44 6 L38 24 L30 30 Z" fill="var(--p-accent-bg)" opacity=".55" />
@@ -248,7 +248,7 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
           </label>
           {acaoTopo && <button className="pv-acao-topo" onClick={acaoTopo.onClick}>
             {/* Ícone de videochamada colorido (no formato da referência do Rodrigo, 02/12/2026), sem logo de outra marca */}
-            <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><defs><linearGradient id="cam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4FA3FF" /><stop offset="1" stopColor="#1F6FEB" /></linearGradient></defs><rect x="0" y="1" width="15" height="14" rx="3.5" fill="url(#cam)" /><path d="M16 6.2 20.7 3.2c.6-.4 1.3 0 1.3.7v8.2c0 .7-.7 1.1-1.3.7L16 9.8z" fill="#3FB37F" /></svg>
+            <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><defs><linearGradient id="cam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--accent-hover)" /></linearGradient></defs><rect x="0" y="1" width="15" height="14" rx="3.5" fill="url(#cam)" /><path d="M16 6.2 20.7 3.2c.6-.4 1.3 0 1.3.7v8.2c0 .7-.7 1.1-1.3.7L16 9.8z" fill="var(--success)" /></svg>
             <span>{acaoTopo.rotulo}</span></button>}
           <button className="pv-tema" title={tema === "escuro" ? "Usar tema claro" : "Usar tema escuro"} aria-label="Trocar tema claro/escuro" onClick={() => setTema(trocarTema())}><Ic n={tema === "escuro" ? "sol" : "lua"} t={17} /></button>
           <Sino onIr={onIr} cor={V.texto} />
@@ -487,7 +487,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
 
               </div>); })}</div> : <div style={{ color: V.suave, fontSize: 13 }}>Nenhum evento agendado.</div>}
           </section>
-          <section className="pv-card pv-glow" style={{ padding: 16, display: "flex", gap: 14, alignItems: "center", background: "radial-gradient(120% 120% at 100% 100%, color-mix(in srgb, var(--p-accent) 18%, transparent), rgba(0,0,0,0) 60%), linear-gradient(180deg,var(--p-card),var(--p-card))" }}>
+          <section className="pv-card pv-glow" style={{ padding: 16, display: "flex", gap: 14, alignItems: "center", background: "radial-gradient(120% 120% at 100% 100%, color-mix(in srgb, var(--p-accent) 18%, transparent), transparent 60%), linear-gradient(180deg,var(--p-card),var(--p-card))" }}>
             <span style={{ color: V.verde, filter: `drop-shadow(0 0 8px ${V.verde})` }}><Ic n="foguete" t={34} /></span>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: 14 }}>Expanda suas conexões</div>

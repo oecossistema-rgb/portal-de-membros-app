@@ -33,7 +33,7 @@ const CAMPO: Record<string, string> = {
   agendado_para: "agendado para", vigencia_fim: "fim da vigência", vigencia_inicio: "início da vigência", contrato_pendente: "contrato pendente",
 };
 const campoNome = (k: string) => CAMPO[k] || k.replace(/_/g, " ");
-const NIVEL_COR: Record<string, string> = { nenhum: "var(--p-muted)", ver: "#B26A00", editar: "var(--p-accent-text)" };
+const NIVEL_COR: Record<string, string> = { nenhum: "var(--p-muted)", ver: "var(--warning)", editar: "var(--p-accent-text)" };
 const NIVEL_ROT: Record<string, string> = { nenhum: "Não vê", ver: "Só vê", editar: "Vê e edita" };
 
 export function AdminAcessos() {

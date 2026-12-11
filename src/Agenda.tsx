@@ -9,11 +9,11 @@ export type Galeria = { pasta?: string; dias: { titulo: string; pastas: { nome: 
 export type EventoAgenda = { id: string; trilha: string; titulo: string; quando: string; diaSemana: string; dataOrdenacao: string; inscrivel?: boolean; local?: string | null; galeria?: Galeria | null; vaga?: VagaInfo; videoUrl?: string | null; videoPrevia?: string | null; horaInicio?: string | null; horaFim?: string | null; arte?: string | null };
 
 const TIPOS: Record<string, { rotulo: string; plural: string; cor: string }> = {
-  imersao: { rotulo: "Imersão", plural: "Imersões", cor: "#8BAD3F" },
+  imersao: { rotulo: "Imersão", plural: "Imersões", cor: "var(--accent)" },
   "business-day": { rotulo: "Business Day", plural: "Business Day", cor: "var(--p-text)" },
-  growth: { rotulo: "Growth Session", plural: "Growth Sessions", cor: "#B8C98A" },
-  conselho: { rotulo: "Conselho", plural: "Conselho", cor: "#5B6577" },
-  outros: { rotulo: "Evento", plural: "Outros eventos", cor: "#A08C6A" },
+  growth: { rotulo: "Growth Session", plural: "Growth Sessions", cor: "color-mix(in srgb, var(--accent) 45%, transparent)" },
+  conselho: { rotulo: "Conselho", plural: "Conselho", cor: "var(--text-secondary)" },
+  outros: { rotulo: "Evento", plural: "Outros eventos", cor: "var(--text-secondary)" },
 };
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
@@ -45,26 +45,26 @@ const CSS = `
 .ag-secao h2{ margin:0; font-size:22px; font-weight:700; letter-spacing:-0.02em; color:var(--p-text) }
 .ag-btn2{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:9px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
 .ag-btn2:hover{ background:var(--p-hover) }
-.gal-fundo{ position:fixed; inset:0; background:rgba(0,0,0,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px }
+.gal-fundo{ position:fixed; inset:0; background:var(--overlay); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px }
 .gal{ background:var(--p-card); color:var(--p-text); border:1px solid var(--p-line); border-radius:10px; width:min(1180px,100%); height:min(860px,100%); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.35) }
 .gal-topo{ padding:18px 22px 12px; border-bottom:1px solid var(--p-line); display:flex; flex-direction:column; gap:12px }
 .gal-x{ border:0; background:var(--p-hover); color:var(--p-text); width:34px; height:34px; border-radius:50%; font-size:18px; cursor:pointer; flex:0 0 auto }
 .gal-chips{ display:flex; gap:6px; flex-wrap:wrap }
 .gal-chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--p-line2); background:transparent; color:var(--p-text2); border-radius:6px; padding:6px 14px; font:inherit; font-size:13px; font-weight:500; cursor:pointer }
 .gal-chip.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); font-weight:600 }
-.gal-corpo{ flex:1; min-height:0; background:#fff }
+.gal-corpo{ flex:1; min-height:0; background:var(--paper) }
 .gal-corpo iframe{ width:100%; height:100%; border:0; display:block }
-.ev-video{ position:relative; display:block; width:100%; max-width:440px; aspect-ratio:16/9; margin-top:8px; border:0; padding:0; border-radius:10px; overflow:hidden; background:#000; cursor:pointer; box-shadow:0 10px 30px -14px rgba(0,0,0,.45) }
+.ev-video{ position:relative; display:block; width:100%; max-width:440px; aspect-ratio:16/9; margin-top:8px; border:0; padding:0; border-radius:10px; overflow:hidden; background:var(--media-bg); cursor:pointer; box-shadow:0 10px 30px -14px rgba(0,0,0,.45) }
 .ev-video video, .ev-video img{ width:100%; height:100%; object-fit:cover; display:block }
 .ev-video img{ animation:ev-ken 14s ease-in-out infinite alternate }
 @keyframes ev-ken{ from{ transform:scale(1) } to{ transform:scale(1.12) } }
-.ev-video::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%) }
-.ev-video-play{ position:absolute; z-index:1; left:12px; bottom:10px; display:flex; align-items:center; gap:8px; color:#fff; font-size:13px; font-weight:600; text-align:left; white-space:nowrap }
-.ev-video-play i{ width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.22); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; transition:transform .2s }
+.ev-video::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg,transparent 45%,color-mix(in srgb, var(--media-bg) 55%, transparent) 100%) }
+.ev-video-play{ position:absolute; z-index:1; left:12px; bottom:10px; display:flex; align-items:center; gap:8px; color:var(--on-media); font-size:13px; font-weight:600; text-align:left; white-space:nowrap }
+.ev-video-play i{ width:34px; height:34px; border-radius:50%; background:color-mix(in srgb, var(--on-media) 22%, transparent); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; transition:transform .2s }
 .ev-video:hover .ev-video-play i{ transform:scale(1.1) }
-.ev-tela{ position:fixed; inset:0; z-index:10002; background:#000; display:flex; align-items:center; justify-content:center }
-.ev-tela video, .ev-tela iframe{ width:100%; height:100%; max-height:100vh; border:0; background:#000 }
-.ev-tela-x{ position:absolute; top:14px; right:14px; z-index:2; border:0; width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.16); color:#fff; font-size:24px; cursor:pointer }
+.ev-tela{ position:fixed; inset:0; z-index:10002; background:var(--media-bg); display:flex; align-items:center; justify-content:center }
+.ev-tela video, .ev-tela iframe{ width:100%; height:100%; max-height:100vh; border:0; background:var(--media-bg) }
+.ev-tela-x{ position:absolute; top:14px; right:14px; z-index:2; border:0; width:44px; height:44px; border-radius:50%; background:color-mix(in srgb, var(--on-media) 16%, transparent); color:var(--on-media); font-size:24px; cursor:pointer }
 .gal-tipos{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--p-hover); border-radius:10px; padding:4px; max-width:420px }
 .gal-tipos button{ display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:transparent; color:var(--p-text2); border-radius:10px; padding:10px 12px; font:inherit; font-size:15px; font-weight:650; cursor:pointer }
 .gal-tipos button span{ font-size:12.5px; font-weight:600; opacity:.6 }
@@ -83,19 +83,19 @@ const CSS = `
 .gal-item{ position:relative; aspect-ratio:1/1; border:0; padding:0; border-radius:10px; overflow:hidden; background:var(--p-hover); cursor:pointer; display:block }
 .gal-item img{ width:100%; height:100%; object-fit:cover; display:block; transition:transform .35s ease }
 .gal-item:hover img{ transform:scale(1.04) }
-.gal-credito{ position:absolute; left:8px; bottom:8px; font-size:10.5px; font-weight:600; color:#fff; background:rgba(0,0,0,.45); backdrop-filter:blur(6px); border-radius:6px; padding:2px 8px; letter-spacing:.01em }
+.gal-credito{ position:absolute; left:8px; bottom:8px; font-size:10.5px; font-weight:600; color:var(--on-media); background:color-mix(in srgb, var(--media-bg) 45%, transparent); backdrop-filter:blur(6px); border-radius:6px; padding:2px 8px; letter-spacing:.01em }
 .gal-play{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center }
-.gal-play span{ width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,.5); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center }
+.gal-play span{ width:46px; height:46px; border-radius:50%; background:color-mix(in srgb, var(--media-bg) 50%, transparent); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center }
 .gal-mais{ display:block; margin:16px auto 6px }
 .gal-vazio{ padding:40px 10px; text-align:center; color:var(--p-muted) }
-.gal-luz{ position:fixed; inset:0; z-index:10001; background:rgba(0,0,0,.94); display:flex; align-items:center; justify-content:center }
+.gal-luz{ position:fixed; inset:0; z-index:10001; background:color-mix(in srgb, var(--media-bg) 94%, transparent); display:flex; align-items:center; justify-content:center }
 .gal-luz img{ max-width:94vw; max-height:84vh; object-fit:contain; border-radius:6px }
-.gal-luz iframe{ width:min(94vw,1200px); aspect-ratio:16/9; max-height:84vh; border:0; border-radius:6px; background:#000 }
-.gal-luz-x, .gal-luz-seta{ position:absolute; border:0; background:rgba(255,255,255,.12); color:#fff; width:44px; height:44px; border-radius:50%; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center }
+.gal-luz iframe{ width:min(94vw,1200px); aspect-ratio:16/9; max-height:84vh; border:0; border-radius:6px; background:var(--media-bg) }
+.gal-luz-x, .gal-luz-seta{ position:absolute; border:0; background:color-mix(in srgb, var(--on-media) 12%, transparent); color:var(--on-media); width:44px; height:44px; border-radius:50%; font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center }
 .gal-luz-x{ top:16px; right:16px }
 .gal-luz-seta.esq{ left:16px; top:50% } .gal-luz-seta.dir{ right:16px; top:50% }
-.gal-luz-rodape{ position:absolute; bottom:18px; left:0; right:0; text-align:center; color:rgba(255,255,255,.75); font-size:13px }
-.gal-luz-rodape a{ color:#fff; margin-left:12px }
+.gal-luz-rodape{ position:absolute; bottom:18px; left:0; right:0; text-align:center; color:color-mix(in srgb, var(--on-media) 75%, transparent); font-size:13px }
+.gal-luz-rodape a{ color:var(--on-media); margin-left:12px }
 @media (max-width:640px){ .gal-topo{ padding:12px 14px 10px; gap:10px } .gal-titulo{ font-size:21px } .gal-corpo.grade{ padding:6px }
   .gal-grade{ grid-template-columns:repeat(3,1fr); gap:4px } .gal-item{ border-radius:6px } .gal-credito{ font-size:9.5px; left:4px; bottom:4px; padding:1px 6px } .gal-luz-seta{ top:auto; bottom:60px } }
 @media (max-width:640px){ .gal-fundo{ padding:0 } .gal{ border-radius:0; height:100% } }
@@ -229,7 +229,7 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
               <div className="ag-prox">
                 <div style={{ fontSize: 13, letterSpacing: 0, fontWeight: 600, color: C.oliva }}>Próximo encontro · {quandoTexto(diasAte(proximo))}</div>
                 <div style={{ fontSize: 17, fontWeight: 700, margin: "8px 0 4px" }}>{proximo.titulo}</div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", color: "var(--p-muted)", fontSize: 13.5 }}><Ponto cor={t.cor === C.tinta ? "#fff" : t.cor} />{t.rotulo} · {proximo.quando}{horario(proximo) ? ` · ${horario(proximo)}` : ""}</div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", color: "var(--p-muted)", fontSize: 13.5 }}><Ponto cor={t.cor === C.tinta ? "var(--on-media)" : t.cor} />{t.rotulo} · {proximo.quando}{horario(proximo) ? ` · ${horario(proximo)}` : ""}</div>
               </div>
             );
           })()}
@@ -363,7 +363,7 @@ function GaleriaEvento({ evento, galeria, onFechar, inicio }: { evento: EventoAg
                   {lista.slice(0, limite).map((x, i) => (
                     <button key={x.id} className="gal-item" onClick={() => setAberto(i)}>
                       <img src={miniatura(x, 320)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(ev) => reserva(ev, x, 320)} />
-                      {x.tipo === "video" && <span className="gal-play"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg></span></span>}
+                      {x.tipo === "video" && <span className="gal-play"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="var(--on-media)"><path d="M8 5v14l11-7z" /></svg></span></span>}
                     </button>
                   ))}
                 </div>
@@ -374,7 +374,7 @@ function GaleriaEvento({ evento, galeria, onFechar, inicio }: { evento: EventoAg
         ) : (
           <div className="gal-corpo">
             {p ? <iframe key={p.id} title={`${d.titulo} · ${p.nome}`} src={`https://drive.google.com/embeddedfolderview?id=${p.id}#grid`} loading="lazy" />
-              : <div style={{ padding: 30, color: "#555" }}>Nenhuma pasta neste dia.</div>}
+              : <div style={{ padding: 30, color: "var(--text-secondary)" }}>Nenhuma pasta neste dia.</div>}
           </div>
         )}
       </div>
@@ -418,7 +418,7 @@ function VideoEvento({ e, onAbrir }: { e: EventoAgenda; onAbrir: () => void }) {
       {previa?.tipo === "arquivo"
         ? <video src={previa.url} muted autoPlay loop playsInline preload="metadata" />
         : capa && <img src={capa} alt="" referrerPolicy="no-referrer" />}
-      <span className="ev-video-play"><i><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg></i>Assistir ao vídeo do evento</span>
+      <span className="ev-video-play"><i><svg width="14" height="14" viewBox="0 0 24 24" fill="var(--on-media)"><path d="M8 5v14l11-7z" /></svg></i>Assistir ao vídeo do evento</span>
     </button>
   );
 }

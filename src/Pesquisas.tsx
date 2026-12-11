@@ -42,8 +42,8 @@ const CSS = `
 .ps-linha{ display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap }
 .ps-mini{ font-size:13px; color:var(--p-muted) }
 .ps-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 10px; white-space:nowrap }
-.ps-tag.rascunho{ background:var(--p-hover); color:var(--p-text2) } .ps-tag.publicada{ background:var(--p-accent-bg); color:var(--p-accent-text) } .ps-tag.encerrada{ background:color-mix(in srgb, #3B82F6 13%, transparent); color:#2563EB }
-.ps-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
+.ps-tag.rascunho{ background:var(--p-hover); color:var(--p-text2) } .ps-tag.publicada{ background:var(--p-accent-bg); color:var(--p-accent-text) } .ps-tag.encerrada{ background:color-mix(in srgb, var(--accent) 13%, transparent); color:var(--accent-text) }
+.ps-ex{ font-size:10.5px; font-weight:700; color:var(--warning); background:color-mix(in srgb, var(--warning) 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
 .ps-acoes{ display:flex; gap:8px; flex-wrap:wrap }
 .ps-barra{ height:8px; border-radius:5px; background:var(--p-line2); overflow:hidden } .ps-barra > span{ display:block; height:100%; background:var(--p-accent); border-radius:5px }
 .ps-chips{ display:flex; gap:6px; flex-wrap:wrap }
@@ -339,7 +339,7 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
                 const prom = n.filter((x) => x >= 9).length, det = n.filter((x) => x <= 6).length;
                 const nps = n.length ? Math.round(((prom - det) / n.length) * 100) : 0;
                 return (<>
-                  <div style={{ display: "flex", gap: 24 }}><div><div className="ps-big">{media.toFixed(1)}</div><div className="ps-mini">média</div></div><div><div className="ps-big" style={{ color: nps >= 50 ? "var(--p-accent-text)" : nps >= 0 ? "#B45309" : "var(--p-danger)" }}>{nps}</div><div className="ps-mini">NPS</div></div></div>
+                  <div style={{ display: "flex", gap: 24 }}><div><div className="ps-big">{media.toFixed(1)}</div><div className="ps-mini">média</div></div><div><div className="ps-big" style={{ color: nps >= 50 ? "var(--p-accent-text)" : nps >= 0 ? "var(--warning)" : "var(--p-danger)" }}>{nps}</div><div className="ps-mini">NPS</div></div></div>
                   <div className="ps-mini" style={{ marginTop: 6 }}>{prom} promotores (9–10) · {n.length - prom - det} neutros (7–8) · {det} detratores (0–6)</div>
                 </>);
               })()}

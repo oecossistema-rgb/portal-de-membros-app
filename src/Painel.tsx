@@ -202,7 +202,7 @@ export function Painel({ nome, oportunidades, salvar, leitura }: { nome: string;
       )}
 
       {perfil && (
-        <div onClick={() => setPerfil(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 10000 }}>
+        <div onClick={() => setPerfil(null)} style={{ position: "fixed", inset: 0, background: "var(--overlay)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 10000 }}>
           <div className="pv-card" onClick={(e) => e.stopPropagation()} style={{ padding: 26, width: "100%", maxWidth: 720, maxHeight: "calc(100vh - 40px)", overflowY: "auto", position: "relative", borderColor: V.borda2 }}>
             <button onClick={() => setPerfil(null)} aria-label="Fechar" style={{ position: "absolute", top: 14, right: 14, width: 36, height: 36, border: `1px solid ${V.borda2}`, borderRadius: "50%", background: "var(--p-card)", color: V.texto, fontSize: 20, cursor: "pointer" }}>×</button>
             <div style={{ fontSize: 22, fontWeight: 700, color: "var(--p-text)" }}>{perfil.empresa || perfil.nome}</div>

@@ -336,7 +336,7 @@ function AdminMembros() {
           { t: baixando ? "Gerando planilha..." : "Baixar planilha (Excel)", f: baixarPlanilha, desligado: baixando },
         ]} />
       </div>
-      {aAprovar > 0 && <div style={{ ...ui.aviso, textAlign: "left", padding: "12px 16px", marginBottom: 12, borderColor: "var(--p-line)", background: "rgba(242,193,78,.08)" }}>
+      {aAprovar > 0 && <div style={{ ...ui.aviso, textAlign: "left", padding: "12px 16px", marginBottom: 12, borderColor: "var(--p-line)", background: "color-mix(in srgb, var(--warning) 8%, transparent)" }}>
         <strong>{aAprovar}</strong> resumo(s) aguardando sua aprovação. Abra o membro em "Onboarding" para revisar.
       </div>}
       <Abas itens={chips} ativa={filtro} onTrocar={setFiltro} />
@@ -348,7 +348,7 @@ function AdminMembros() {
             <div style={{ flex: "1 1 260px", minWidth: 0 }}>
               <div style={{ fontWeight: 700, color: "var(--p-text)" }}>
                 {m.nome || "Sem nome"}
-                {m.equipe ? <span style={{ ...chip, background: "#3E6FB0", color: "var(--p-text)" }}>Equipe</span>
+                {m.equipe ? <span style={{ ...chip, background: "var(--accent)", color: "var(--p-text)" }}>Equipe</span>
                   : m.is_admin && <span style={{ ...chip, background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)", color: "var(--p-text)" }}>Membro + admin</span>}
                 {!m.ativo && <span style={{ ...chip, background: "var(--p-hover)", color: "var(--p-muted)" }}>Inativo</span>}
               </div>
@@ -811,7 +811,7 @@ const chip: CSSProperties = { fontSize: 11, fontWeight: 700, padding: "2px 8px",
 
 function Modal({ titulo, onFechar, children, largura = 460 }: { titulo: string; onFechar: () => void; children: React.ReactNode; largura?: number }) {
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }}>
+    <div style={{ position: "fixed", inset: 0, background: "var(--overlay)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }}>
       <div style={{ background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", borderRadius: 10, padding: "28px 24px", maxWidth: largura, width: "100%", maxHeight: "90vh", overflowY: "auto", position: "relative" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <button onClick={onFechar} aria-label="Fechar" style={{ position: "absolute", top: 12, right: 14, border: "none", background: "none", fontSize: 26, color: "var(--p-muted)", cursor: "pointer" }}>×</button>
         <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 18px", color: "var(--p-text)" }}>{titulo}</h2>

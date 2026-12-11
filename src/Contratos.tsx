@@ -38,7 +38,7 @@ function PdfDoContrato({ caminho }: { caminho: string | null }) {
   if (!url) return <div style={caixa}>Carregando o PDF…</div>;
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      <iframe title="PDF do contrato" src={url} style={{ width: "100%", height: "78vh", border: "1px solid var(--p-line)", borderRadius: 10, background: "#fff" }} />
+      <iframe title="PDF do contrato" src={url} style={{ width: "100%", height: "78vh", border: "1px solid var(--p-line)", borderRadius: 10, background: "var(--paper)" }} />
       <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13.5, color: "var(--p-accent-text)" }}>Abrir o PDF em outra aba</a>
     </div>
   );
@@ -58,7 +58,7 @@ const dataBR = (iso: string | null, hora = false) => (iso && /^\d{4}-\d{2}-\d{2}
 
 // Vigência: 12 meses contados da assinatura do MEMBRO (o banco grava início/fim quando ele assina). Antes disso, previsão se assinar hoje.
 const MESES_VIGENCIA = 12;
-const VERDE = "#1f9d55";
+const VERDE = "var(--success)";
 const diaLocal = (s: string) => { const [a, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(a, m - 1, d); };
 const maisMeses = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
 const fmt = (d: Date) => d.toLocaleDateString("pt-BR");
@@ -318,7 +318,7 @@ export function AdminContratos() {
       {!visiveis.length && <div style={ui.aviso}>{contratos.length ? "Nenhum contrato nesta situação." : "Nenhum contrato ainda. Quando um membro novo for cadastrado, o contrato dele aparece aqui."}</div>}
 
       {novo !== null && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(20,24,34,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
+        <div style={{ position: "fixed", inset: 0, background: "var(--overlay)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
           <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Novo contrato</h2>
             <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>
@@ -602,13 +602,13 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           {c.status === "revisao" && !editando && (
             <div className="tc-guia">
               <b>{c.renovacao_de ? "Renovação, sem taxa de adesão." : c.origem === "adesao" ? "Novo contrato de adesão, com taxa." : "Contrato em revisão."}</b>{" "}
-              Confira os dados acima e o texto abaixo; o que está <b style={{ color: "#C62828" }}>em vermelho</b> muda de um membro para outro, inclusive as datas da vigência (cláusula 3.2).
-              Para mudar uma cláusula, use <b>⋯ › Editar texto do contrato</b>. O envio só libera quando não houver nenhum <b style={{ color: "#C62828" }}>____</b>.
+              Confira os dados acima e o texto abaixo; o que está <b style={{ color: "var(--danger)" }}>em vermelho</b> muda de um membro para outro, inclusive as datas da vigência (cláusula 3.2).
+              Para mudar uma cláusula, use <b>⋯ › Editar texto do contrato</b>. O envio só libera quando não houver nenhum <b style={{ color: "var(--danger)" }}>____</b>.
             </div>
           )}
           {editando ? (
             // Edição parágrafo a parágrafo (05/12/2026): o que muda de um membro para outro continua em vermelho enquanto edita.
-            <div style={{ background: "#fff", color: "#1a1a1a", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(14px, 4vw, 40px)" }}>
+            <div style={{ background: "var(--paper)", color: "var(--paper-text)", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(14px, 4vw, 40px)" }}>
               {(() => {
                 const partes = texto.split(/\n{2,}/);
                 const fimCab = partes.findIndex((x) => /^De outro lado/.test(x));
@@ -620,8 +620,8 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
                       rows={Math.max(1, b.split("\n").length + Math.floor(b.length / 95))}
                       style={{ display: "block", width: "100%", boxSizing: "border-box", font: "inherit", fontSize: 14.5, lineHeight: 1.6, margin: "0 0 8px", resize: "vertical", outline: "none",
                         padding: "6px 10px", borderRadius: 6, fieldSizing: "content",
-                        ...(vermelho ? { color: "#C62828", background: "#FDECEC", border: "1px solid #F3B6B6", borderLeft: "3px solid #E53935", fontWeight: 600 }
-                          : { color: "#1a1a1a", background: "transparent", border: "1px solid transparent" }) } as React.CSSProperties} />
+                        ...(vermelho ? { color: "var(--danger)", background: "color-mix(in srgb, var(--danger) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--danger) 40%, transparent)", borderLeft: "3px solid var(--danger)", fontWeight: 600 }
+                          : { color: "var(--paper-text)", background: "transparent", border: "1px solid transparent" }) } as React.CSSProperties} />
                   );
                 });
               })()}
@@ -630,7 +630,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
             // Contrato trazido da Autentique (sem texto no portal): mostra o PDF aqui mesmo.
             <PdfDoContrato caminho={c.assinado_path} />
           ) : (
-            <article style={{ background: "#fff", color: "#1a1a1a", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(20px, 5vw, 56px)", fontSize: 14.5, lineHeight: 1.65 }}>
+            <article style={{ background: "var(--paper)", color: "var(--paper-text)", borderRadius: 10, boxShadow: "var(--p-shadow)", border: "1px solid var(--p-line)", padding: "clamp(20px, 5vw, 56px)", fontSize: 14.5, lineHeight: 1.65 }}>
               {(() => {
                 const fimCabecalho = blocos.findIndex((x) => /^De outro lado/.test(x));
                 return blocos.map((b, i) => {
@@ -641,13 +641,13 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
                   const estilo = { margin: titulo ? "0 0 18px" : "0 0 10px", whiteSpace: "pre-wrap" as const, fontWeight: forte ? 700 : 400, textAlign: (titulo ? "center" : "left") as "center" | "left", fontSize: titulo ? 16.5 : undefined, marginTop: /^CLÁUSULA/.test(b) ? 18 : undefined };
                   if (!revisar) return <p key={i} style={estilo}>{b}</p>;
                   return (
-                    <p key={i} style={{ ...estilo, color: "#C62828", background: "#FDECEC", borderLeft: "3px solid #E53935", borderRadius: 6, padding: "6px 10px" }}>
+                    <p key={i} style={{ ...estilo, color: "var(--danger)", background: "color-mix(in srgb, var(--danger) 12%, transparent)", borderLeft: "3px solid var(--danger)", borderRadius: 6, padding: "6px 10px" }}>
                       {dadosMembro ? b.split("\n").map((l, j) => {
                         const k = l.indexOf(": ");
-                        return <span key={j}>{j > 0 && "\n"}{k > 0 ? <><span style={{ color: "#1a1a1a" }}>{l.slice(0, k + 2)}</span><b>{l.slice(k + 2)}</b></> : l}</span>;
+                        return <span key={j}>{j > 0 && "\n"}{k > 0 ? <><span style={{ color: "var(--paper-text)" }}>{l.slice(0, k + 2)}</span><b>{l.slice(k + 2)}</b></> : l}</span>;
                       }) : /^3\.2\.\s/.test(b)
                         // Vigência (05/12/2026): as datas em negrito, para a equipe conferir e editar.
-                        ? b.split(/(\d{2}\/\d{2}\/\d{4})/).map((t, j) => j % 2 ? <b key={j} style={{ background: "#FFCDD2", padding: "0 3px", borderRadius: 3 }}>{t}</b> : t)
+                        ? b.split(/(\d{2}\/\d{2}\/\d{4})/).map((t, j) => j % 2 ? <b key={j} style={{ background: "color-mix(in srgb, var(--danger) 22%, transparent)", padding: "0 3px", borderRadius: 3 }}>{t}</b> : t)
                         : b}
                     </p>
                   );
@@ -684,10 +684,10 @@ const CSS_LISTA = `
 .ct-tag{font-size:11px;font-weight:500;color:var(--p-muted);border:1px solid var(--p-line2);border-radius:5px;padding:0 6px;line-height:17px}
 .ct-sit{display:flex;align-items:flex-start;gap:9px;min-width:0}
 .ct-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}
-.st-revisao{color:#E0A04A;background:#E0A04A} .st-enviado{color:#6E9BE8;background:#6E9BE8} .st-aguardando_formulario{color:var(--p-faint);background:var(--p-faint)}
-.st-assinado{color:#3FB37F;background:#3FB37F} .st-cancelado{color:var(--p-danger);background:var(--p-danger)} .st-rascunho{color:var(--p-faint);background:var(--p-faint)}
+.st-revisao{color:var(--warning);background:var(--warning)} .st-enviado{color:var(--accent-text);background:var(--accent-text)} .st-aguardando_formulario{color:var(--p-faint);background:var(--p-faint)}
+.st-assinado{color:var(--success);background:var(--success)} .st-cancelado{color:var(--p-danger);background:var(--p-danger)} .st-rascunho{color:var(--p-faint);background:var(--p-faint)}
 .ct-vig{font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
-.ct-falta{font-size:12px;margin-top:1px} .t-vencido{color:var(--p-danger)} .t-perto{color:#E0A04A} .t-ok,.t-neutro{color:var(--p-muted)}
+.ct-falta{font-size:12px;margin-top:1px} .t-vencido{color:var(--p-danger)} .t-perto{color:var(--warning)} .t-ok,.t-neutro{color:var(--p-muted)}
 .ct-acoes{display:flex;align-items:center;gap:6px;justify-content:flex-end}
 .ct-btn{height:36px;padding:0 16px;border-radius:6px;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
 .ct-btn:hover{background:var(--p-hover)}

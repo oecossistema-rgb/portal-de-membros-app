@@ -63,10 +63,10 @@ export function Pessoa({ p, onChange, titulo }: { p: P; onChange: (p: P) => void
         return (
           <div key={k} style={{ marginBottom: 12 }}>
             <label style={ui.label} htmlFor={id}>{r} *</label>
-            <input id={id} style={{ ...ui.input, borderColor: erro ? "#C62828" : "#2E7D32", boxShadow: `inset 3px 0 0 ${erro ? "#C62828" : "#2E7D32"}` }}
+            <input id={id} style={{ ...ui.input, borderColor: erro ? "var(--danger)" : "var(--success)", boxShadow: `inset 3px 0 0 ${erro ? "var(--danger)" : "var(--success)"}` }}
               type={tipo || "text"} value={p[k]} autoComplete="off" aria-invalid={!!erro} aria-describedby={erro ? `${id}-erro` : undefined}
               onChange={(e) => onChange({ ...p, [k]: e.target.value })} />
-            <div id={`${id}-erro`} style={{ fontSize: 12.5, marginTop: 4, fontWeight: 500, color: erro ? "#C62828" : "#2E7D32" }}>{erro ? erro : "✓ Ok"}</div>
+            <div id={`${id}-erro`} style={{ fontSize: 12.5, marginTop: 4, fontWeight: 500, color: erro ? "var(--danger)" : "var(--success)" }}>{erro ? erro : "✓ Ok"}</div>
           </div>
         );
       })}

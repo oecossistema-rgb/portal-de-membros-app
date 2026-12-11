@@ -39,10 +39,10 @@ type EventoAgenda = {
 };
 
 const TRILHAS = {
-  imersao: { rotulo: "Imersão", cor: "#8BAD3F", corTexto: "#2C3315" },
-  "business-day": { rotulo: "Business Day", cor: "#1A1F2B", corTexto: "#FFFFFF" },
-  growth: { rotulo: "Growth Session", cor: "#C9D9A0", corTexto: "#2C3315" },
-  conselho: { rotulo: "Conselho", cor: "#4A5568", corTexto: "#FFFFFF" },
+  imersao: { rotulo: "Imersão", cor: "var(--accent)", corTexto: "var(--text-on-accent)" },
+  "business-day": { rotulo: "Business Day", cor: "var(--bg-sidebar)", corTexto: "var(--text-primary)" },
+  growth: { rotulo: "Growth Session", cor: "color-mix(in srgb, var(--accent) 45%, transparent)", corTexto: "var(--text-on-accent)" },
+  conselho: { rotulo: "Conselho", cor: "var(--text-secondary)", corTexto: "var(--text-primary)" },
 };
 
 const FILTROS = [
@@ -481,9 +481,9 @@ function CampoEntrada({ id, rotulo, icone, dica, erro, children, primeiro }: { i
   );
 }
 const CSS_ENTRADA = `
-  .campo-icone { width: 30px; height: 30px; border-radius:10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none;
-    background: linear-gradient(180deg, #3FD47A 0%, #1F9D55 55%, #157A40 100%);
-    box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px rgba(31,157,85,.35); }
+  .campo-icone { width: 30px; height: 30px; border-radius:10px; display: inline-flex; align-items: center; justify-content: center; color: var(--on-media); flex: none;
+    background: linear-gradient(180deg, var(--success) 0%, var(--success) 55%, var(--success) 100%);
+    box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--success) 35%, transparent); }
   .campo-entrada input { width: 100%; height: 52px; padding: 0 16px; border-radius:10px; font-size: 16px; box-sizing: border-box; outline: none; font-family: inherit;
     background: var(--p-field); color: var(--p-text); border: 1.5px solid var(--p-line2); box-shadow: 0 1px 2px rgba(0,0,0,.04) inset; transition: border-color .15s, box-shadow .15s; }
   .campo-senha { position: relative; }
@@ -494,7 +494,7 @@ const CSS_ENTRADA = `
   .campo-entrada input::placeholder { color: var(--p-faint); }
   .campo-entrada input:focus { border-color: var(--p-accent) !important; box-shadow: 0 0 0 4px var(--p-accent-bg); }
   .campo-entrada.com-erro input, .campo-entrada.com-erro input:focus { border-color: var(--p-danger) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-danger) 14%, transparent); }
-  .campo-entrada.com-erro .campo-icone { background: linear-gradient(180deg, #FF6B6B 0%, #D70015 60%, #A3000F 100%); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px rgba(215,0,21,.3); }
+  .campo-entrada.com-erro .campo-icone { background: linear-gradient(180deg, var(--danger) 0%, var(--danger) 60%, var(--danger) 100%); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--danger) 30%, transparent); }
 `;
 
 // Campo de senha com o "olhinho" para mostrar/esconder o que foi digitado.
@@ -540,7 +540,7 @@ function AuthShell({ children }) {
     <div style={S.loginPage}>
       <style>{CSS + CSS_ENTRADA}</style>
       <div style={S.loginCard}>
-        <img src="/logo-ecossistema-redondo.png" alt="" style={{ width: 68, height: 68, borderRadius: "50%", display: "block", margin: "4px auto 6px", boxShadow: "0 0 0 1.5px #3BA7FF, 0 0 10px 2px rgba(59,167,255,.75), 0 0 26px 6px rgba(59,167,255,.32)" }} />
+        <img src="/logo-ecossistema-redondo.png" alt="" style={{ width: 68, height: 68, borderRadius: "50%", display: "block", margin: "4px auto 6px", boxShadow: "0 0 0 1.5px var(--accent), 0 0 10px 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 26px 6px color-mix(in srgb, var(--accent) 32%, transparent)" }} />
         <div style={S.loginEyebrow}><div style={{ display: "inline-block", textTransform: "uppercase" }}><div style={{ fontSize: 12.5, fontWeight: 600, letterSpacing: ".42em", marginRight: "-.42em", lineHeight: 1.3 }}>Ecossistema</div><div style={{ fontSize: 17, fontWeight: 700, letterSpacing: ".04em", lineHeight: 1.15 }}>Master Business</div></div></div>
         {children}
       </div>
@@ -750,7 +750,7 @@ function SecaoCultura() {
 }
 
 function SecaoRegras() {
- const tons:any={permitido:{b:"var(--p-accent)",bg:"color-mix(in srgb, var(--p-accent) 12%, transparent)",c:"var(--p-accent)",r:"Recomendado"},evitar:{b:"var(--p-danger)",bg:"color-mix(in srgb, var(--p-danger) 12%, transparent)",c:"var(--p-danger)",r:"Não permitido"},info:{b:"var(--p-faint)",bg:"rgba(255,255,255,.06)",c:"var(--p-text2)",r:"Importante"}};
+ const tons:any={permitido:{b:"var(--p-accent)",bg:"color-mix(in srgb, var(--p-accent) 12%, transparent)",c:"var(--p-accent)",r:"Recomendado"},evitar:{b:"var(--p-danger)",bg:"color-mix(in srgb, var(--p-danger) 12%, transparent)",c:"var(--p-danger)",r:"Não permitido"},info:{b:"var(--p-faint)",bg:"color-mix(in srgb, var(--on-media) 6%, transparent)",c:"var(--p-text2)",r:"Importante"}};
  return <><section style={S.hero}><div style={S.heroInner}><div style={S.heroEyebrow}>Portal › Ecossistema</div><h1 style={S.heroTitle}>Regras de convivência</h1><p style={S.heroSub}>Diretrizes para mantermos um ambiente produtivo, organizado e rico em conexões, trocas e oportunidades para todos.</p></div></section><main style={S.lista}><div style={S.blocoTexto}>{REGRAS_GRUPO.intro.map((p,i)=><p key={i} style={S.paragrafo}>{p}</p>)}</div>{REGRAS_GRUPO.blocos.map((x:any,i)=>{const t=tons[x.tom];return <article key={i} style={{...S.regraCard,borderLeft:`4px solid ${t.b}`}}><div style={S.regraHead}><span style={S.regraTitulo}>{x.titulo}</span><span style={{...S.regraChip,background:t.bg,color:t.c}}>{t.r}</span></div><p style={S.regraTexto}>{x.texto}</p>{x.itens&&<ul style={S.entregaLista}>{x.itens.map((v:string,j:number)=><li key={j} style={S.entregaItem}>{v}</li>)}</ul>}</article>})}</main></>;
 }
 
@@ -1058,7 +1058,7 @@ function PortalConteudo({ membro, onSair }) {
           itens: [
             ...g.itens.map((it) => ({
               id: `admin:${it.aba}`, titulo: it.titulo, icone: g.icone,
-              ...(it.aba === "visao" ? { badge: solicitacoesAbertas } : it.aba === "whatsapp" ? { badge: contagens.naoLidas, badgeCor: "#25D366" } : it.aba === "sistema" ? { badge: contagens.problemas, badgeCor: "var(--p-danger)" } : {}),
+              ...(it.aba === "visao" ? { badge: solicitacoesAbertas } : it.aba === "whatsapp" ? { badge: contagens.naoLidas, badgeCor: "var(--success)" } : it.aba === "sistema" ? { badge: contagens.problemas, badgeCor: "var(--p-danger)" } : {}),
             })),
             ...(g.grupo === "Configurações" ? [{ id: "vercomo", titulo: "Ver como membro", icone: "olho" as const }] : []),
           ],
@@ -1076,7 +1076,7 @@ function PortalConteudo({ membro, onSair }) {
       {verComo && (
         <div className="faixa-vercomo" role="status">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#fff", flex: "none" }} />
+            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--on-media)", flex: "none" }} />
             <span>Você está vendo o portal como <strong>{verComo.nome}</strong> · só visualização, nada é alterado</span>
           </span>
           <span style={{ display: "flex", gap: 8 }}>
@@ -1218,11 +1218,11 @@ const S = {
 
   page: {
     minHeight: "100vh",
-    background: "#F5F6F2",
+    background: "var(--bg-page)",
     fontFamily: "'Inter', system-ui, sans-serif",
-    color: "#1A1F2B",
+    color: "var(--bg-sidebar)",
   },
-  header: { background: "#1A1F2B", padding: "18px 0" },
+  header: { background: "var(--bg-sidebar)", padding: "18px 0" },
   headerInner: {
     maxWidth: 1120,
     margin: "0 auto",
@@ -1237,25 +1237,25 @@ const S = {
   logoMark: { position: "relative", width: 30, height: 30 },
   logoDotA: {
     position: "absolute", top: 0, left: 8, width: 12, height: 12,
-    borderRadius: "50%", background: "#8BAD3F",
+    borderRadius: "50%", background: "var(--accent)",
   },
   logoDotB: {
     position: "absolute", bottom: 0, left: 0, width: 12, height: 12,
-    borderRadius: "50%", background: "#C9D9A0",
+    borderRadius: "50%", background: "color-mix(in srgb, var(--accent) 45%, transparent)",
   },
   logoDotC: {
     position: "absolute", bottom: 0, right: 0, width: 12, height: 12,
-    borderRadius: "50%", background: "#6B8E23",
+    borderRadius: "50%", background: "var(--accent-text)",
   },
   brandEyebrow: {
     fontSize: 10, letterSpacing: 2, textTransform: "uppercase",
-    color: "#8BAD3F", fontWeight: 600,
+    color: "var(--accent)", fontWeight: 600,
   },
   brandTitle: { fontSize: 17, fontWeight: 700, color: "var(--p-text)" },
-  headerNote: { fontSize: 12, color: "#9AA3B2", letterSpacing: 0.5 },
+  headerNote: { fontSize: 12, color: "var(--text-secondary)", letterSpacing: 0.5 },
   headerRight: { display: "flex", alignItems: "center", gap: 14 },
   sairBtn: {
-    background: "transparent", color: "#B8C0CC", border: "1px solid #3A4150",
+    background: "transparent", color: "var(--text-secondary)", border: "1px solid var(--border)",
     borderRadius: 6, padding: "6px 14px", fontSize: 12, fontWeight: 600,
     cursor: "pointer", transition: "all .15s",
   },
@@ -1295,18 +1295,18 @@ const S = {
     display: "flex", gap: 8, flexWrap: "wrap", position: "relative", zIndex: 2,
   },
   filtroBtn: {
-    padding: "9px 16px", borderRadius: 6, border: "1px solid #E0E3DC",
-    background: "#fff", color: "#4A5568", fontSize: 13, fontWeight: 600,
+    padding: "9px 16px", borderRadius: 6, border: "1px solid var(--border)",
+    background: "var(--surface-card)", color: "var(--text-secondary)", fontSize: 13, fontWeight: 600,
     cursor: "pointer", transition: "all .15s",
   },
   filtroBtnAtivo: {
-    background: "#1A1F2B", color: "var(--p-text)", borderColor: "#1A1F2B",
+    background: "var(--bg-sidebar)", color: "var(--p-text)", borderColor: "var(--bg-sidebar)",
   },
 
   lista: { maxWidth: 980, margin: "12px 0 0", padding: "0 0 24px" },
   card: {
-    display: "flex", alignItems: "center", gap: 20, background: "#fff",
-    border: "1px solid #EAECE6", borderRadius: 10, padding: "20px 22px",
+    display: "flex", alignItems: "center", gap: 20, background: "var(--surface-card)",
+    border: "1px solid var(--border)", borderRadius: 10, padding: "20px 22px",
     marginBottom: 12, transition: "box-shadow .15s, transform .15s",
   },
   cardIndex: {
@@ -1318,10 +1318,10 @@ const S = {
     display: "inline-block", fontSize: 11, fontWeight: 700, padding: "3px 10px",
     borderRadius: 6, letterSpacing: 0.5, marginBottom: 8,
   },
-  cardTitulo: { fontSize: 17, fontWeight: 700, margin: "0 0 4px", color: "#1A1F2B" },
-  cardData: { fontSize: 14, color: "#5A6472", display: "flex", alignItems: "center", flexWrap: "wrap" },
+  cardTitulo: { fontSize: 17, fontWeight: 700, margin: "0 0 4px", color: "var(--bg-sidebar)" },
+  cardData: { fontSize: 14, color: "var(--text-secondary)", display: "flex", alignItems: "center", flexWrap: "wrap" },
   cardDivisor: { margin: "0 8px", color: "var(--p-muted)" },
-  cardDia: { color: "#8A94A2" },
+  cardDia: { color: "var(--text-secondary)" },
   cardAcao: { flexShrink: 0 },
   ctaBtn: {
     background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)", color: "var(--p-on-accent)", border: "none", borderRadius: 10,
@@ -1330,20 +1330,20 @@ const S = {
   },
   confirmadoBox: { display: "flex", alignItems: "center", gap: 10 },
   confirmadoCheck: {
-    width: 34, height: 34, borderRadius: "50%", background: "#E8F0D8",
-    color: "#6B8E23", display: "flex", alignItems: "center",
+    width: 34, height: 34, borderRadius: "50%", background: "color-mix(in srgb, var(--accent) 15%, transparent)",
+    color: "var(--accent-text)", display: "flex", alignItems: "center",
     justifyContent: "center", fontWeight: 700, fontSize: 16, flexShrink: 0,
   },
-  confirmadoLabel: { fontSize: 11, color: "#6B8E23", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 },
-  confirmadoNome: { fontSize: 14, color: "#1A1F2B", fontWeight: 600 },
+  confirmadoLabel: { fontSize: 11, color: "var(--accent-text)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 },
+  confirmadoNome: { fontSize: 14, color: "var(--bg-sidebar)", fontWeight: 600 },
 
   footer: {
-    textAlign: "center", padding: "28px 24px", background: "#1A1F2B",
-    color: "#8A94A2", fontSize: 12, letterSpacing: 1,
+    textAlign: "center", padding: "28px 24px", background: "var(--bg-sidebar)",
+    color: "var(--text-secondary)", fontSize: 12, letterSpacing: 1,
   },
 
   overlay: {
-    position: "fixed", inset: 0, background: "rgba(20,24,34,.6)",
+    position: "fixed", inset: 0, background: "var(--overlay)",
     display: "flex", alignItems: "center", justifyContent: "center",
     padding: 20, zIndex: 50, backdropFilter: "blur(3px)",
   },
@@ -1354,7 +1354,7 @@ const S = {
   },
   modalFechar: {
     position: "absolute", top: 14, right: 16, border: "none",
-    background: "none", fontSize: 26, color: "#9AA3B2", cursor: "pointer",
+    background: "none", fontSize: 26, color: "var(--text-secondary)", cursor: "pointer",
     lineHeight: 1,
   },
   modalEyebrow: {
@@ -1369,23 +1369,23 @@ const S = {
     border: "1.5px solid var(--p-line2)", fontSize: 15, boxSizing: "border-box",
     outline: "none", fontFamily: "inherit", background: "var(--p-field)", color: "var(--p-text)",
   },
-  modalErro: { color: "#C0392B", fontSize: 13, marginTop: 10, fontWeight: 500 },
+  modalErro: { color: "var(--danger)", fontSize: 13, marginTop: 10, fontWeight: 500 },
   modalBtn: { width: "100%", marginTop: 18, padding: "14px", fontSize: 15 },
   modalDemo: {
-    marginTop: 14, fontSize: 12, color: "#9AA3B2", textAlign: "center", lineHeight: 1.5,
+    marginTop: 14, fontSize: 12, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.5,
   },
 };
 
 const CSS = `
-  .filtro-btn:hover { border-color: #8BAD3F; }
+  .filtro-btn:hover { border-color: var(--accent); }
   .cta-btn:hover { filter: brightness(1.06); }
-  .sair-btn:hover { border-color: #8BAD3F; color: #C9D9A0; }
+  .sair-btn:hover { border-color: var(--accent); color: color-mix(in srgb, var(--accent) 45%, transparent); }
   .evento-card:hover { box-shadow: 0 8px 24px rgba(26,31,43,.08); transform: translateY(-1px); }
   input:focus, textarea:focus, select:focus { border-color: var(--p-accent) !important; }
   .faixa-vercomo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:10px 14px; border-radius:10px;
-    background: linear-gradient(90deg,#1F9D55,#157A40); color:#fff; font-size:14px; box-shadow:0 8px 20px -10px rgba(31,157,85,.7) }
-  .faixa-vercomo button { border:1px solid rgba(255,255,255,.55); background:rgba(255,255,255,.12); color:#fff; border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
-  .faixa-vercomo button:hover { background:rgba(255,255,255,.22) }
+    background: linear-gradient(90deg,var(--success),var(--success)); color:var(--on-media); font-size:14px; box-shadow:0 8px 20px -10px color-mix(in srgb, var(--success) 70%, transparent) }
+  .faixa-vercomo button { border:1px solid color-mix(in srgb, var(--on-media) 55%, transparent); background:color-mix(in srgb, var(--on-media) 12%, transparent); color:var(--on-media); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
+  .faixa-vercomo button:hover { background:color-mix(in srgb, var(--on-media) 22%, transparent) }
   @media (max-width: 640px) {
     .evento-card { flex-direction: column; align-items: flex-start !important; }
   }

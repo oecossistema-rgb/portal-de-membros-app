@@ -31,10 +31,10 @@ export default function RespostasOnboarding({ membroId, atualizar = 0 }: { membr
   if (carregando || !resp) return <div style={ui.aviso}>Carregando respostas...</div>;
 
   const status = concluidoEm
-    ? { texto: `Onboarding concluído em ${new Date(concluidoEm).toLocaleDateString("pt-BR")}`, cor: "#4A6118", fundo: "#E8F0D8" }
+    ? { texto: `Onboarding concluído em ${new Date(concluidoEm).toLocaleDateString("pt-BR")}`, cor: "var(--accent-text)", fundo: "color-mix(in srgb, var(--accent) 15%, transparent)" }
     : iniciado
-      ? { texto: "Onboarding em andamento (ainda não enviado)", cor: "#8A6D1A", fundo: "#FBF3DC" }
-      : { texto: "Onboarding ainda não iniciado", cor: "#45505F", fundo: "#EAECEF" };
+      ? { texto: "Onboarding em andamento (ainda não enviado)", cor: "var(--warning)", fundo: "color-mix(in srgb, var(--warning) 15%, transparent)" }
+      : { texto: "Onboarding ainda não iniciado", cor: "var(--text-secondary)", fundo: "var(--border)" };
 
   return (
     <div style={{ textAlign: "left" }}>

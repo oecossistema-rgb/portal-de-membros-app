@@ -51,22 +51,22 @@ const CSS = `
 .in-passo{ height:5px; flex:1; border-radius:3px; background:var(--p-line2) }
 .in-passo.on{ background:var(--p-accent) }
 .in-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 9px; white-space:nowrap }
-.in-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
-.in-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px }
+.in-ex{ font-size:10.5px; font-weight:700; color:var(--warning); background:color-mix(in srgb, var(--warning) 16%, transparent); border-radius:6px; padding:2px 6px; margin-left:6px }
+.in-modal{ position:fixed; inset:0; background:var(--overlay); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px }
 .in-form{ background:var(--p-card); border-radius:10px; padding:24px; width:min(480px,100%); max-height:92vh; overflow:auto; color:var(--p-text) }
 .in-form label{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:12px 0 6px }
 .in-form label.in-check{ font-weight:400; margin:14px 0 0 }
 .in-check{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14px; line-height:1.45; color:var(--p-text2); cursor:pointer }
 .in-etapa{ display:flex; align-items:center; gap:10px; margin:6px 0 8px; font-size:15px }
 .in-num{ width:24px; height:24px; border-radius:50%; background:var(--p-accent-bg); color:var(--p-accent-text); display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex:0 0 auto }
-.in-num.ok{ background:#2E7D32; color:#fff }
+.in-num.ok{ background:var(--success); color:var(--text-on-inverse) }
 .in-campos label{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:12px 0 6px }
 .in-campos label.in-check{ font-weight:400; margin:14px 0 0; display:flex }
 .in-bloco{ margin-top:16px; padding-top:14px; border-top:1px solid var(--p-line) }
 .in-bloco.off{ opacity:.45 }
 .in-rank{ display:flex; align-items:center; gap:12px; padding:9px 0 }
 .in-pos{ width:26px; text-align:center; font-weight:800; color:var(--p-muted) }
-.in-pos.p1{ color:#D4A017 } .in-pos.p2{ color:#9CA3AF } .in-pos.p3{ color:#B87333 }
+.in-pos.p1{ color:var(--warning) } .in-pos.p2{ color:var(--text-secondary) } .in-pos.p3{ color:var(--warning) }
 @media (max-width:900px){ .in-grade{ grid-template-columns:1fr } }
 @media (max-width:640px){ .in h1{ font-size:28px } .in-card{ padding:18px } }
 `;
@@ -74,7 +74,7 @@ const CSS = `
 function corStatus(s: Status) {
   if (s === "virou_membro") return { background: "var(--p-accent-bg)", color: "var(--p-accent-text)" };
   if (s === "nao_avancou") return { background: "var(--p-hover)", color: "var(--p-muted)" };
-  return { background: "color-mix(in srgb, #3B82F6 13%, transparent)", color: "#2563EB" };
+  return { background: "color-mix(in srgb, var(--accent) 13%, transparent)", color: "var(--accent-text)" };
 }
 function Passos({ s }: { s: Status }) {
   const n = s === "nao_avancou" ? 0 : ETAPAS.findIndex((e) => e.id === s) + 1;
@@ -181,7 +181,7 @@ export function Indicacoes({ somenteVer = false, membroId }: { somenteVer?: bool
 
               <div className="in-etapa" style={{ marginTop: 14 }}><span className="in-num">3</span><b>Enviar e registrar</b></div>
               {msg && <div style={{ ...ui.erro, marginBottom: 10 }}>{msg}</div>}
-              <button style={{ ...ui.botao, background: "#25D366", color: "#fff", border: 0 }} disabled={!passo1ok || !msgIndicado || enviando} onClick={indicarEEnviar}>
+              <button style={{ ...ui.botao, background: "var(--accent)", color: "var(--text-on-accent)", border: 0 }} disabled={!passo1ok || !msgIndicado || enviando} onClick={indicarEEnviar}>
                 {enviando ? "Registrando…" : "Enviar pelo WhatsApp"}</button>
               <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 6 }}>Ao tocar, a indicação é registrada e o WhatsApp abre no número de {primeiro(f.nome) || "quem você indicou"} com a mensagem pronta.</div>
             </div>

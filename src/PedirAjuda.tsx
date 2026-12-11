@@ -43,14 +43,14 @@ const CSS = `
 .pa-quem{ display:flex; gap:10px; align-items:center }
 .pa-av{ width:40px; height:40px; border-radius:50%; flex:0 0 auto; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; object-fit:cover }
 .pa-av.anon{ background:var(--p-hover); color:var(--p-muted) }
-.pa-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 10px; background:color-mix(in srgb, #3B82F6 13%, transparent); color:#2563EB; white-space:nowrap }
+.pa-tag{ font-size:11.5px; font-weight:700; border-radius:6px; padding:3px 10px; background:color-mix(in srgb, var(--accent) 13%, transparent); color:var(--accent-text); white-space:nowrap }
 .pa-tag.ok{ background:var(--p-accent-bg); color:var(--p-accent-text) }
 .pa-texto{ font-size:15.5px; line-height:1.55; color:var(--p-text); white-space:pre-wrap }
 .pa-rodape{ display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:auto; padding-top:12px; border-top:1px solid var(--p-line) }
 .pa-mini{ font-size:12.5px; color:var(--p-muted) }
-.pa-ex{ font-size:10.5px; font-weight:700; color:#B45309; background:color-mix(in srgb, #F59E0B 16%, transparent); border-radius:6px; padding:2px 6px }
+.pa-ex{ font-size:10.5px; font-weight:700; color:var(--warning); background:color-mix(in srgb, var(--warning) 16%, transparent); border-radius:6px; padding:2px 6px }
 .pa-ajudantes{ display:flex; flex-direction:column; gap:8px; background:var(--p-hover); border-radius:10px; padding:12px }
-.pa-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px }
+.pa-modal{ position:fixed; inset:0; background:var(--overlay); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px }
 .pa-form{ background:var(--p-card); border-radius:10px; padding:24px; width:min(520px,100%); max-height:92vh; overflow:auto; color:var(--p-text) }
 .pa-form label.t{ font-size:13px; font-weight:600; color:var(--p-text2); display:block; margin:14px 0 6px }
 .pa-check{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:14px; line-height:1.45; color:var(--p-text2); cursor:pointer }

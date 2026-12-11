@@ -95,10 +95,10 @@ export function CartaoResumo({ resumo }: { resumo: Resumo }) {
 
       {/* Destaque: o que é a empresa */}
       <section style={{ background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 22%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 50%), linear-gradient(135deg,var(--p-card) 0%,var(--p-accent-bg) 100%)", border: "1px solid var(--p-line)", borderRadius: 10, boxShadow: "var(--p-shadow)", padding: "28px 26px", color: "var(--p-text)", position: "relative", overflow: "hidden" }}>
-        <div style={{ position: "absolute", right: -40, top: -40, width: 160, height: 160, borderRadius: "50%", background: "rgba(139,173,63,.18)" }} />
+        <div style={{ position: "absolute", right: -40, top: -40, width: 160, height: 160, borderRadius: "50%", background: "color-mix(in srgb, var(--accent) 18%, transparent)" }} />
         <div style={{ fontSize: 11.5, letterSpacing: 2.5, textTransform: "uppercase", color: C.oliva, fontWeight: 700, marginBottom: 10, position: "relative" }}>Resumo da empresa</div>
         <p style={{ fontSize: 21, lineHeight: 1.35, fontWeight: 700, margin: 0, position: "relative", letterSpacing: -0.2 }}>{r.frase}</p>
-        {r.sobre && <p style={{ fontSize: 14.5, lineHeight: 1.55, color: "#C9D0BC", margin: "12px 0 0", position: "relative" }}>{r.sobre}</p>}
+        {r.sobre && <p style={{ fontSize: 14.5, lineHeight: 1.55, color: "var(--text-secondary)", margin: "12px 0 0", position: "relative" }}>{r.sobre}</p>}
       </section>
 
       {fatos.length > 0 && (
@@ -190,10 +190,10 @@ function CartaoAntigo({ resumo }: { resumo: ResumoV1 }) {
 type Rascunho = { status: string; rascunho: Resumo | null; alertas: string[] | null; erro: string | null; gerado_em: string | null };
 
 const STATUS: Record<string, { texto: string; cor: string; fundo: string }> = {
-  aprovado: { texto: "Publicado para os membros", cor: "#4A6118", fundo: "#E8F0D8" },
-  pendente: { texto: "Aguardando sua aprovação", cor: "#8A6D1A", fundo: "#FBF3DC" },
-  gerando: { texto: "Gerando...", cor: "#45505F", fundo: "#EAECEF" },
-  erro: { texto: "Erro ao gerar", cor: "#9A3B3B", fundo: "#F7E4E4" },
+  aprovado: { texto: "Publicado para os membros", cor: "var(--accent-text)", fundo: "color-mix(in srgb, var(--accent) 15%, transparent)" },
+  pendente: { texto: "Aguardando sua aprovação", cor: "var(--warning)", fundo: "color-mix(in srgb, var(--warning) 15%, transparent)" },
+  gerando: { texto: "Gerando...", cor: "var(--text-secondary)", fundo: "var(--border)" },
+  erro: { texto: "Erro ao gerar", cor: "var(--danger)", fundo: "color-mix(in srgb, var(--danger) 12%, transparent)" },
 };
 
 type ListaChave = "clientes" | "canais" | "oportunidades" | "busca" | "contribui" | "fora_do_trabalho";
@@ -279,7 +279,7 @@ export function RevisaoResumo({ membroId, nome = "", onAlterado, onPublicado }: 
       {r?.alertas && r.alertas.length > 0 && r.status !== "aprovado" && (
         <div style={ui.erro}>Atenção, revise antes de aprovar. O texto pode conter: {r.alertas.join(", ")}.</div>
       )}
-      {antigo && <div style={{ ...ui.erro, background: "rgba(242,193,78,.12)", color: "#F2C14E" }}>Este resumo está no modelo antigo. Clique em "Gerar novamente" para criar no modelo novo.</div>}
+      {antigo && <div style={{ ...ui.erro, background: "color-mix(in srgb, var(--warning) 12%, transparent)", color: "var(--warning)" }}>Este resumo está no modelo antigo. Clique em "Gerar novamente" para criar no modelo novo.</div>}
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
 
       {r?.rascunho && !antigo ? (

@@ -14,7 +14,7 @@ type Dados = {
   acessos_desde: string | null;
 };
 
-const VERDE = "#2F8F5B";
+const VERDE = "var(--success)";
 export const escuro = (c: string, p: number) => `color-mix(in srgb, ${c} ${100 - p}%, black)`;
 export const claro = (c: string, p: number) => `color-mix(in srgb, ${c} ${100 - p}%, white)`;
 const dataCurta = (s: string) => { const [, m, d] = s.split("-"); return `${d}/${m}`; };
@@ -201,11 +201,11 @@ export function VisaoGeralAdmin({ onIr }: { onIr: (a: Aba) => void }) {
         </Cartao3D>
         <Cartao3D titulo="Contratos" sub="situação atual (sem os cancelados)" aba="contratos" onIr={onIr}>
           <Rosca3D fatias={[
-            { rotulo: "Aguardando formulário", valor: c.aguardando_formulario, cor: "#6F86A6" },
-            { rotulo: "Em revisão", valor: c.revisao, cor: "#C9A24E" },
-            { rotulo: "Aguardando assinaturas", valor: c.enviado, cor: "#C27A4C" },
+            { rotulo: "Aguardando formulário", valor: c.aguardando_formulario, cor: "var(--text-secondary)" },
+            { rotulo: "Em revisão", valor: c.revisao, cor: "var(--warning)" },
+            { rotulo: "Aguardando assinaturas", valor: c.enviado, cor: "var(--warning)" },
             { rotulo: "Vigentes", valor: c.vigentes, cor: VERDE },
-            { rotulo: "Vencidos", valor: c.vencidos, cor: "#B8524C" },
+            { rotulo: "Vencidos", valor: c.vencidos, cor: "var(--danger)" },
           ]} />
         </Cartao3D>
         <Cartao3D titulo="Próximos eventos" sub="confirmados / vagas (contorno = vagas)" aba="eventos" onIr={onIr}>

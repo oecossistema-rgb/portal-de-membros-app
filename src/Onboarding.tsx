@@ -207,7 +207,7 @@ export default function Onboarding({ userId, modo, onConcluido, onSair }: Props)
           )}
           {!abertura && (
             <div style={{ maxWidth: 560, margin: "20px auto 0" }}>
-              <div style={{ fontSize: 13, color: "#B8C0CC", marginBottom: 8 }}>
+              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 8 }}>
                 {revisao ? "Revisão final" : `Pergunta ${pergunta!.n} de ${TOTAL} · ${etapaAtual?.titulo}`}
               </div>
               <div style={{ height: 6, background: "var(--p-card2)", borderRadius: 6 }} role="progressbar" aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100}>
@@ -297,7 +297,7 @@ function CampoPergunta({ p, resp, alterar, destacado, enviando, onArquivo, autoF
 }) {
   const id = `q${p.n}`;
   const valor = resp[p.campo];
-  const caixa: CSSProperties = { marginBottom: 22, padding: destacado ? 12 : 0, borderRadius: 10, border: destacado ? "1.5px solid var(--p-line)" : "none", background: destacado ? "#FDF6F6" : "transparent" };
+  const caixa: CSSProperties = { marginBottom: 22, padding: destacado ? 12 : 0, borderRadius: 10, border: destacado ? "1.5px solid var(--p-line)" : "none", background: destacado ? "color-mix(in srgb, var(--danger) 8%, transparent)" : "transparent" };
   const opcao: CSSProperties = { display: "flex", alignItems: "flex-start", gap: 10, fontSize: 14, color: "var(--p-text)", margin: "8px 0", cursor: "pointer", lineHeight: 1.4 };
 
   if (p.tipo === "curto" || p.tipo === "longo" || p.tipo === "data") {
@@ -380,7 +380,7 @@ function CampoPergunta({ p, resp, alterar, destacado, enviando, onArquivo, autoF
 export function LinhaResposta({ p, resp, destacado }: { p: Pergunta; resp: Respostas; destacado?: boolean }) {
   const texto = formatarResposta(p, resp);
   return (
-    <div style={{ padding: "8px 0", borderRadius: 6, background: destacado ? "#FDF6F6" : "transparent" }}>
+    <div style={{ padding: "8px 0", borderRadius: 6, background: destacado ? "color-mix(in srgb, var(--danger) 8%, transparent)" : "transparent" }}>
       <div style={{ fontSize: 13, color: "var(--p-muted)", fontWeight: 600 }}>{p.n}. {p.texto}</div>
       {p.tipo === "arquivo" ? (
         texto ? <img src={texto} alt="" style={{ marginTop: 6, width: 72, height: 72, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: 10, border: "1px solid var(--p-line)", background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)" }} />

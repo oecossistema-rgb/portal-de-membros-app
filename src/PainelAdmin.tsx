@@ -14,7 +14,7 @@ type Rotina = { nome: string; agenda: string; ativa: boolean; ultima: string | n
 type Custo = { chamadas: number; entrada: number; saida: number; custo_usd: number };
 type Sistema = { rotinas: Rotina[]; chamadas_6h: { ok: number; erro: number }; ia_mes: { resumos: number; oportunidades: number }; ia_custo?: { mes: Custo; hoje: Custo; desde: string | null; desde_saldo?: Custo; saldo?: { saldo_inicial: number; em: string; gasto_mes_console: number } | null }; autentique_mes: number; alertas_resolvidos_30d: number };
 
-const VERDE = "#1f9d55", VERMELHO = "#ec4647", LARANJA = "#f47230";
+const VERDE = "var(--success)", VERMELHO = "var(--danger)", LARANJA = "var(--warning)";
 const COR = { erro: "var(--p-danger)", atencao: "var(--p-warn)", acao: "var(--p-accent-text)" } as const;
 const ROTULO = { erro: "Erro", atencao: "Atenção", acao: "Fazer" } as const;
 // O que cada rotina faz e em quantos minutos deveria ter rodado de novo (tolerância).

@@ -1,4 +1,4 @@
-// Tema claro/escuro do portal. O padrão é o claro; quem quiser troca para o escuro no botão do topo (fica salvo).
+// Tema grafite/claro do portal. O padrão é o grafite (Design System, 11/12/2026); quem quiser troca para o escuro no botão do topo (fica salvo).
 export type Tema = "claro" | "escuro";
 
 export function temaSalvo(): Tema | null {
@@ -6,7 +6,7 @@ export function temaSalvo(): Tema | null {
 }
 export function temaAtual(): Tema {
   const t = document.documentElement.dataset.tema as Tema | undefined;
-  return t === "escuro" ? "escuro" : "claro";
+  return t === "claro" ? "claro" : "escuro";
 }
 export function aplicarTema(t: Tema | null) {
   if (t) document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;

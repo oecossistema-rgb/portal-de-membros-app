@@ -21,16 +21,16 @@ const CSS = `
 .ct-topo{ display:flex; gap:12px; align-items:center; flex-wrap:wrap }
 .ct-busca{ flex:1 1 260px; display:flex; align-items:center; gap:10px; background:var(--p-card); border:1px solid var(--p-line2); border-radius:10px; padding:0 14px; height:46px }
 .ct-busca input{ flex:1; border:0; outline:0; background:transparent; font:inherit; font-size:15px; color:var(--p-text) }
-.ct-hero{ position:relative; border-radius:10px; overflow:hidden; aspect-ratio:21/8; background:#0b1f12; box-shadow:var(--p-shadow) }
+.ct-hero{ position:relative; border-radius:10px; overflow:hidden; aspect-ratio:21/8; background:var(--bg-sidebar); box-shadow:var(--p-shadow) }
 .ct-hero img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
-.ct-hero::after{ content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(5,10,7,.92) 0%,rgba(5,10,7,.6) 42%,rgba(5,10,7,0) 75%) }
-.ct-hero-txt{ position:absolute; z-index:1; left:36px; bottom:32px; right:42%; color:#fff }
-.ct-hero-txt small{ font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#9FE3B5 }
-.ct-hero-txt h2{ color:#fff; margin:10px 0 18px; font-size:30px; line-height:1.15; font-weight:750; letter-spacing:-.02em; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
+.ct-hero::after{ content:""; position:absolute; inset:0; background:linear-gradient(90deg,color-mix(in srgb, var(--media-bg) 92%, transparent) 0%,color-mix(in srgb, var(--media-bg) 60%, transparent) 42%,transparent 75%) }
+.ct-hero-txt{ position:absolute; z-index:1; left:36px; bottom:32px; right:42%; color:var(--on-media) }
+.ct-hero-txt small{ font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent-text) }
+.ct-hero-txt h2{ color:var(--on-media); margin:10px 0 18px; font-size:30px; line-height:1.15; font-weight:750; letter-spacing:-.02em; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
 .ct-hero-bts{ display:flex; gap:10px; flex-wrap:wrap }
 .ct-bt{ display:inline-flex; align-items:center; gap:9px; border:0; border-radius:6px; padding:12px 22px; font:inherit; font-size:15px; font-weight:700; cursor:pointer }
-.ct-bt.prim{ background:#fff; color:#0b1f12 }
-.ct-bt.sec{ background:rgba(255,255,255,.18); color:#fff; backdrop-filter:blur(8px) }
+.ct-bt.prim{ background:var(--on-media); color:var(--bg-sidebar) }
+.ct-bt.sec{ background:color-mix(in srgb, var(--on-media) 18%, transparent); color:var(--on-media); backdrop-filter:blur(8px) }
 .ct-fila h3{ margin:0 0 12px; font-size:19px; font-weight:700; letter-spacing:-.02em; color:var(--p-text); display:flex; align-items:baseline; gap:10px }
 .ct-fila h3 span{ font-size:13px; font-weight:500; color:var(--p-muted) }
 .ct-trilho-wrap{ position:relative }
@@ -42,43 +42,43 @@ const CSS = `
 .ct-capa{ position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:var(--p-hover) }
 .ct-capa img{ width:100%; height:100%; object-fit:cover; display:block; transition:transform .4s ease }
 .ct-card:hover .ct-capa img{ transform:scale(1.05) }
-.ct-mini{ position:absolute; left:10px; bottom:12px; width:32px; height:32px; border-radius:50%; background:rgba(0,0,0,.55); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center }
+.ct-mini{ position:absolute; left:10px; bottom:12px; width:32px; height:32px; border-radius:50%; background:color-mix(in srgb, var(--media-bg) 55%, transparent); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center }
 .ct-selo{ position:absolute; top:10px; left:10px; background:var(--p-accent); color:var(--p-on-accent); font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; border-radius:6px; padding:3px 9px }
-.ct-visto{ position:absolute; top:10px; right:10px; background:rgba(0,0,0,.6); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:3px 9px }
-.ct-prog{ position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,.25) }
+.ct-visto{ position:absolute; top:10px; right:10px; background:color-mix(in srgb, var(--media-bg) 60%, transparent); color:var(--on-media); font-size:11px; font-weight:700; border-radius:6px; padding:3px 9px }
+.ct-prog{ position:absolute; left:0; right:0; bottom:0; height:4px; background:color-mix(in srgb, var(--on-media) 25%, transparent) }
 .ct-prog i{ display:block; height:100%; background:var(--p-accent) }
 .ct-card h4{ margin:9px 2px 2px; font-size:14.5px; font-weight:650; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .ct-card small{ margin:0 2px; font-size:12px; color:var(--p-muted) }
 .ct-grade{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
 .ct-vazio{ background:var(--p-card); border:1px dashed var(--p-line2); border-radius:10px; padding:48px 24px; text-align:center; color:var(--p-muted) }
-.ct-modal{ position:fixed; inset:0; z-index:10003; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; padding:20px; overflow-y:auto }
+.ct-modal{ position:fixed; inset:0; z-index:10003; background:color-mix(in srgb, var(--media-bg) 92%, transparent); display:flex; align-items:center; justify-content:center; padding:20px; overflow-y:auto }
 .ct-player{ width:min(1100px,96vw) }
-.ct-player-tela{ aspect-ratio:16/9; background:#000; border-radius:10px; overflow:hidden }
+.ct-player-tela{ aspect-ratio:16/9; background:var(--media-bg); border-radius:10px; overflow:hidden }
 .ct-player-tela > div, .ct-player-tela iframe, .ct-player-tela video{ width:100%; height:100%; border:0; display:block }
-.ct-player-info{ display:flex; gap:14px; align-items:flex-start; justify-content:space-between; color:#fff; margin-top:14px }
-.ct-player-info h3{ margin:0; font-size:18px; font-weight:700; line-height:1.3; color:#fff }
-.ct-player-info small{ color:rgba(255,255,255,.65); font-size:13px }
-.ct-modal-x{ position:fixed; top:16px; right:16px; border:0; width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; font-size:24px; cursor:pointer; z-index:2 }
-.ct-cheia{ position:fixed; inset:0; z-index:10003; background:#000; display:flex; align-items:center; justify-content:center }
-.ct-cheia-video{ width:100%; height:100%; border:0; display:block; background:#000 }
+.ct-player-info{ display:flex; gap:14px; align-items:flex-start; justify-content:space-between; color:var(--on-media); margin-top:14px }
+.ct-player-info h3{ margin:0; font-size:18px; font-weight:700; line-height:1.3; color:var(--on-media) }
+.ct-player-info small{ color:color-mix(in srgb, var(--on-media) 65%, transparent); font-size:13px }
+.ct-modal-x{ position:fixed; top:16px; right:16px; border:0; width:44px; height:44px; border-radius:50%; background:color-mix(in srgb, var(--on-media) 14%, transparent); color:var(--on-media); font-size:24px; cursor:pointer; z-index:2 }
+.ct-cheia{ position:fixed; inset:0; z-index:10003; background:var(--media-bg); display:flex; align-items:center; justify-content:center }
+.ct-cheia-video{ width:100%; height:100%; border:0; display:block; background:var(--media-bg) }
 .ct-cheia-video > div, .ct-cheia-video iframe{ width:100%; height:100%; border:0; display:block }
-.ct-cheia-topo{ position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:12px 14px; background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0)); pointer-events:none }
+.ct-cheia-topo{ position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:12px 14px; background:linear-gradient(180deg,color-mix(in srgb, var(--media-bg) 70%, transparent),transparent); pointer-events:none }
 .ct-cheia-topo > *{ pointer-events:auto }
-.ct-cheia-tit{ flex:1; min-width:0; color:#fff; font-size:14.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.ct-cheia-bt{ border:0; border-radius:6px; background:rgba(255,255,255,.18); color:#fff; padding:8px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; backdrop-filter:blur(8px); white-space:nowrap }
-.ct-cheia-x{ border:0; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,.18); color:#fff; font-size:22px; cursor:pointer; flex-shrink:0 }
+.ct-cheia-tit{ flex:1; min-width:0; color:var(--on-media); font-size:14.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.ct-cheia-bt{ border:0; border-radius:6px; background:color-mix(in srgb, var(--on-media) 18%, transparent); color:var(--on-media); padding:8px 14px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; backdrop-filter:blur(8px); white-space:nowrap }
+.ct-cheia-x{ border:0; width:40px; height:40px; border-radius:50%; background:color-mix(in srgb, var(--on-media) 18%, transparent); color:var(--on-media); font-size:22px; cursor:pointer; flex-shrink:0 }
 .ct-modal img.ct-foto{ max-width:96vw; max-height:88vh; object-fit:contain; border-radius:6px }
 @media (max-width:1100px){ .ct-trilho{ grid-auto-columns:calc((100% - 32px) / 3) } .ct-grade{ grid-template-columns:repeat(3,1fr) } }
 @media (max-width:640px){
   .ct{ gap:22px }
   .ct-trilho{ grid-auto-columns:72%; gap:12px } .ct-seta{ display:none } .ct-grade{ grid-template-columns:1fr 1fr; gap:12px }
-  .ct-hero{ aspect-ratio:4/5 } .ct-hero::after{ background:linear-gradient(0deg,rgba(5,10,7,.95) 0%,rgba(5,10,7,.55) 45%,rgba(5,10,7,.1) 75%) }
+  .ct-hero{ aspect-ratio:4/5 } .ct-hero::after{ background:linear-gradient(0deg,color-mix(in srgb, var(--media-bg) 95%, transparent) 0%,color-mix(in srgb, var(--media-bg) 55%, transparent) 45%,color-mix(in srgb, var(--media-bg) 10%, transparent) 75%) }
   .ct-hero-txt{ left:20px; right:20px; bottom:22px } .ct-hero-txt h2{ font-size:23px }
   .ct-player-info{ flex-direction:column }
 }
 `;
 
-const Play = ({ t = 16, cor = "#fff" }: { t?: number; cor?: string }) => <svg width={t} height={t} viewBox="0 0 24 24" fill={cor} aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>;
+const Play = ({ t = 16, cor = "var(--on-media)" }: { t?: number; cor?: string }) => <svg width={t} height={t} viewBox="0 0 24 24" fill={cor} aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>;
 type Progresso = { conteudo_id: string; segundos: number; duracao: number | null; concluido: boolean; atualizado_em: string };
 
 // Carrega a API de vídeo do YouTube uma vez (para lembrar onde o membro parou).
@@ -286,7 +286,7 @@ export function ConteudoMembro() {
                     <small>{destaque.exclusivo ? "Exclusivo para membros" : destaque.destaque ? "Em destaque" : "Mais recente"}{destaque.categoria ? ` · ${destaque.categoria}` : ""}</small>
                     <h2>{destaque.titulo}</h2>
                     <div className="ct-hero-bts">
-                      <button className="ct-bt prim" onClick={() => setAberto(destaque)}><Play cor="#0b1f12" />{pDest && !pDest.concluido && pDest.segundos > 10 ? "Continuar" : "Assistir"}</button>
+                      <button className="ct-bt prim" onClick={() => setAberto(destaque)}><Play cor="var(--bg-sidebar)" />{pDest && !pDest.concluido && pDest.segundos > 10 ? "Continuar" : "Assistir"}</button>
                       <button className="ct-bt sec" onClick={() => alternarLista(destaque)}>{lista.has(destaque.id) ? "✓ Na minha lista" : "+ Minha lista"}</button>
                     </div>
                   </div>
@@ -491,7 +491,7 @@ export function AdminConteudo() {
       ))}
       </>}
       {editando && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 16px", overflow: "auto" }} onClick={(e) => e.target === e.currentTarget && setEditando(null)}>
+        <div style={{ position: "fixed", inset: 0, background: "var(--overlay)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 16px", overflow: "auto" }} onClick={(e) => e.target === e.currentTarget && setEditando(null)}>
           <div style={{ ...ui.cartao, width: "min(620px,100%)", margin: 0 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div style={{ fontWeight: 700, fontSize: 18 }}>Editar conteúdo</div>

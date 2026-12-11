@@ -163,7 +163,7 @@ const CSS = `
 .aja-linha{ display:flex; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--p-line); font-size:14px }
 .aja-bloco h3 + .aja-linha, .aja-bloco .aja-m + .aja-linha{ border-top:0 }
 .aja-m{ font-size:12.5px; color:var(--p-muted) }
-.aja-modal{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:grid; place-items:center; z-index:60; padding:16px }
+.aja-modal{ position:fixed; inset:0; background:var(--overlay); display:grid; place-items:center; z-index:60; padding:16px }
 .aja-form{ background:var(--p-card); border-radius:12px; padding:22px; width:min(760px,100%); max-height:92vh; overflow:auto }
 .aja-form h2{ margin:0 0 10px; font-size:19px }
 .aja-2{ display:grid; grid-template-columns:1fr 1fr; gap:12px }

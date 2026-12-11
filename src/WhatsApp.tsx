@@ -52,7 +52,7 @@ const CSS = `
 .wa-chips{ display:flex; gap:6px; flex-wrap:wrap }
 .wa-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
 .wa-chip.on{ background:var(--p-accent); color:var(--p-on-accent); border-color:transparent }
-.wa-tel{ background:#0b141a; border-radius:10px; padding:16px; min-height:180px; background-image:radial-gradient(rgba(255,255,255,.03) 1px,transparent 1px); background-size:14px 14px }
+.wa-tel{ background:#0b141a; border-radius:10px; padding:16px; min-height:180px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='9'/%3E%3Cpath d='M70 14l10 10M80 14L70 24'/%3E%3Crect x='86' y='66' width='18' height='14' rx='3'/%3E%3Cpath d='M18 84c6-8 14-8 20 0M52 60l8 14H44z'/%3E%3Ccircle cx='96' cy='32' r='3'/%3E%3Cpath d='M30 104h22M64 98l12 12'/%3E%3C/svg%3E") }
 .wa-bolha{ max-width:88%; background:#005c4b; color:#e9edef; border-radius:10px 0 10px 10px; padding:8px 10px 6px; margin-left:auto; font-size:14.5px; line-height:1.4; white-space:pre-wrap; word-break:break-word; box-shadow:0 1px 1px rgba(0,0,0,.3) }
 .wa-bolha.in{ background:#202c33; border-radius:0 10px 10px 10px; margin-left:0; margin-right:auto }
 .wa-bolha img{ display:block; max-width:100%; border-radius:6px; margin-bottom:6px }
@@ -445,6 +445,77 @@ function Disparos() {
 }
 
 // ---------------- Conversas ----------------
+// Conversas no modelo do WhatsApp Web (11/12/2026): modelo visual de todas as telas de mensagem do portal.
+const WAW = `
+.waw{ display:grid; grid-template-columns:380px minmax(0,1fr); height:max(520px, calc(100vh - 112px)); border-radius:12px; overflow:hidden; background:#111b21; color:#e9edef; border:1px solid #222d34; font-size:14.5px }
+.waw *{ box-sizing:border-box }
+.waw-lado{ display:flex; flex-direction:column; min-height:0; border-right:1px solid #222d34; background:#111b21 }
+.waw-cab{ display:flex; align-items:center; justify-content:space-between; padding:18px 18px 10px }
+.waw-cab h2{ margin:0; font-size:22px; font-weight:700; color:#e9edef }
+.waw-busca{ position:relative; margin:0 14px }
+.waw-busca input{ width:100%; height:40px; border-radius:20px; border:0; background:#202c33; color:#e9edef; padding:0 14px 0 44px; font:inherit; font-size:14.5px; outline:none }
+.waw-busca input::placeholder{ color:#8696a0 }
+.waw-busca svg{ position:absolute; left:15px; top:11px; width:18px; height:18px; color:#8696a0 }
+.waw-fil{ display:flex; gap:8px; padding:12px 14px 8px; flex-wrap:wrap }
+.waw-fil button{ border:1px solid #2a3942; background:transparent; color:#aebac1; border-radius:18px; padding:6px 14px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap }
+.waw-fil button.on{ background:#0a332c; color:#d9fdd3; border-color:#0a332c; font-weight:600 }
+.waw-fil small{ font-size:12px; opacity:.85; margin-left:4px }
+.waw-lista{ flex:1; overflow-y:auto; padding:4px 8px 8px; scrollbar-color:#374248 transparent }
+.waw-it{ display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; text-align:left; border:0; background:transparent; color:inherit; border-radius:10px; padding:10px 10px; cursor:pointer; font:inherit }
+.waw-it:hover{ background:#202c33 } .waw-it.on{ background:#2a3942 }
+.waw-av{ width:50px; height:50px; border-radius:50%; object-fit:cover; display:grid; place-items:center; background:#304047; color:#d1d7db; font-weight:700; font-size:16px; flex:none }
+.waw-nome{ display:block; font-size:16px; color:#e9edef; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.waw-prev{ display:block; color:#8696a0; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px }
+.waw-prev .ck{ color:#53bdeb } .waw-prev .sem{ color:#f15c6d }
+.waw-dir{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; align-self:start; padding-top:2px; font-size:12.5px; color:#8696a0 }
+.waw-it.nl .waw-dir time{ color:#25d366 }
+.waw-n{ background:#25d366; color:#111b21; border-radius:12px; min-width:22px; height:22px; display:grid; place-items:center; font-size:12px; font-weight:700; padding:0 6px }
+.waw-sep{ color:#8696a0; font-size:12.5px; padding:14px 12px 6px }
+.waw-main{ display:flex; flex-direction:column; min-height:0; min-width:0; background:#0b141a }
+.waw-topo{ display:flex; align-items:center; gap:14px; padding:10px 18px; background:#202c33; min-height:62px }
+.waw-topo .waw-av{ width:42px; height:42px; font-size:14px }
+.waw-topo b{ display:block; font-size:16px; font-weight:500; color:#e9edef }
+.waw-topo small{ display:block; font-size:13px; color:#8696a0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.waw-topo button{ margin-left:auto; display:flex; align-items:center; gap:8px; border:1px solid #3b4a54; background:transparent; color:#e9edef; border-radius:20px; padding:7px 14px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap }
+.waw-topo button:hover{ background:#2a3942 }
+.waw-msgs{ flex:1; overflow-y:auto; padding:18px 7% 12px; display:flex; flex-direction:column; gap:3px; scrollbar-color:#374248 transparent;
+  background-color:#0b141a; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='9'/%3E%3Cpath d='M70 14l10 10M80 14L70 24'/%3E%3Crect x='86' y='66' width='18' height='14' rx='3'/%3E%3Cpath d='M18 84c6-8 14-8 20 0M52 60l8 14H44z'/%3E%3Ccircle cx='96' cy='32' r='3'/%3E%3Cpath d='M30 104h22M64 98l12 12'/%3E%3C/svg%3E") }
+.waw-dia{ align-self:center; background:#182229; color:#8696a0; font-size:12.5px; padding:6px 12px; border-radius:8px; margin:12px 0 8px; box-shadow:0 1px .5px rgba(11,20,26,.13) }
+.waw-b{ position:relative; max-width:min(620px,72%); padding:6px 9px 8px; border-radius:8px; font-size:14.5px; line-height:1.38; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px .5px rgba(11,20,26,.13); margin-top:2px }
+.waw-b.in{ align-self:flex-start; background:#202c33; border-top-left-radius:0 }
+.waw-b.out{ align-self:flex-end; background:#005c4b; border-top-right-radius:0 }
+.waw-b.seg{ margin-top:0; border-radius:8px }
+.waw-b img{ display:block; max-width:100%; border-radius:6px; margin-bottom:4px }
+.waw-b a{ color:#53bdeb }
+.waw-quem{ display:block; font-size:12.5px; font-weight:600; color:#25d366; margin-bottom:1px }
+.waw-h{ float:right; margin:8px 0 -4px 12px; font-size:11px; color:rgba(233,237,239,.6); white-space:nowrap }
+.waw-h .ck{ color:#53bdeb }
+.waw-envio{ display:flex; align-items:flex-end; gap:8px; padding:10px 16px; background:#202c33 }
+.waw-envio textarea{ flex:1; resize:none; min-height:44px; max-height:140px; border-radius:22px; border:0; background:#2a3942; color:#e9edef; padding:11px 18px; font:inherit; font-size:15px; line-height:1.4; outline:none }
+.waw-envio textarea::placeholder{ color:#8696a0 }
+.waw-env{ width:44px; height:44px; border-radius:50%; border:0; background:#00a884; color:#111b21; display:grid; place-items:center; cursor:pointer; flex:none }
+.waw-env:disabled{ background:#2a3942; color:#8696a0; cursor:default }
+.waw-env svg{ width:20px; height:20px }
+.waw-aviso{ margin:0 16px 8px; padding:8px 12px; border-radius:8px; background:#3b2a1a; color:#ffd8a8; font-size:13px }
+.waw-vazio{ margin:auto; text-align:center; color:#8696a0; padding:40px; max-width:440px; line-height:1.5 }
+.waw-vazio b{ display:block; color:#e9edef; font-size:22px; font-weight:400; margin-bottom:8px }
+.waw-topo .waw-volta{ display:none; border:0; background:none; color:#aebac1; font-size:26px; line-height:1; padding:0 4px; cursor:pointer }
+@media (max-width:900px){ .waw{ grid-template-columns:1fr; height:calc(100vh - 170px) } .waw.aberta .waw-lado{ display:none } .waw:not(.aberta) .waw-main{ display:none } .waw-topo .waw-volta{ display:block } .waw-msgs{ padding:12px 10px } .waw-b{ max-width:88% } }
+`;
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+function quandoLista(iso: string) {
+  const d = new Date(iso), h = new Date(); const ontem = new Date(); ontem.setDate(h.getDate() - 1);
+  if (d.toDateString() === h.toDateString()) return hhmm(iso);
+  if (d.toDateString() === ontem.toDateString()) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+}
+function diaConversa(iso: string) {
+  const d = new Date(iso), h = new Date(); const ontem = new Date(); ontem.setDate(h.getDate() - 1);
+  if (d.toDateString() === h.toDateString()) return "Hoje";
+  if (d.toDateString() === ontem.toDateString()) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+}
+
 function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const [membros, setMembros] = useState<MembroMin[]>([]);
   const [equipe, setEquipe] = useState<Record<string, string>>({}); // id -> nome de quem respondeu
@@ -452,16 +523,20 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const [sel, setSel] = useLembrar<string | null>("wa-conversa", null);
   useEffect(() => { const p = window.location.hash.replace("#", "").split("/"); if (p[2] === "conversas" && /^[0-9a-f-]{36}$/.test(p[3] || "")) setSel(p[3]); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [busca, setBusca] = useState("");
+  const [filtro, setFiltro] = useState<"tudo" | "nl" | "resp">("tudo");
+  const [aberta, setAberta] = useState(false); // celular: conversa aberta
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
-  const fim = useRef<HTMLDivElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  const tela = useRef<HTMLDivElement>(null);
+  // Ao abrir, a tela de conversas ocupa a janela inteira (como o WhatsApp Web); o resto da página fica acima.
+  useEffect(() => { const el = tela.current; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: "smooth" }); }, []);
 
   async function carregar() {
     const { data } = await supabase.from("wa_mensagens").select("*").order("momento", { ascending: true }).limit(3000);
     const lista = (data as Msg[]) || [];
     setMsgs(lista);
-    // Nome de quem da equipe mandou cada mensagem (Mennandro, Cíntia, Rodrigo…)
     const ids = [...new Set(lista.map((m) => m.enviado_por).filter(Boolean))] as string[];
     if (ids.length) {
       const { data: q } = await supabase.from("membros").select("id,nome").in("id", ids);
@@ -485,15 +560,20 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
     }
     return r;
   }, [msgs]);
-  const lista = membros
-    .filter((m) => !busca.trim() || `${m.nome} ${m.empresa || ""}`.toLowerCase().includes(busca.toLowerCase()))
-    .sort((a, b) => (resumo.get(b.id)?.ultima.momento || "").localeCompare(resumo.get(a.id)?.ultima.momento || ""));
+  const nNl = [...resumo.values()].filter((x) => x.naoLidas > 0).length;
+  const nResp = [...resumo.values()].filter((x) => x.ultima.direcao === "entrada").length;
+  const achou = (m: MembroMin) => !busca.trim() || `${m.nome} ${m.empresa || ""}`.toLowerCase().includes(busca.toLowerCase());
+  const comConversa = membros.filter((m) => resumo.has(m.id) && achou(m)
+      && (filtro === "tudo" || (filtro === "nl" ? resumo.get(m.id)!.naoLidas > 0 : resumo.get(m.id)!.ultima.direcao === "entrada")))
+    .sort((a, b) => resumo.get(b.id)!.ultima.momento.localeCompare(resumo.get(a.id)!.ultima.momento));
+  // Sem conversa ainda: só aparecem na busca, para começar uma conversa nova.
+  const semConversa = busca.trim() && filtro === "tudo" ? membros.filter((m) => !resumo.has(m.id) && achou(m)) : [];
   const atual = membros.find((m) => m.id === sel) || null;
   const conversa = msgs.filter((m) => m.membro_id === sel);
-  const autor = (m: Msg) => { const n = (m.enviado_por && equipe[m.enviado_por]) || ""; return m.origem === "disparo" ? (n ? `Disparo de ${n}` : "Disparo") : m.origem === "externo" ? "Pelo Kommo/celular" : n || "Equipe"; };
+  const autor = (m: Msg) => { const n = (m.enviado_por && equipe[m.enviado_por]) || ""; return m.origem === "disparo" ? (n ? `Disparo · ${n}` : "Disparo") : m.origem === "programada" ? "Mensagem automática" : m.origem === "externo" ? "Pelo Kommo/celular" : n || "Equipe"; };
 
   useEffect(() => {
-    fim.current?.scrollIntoView({ block: "end" });
+    const c = caixa.current; if (c) c.scrollTop = c.scrollHeight;
     const naoLidas = conversa.filter((m) => m.direcao === "entrada" && !m.lida).map((m) => m.id);
     if (naoLidas.length) supabase.from("wa_mensagens").update({ lida: true }).in("id", naoLidas).then(() => {});
   }, [sel, conversa.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -506,53 +586,81 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
     if (r.erro) { setErro(r.erro); return; }
     setTexto(""); carregar();
   }
-
-  const Av = ({ m }: { m: MembroMin }) => m.foto_url ? <img className="wa-av" src={m.foto_url} alt="" /> : <span className="wa-av">{iniciais(m.nome)}</span>;
+  const abrir = (id: string) => { setSel(id); setAberta(true); };
+  const Av = ({ m }: { m: MembroMin }) => m.foto_url ? <img className="waw-av" src={m.foto_url} alt="" /> : <span className="waw-av">{iniciais(m.nome)}</span>;
+  const Item = ({ m }: { m: MembroMin }) => {
+    const r = resumo.get(m.id);
+    return (
+      <button className={`waw-it${sel === m.id ? " on" : ""}${r?.naoLidas ? " nl" : ""}`} onClick={() => abrir(m.id)}>
+        <Av m={m} />
+        <span style={{ minWidth: 0 }}><span className="waw-nome">{m.nome}</span>
+          <span className="waw-prev">{r ? <>{r.ultima.direcao === "saida" && <span className="ck">✓✓ </span>}{r.ultima.direcao === "saida" ? `${autor(r.ultima)}: ` : ""}{r.ultima.texto || (r.ultima.midia_tipo ? `📎 ${r.ultima.midia_tipo}` : "")}</>
+            : m.telefone_whatsapp ? (m.empresa || "Começar conversa") : <span className="sem">sem WhatsApp no cadastro</span>}</span></span>
+        <span className="waw-dir">{r && <time>{quandoLista(r.ultima.momento)}</time>}{r?.naoLidas ? <span className="waw-n">{r.naoLidas}</span> : null}</span>
+      </button>
+    );
+  };
+  let dia = "", ant: Msg | null = null;
   return (
-    <>
-      {msgs.length === 0 && <div style={{ ...ui.aviso, textAlign: "left", padding: 16, fontSize: 14 }}>As mensagens que os membros mandarem para o WhatsApp do Ecossistema aparecem aqui. Você responde por aqui e a resposta sai pelo mesmo número.</div>}
-      <div className="wa-chat">
-        <div className="wa-pessoas">
-          <div style={{ padding: 10, borderBottom: "1px solid var(--p-line)" }}><input style={ui.input} placeholder="Buscar membro" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
-          {lista.map((m) => {
-            const r = resumo.get(m.id);
-            return (
-              <button key={m.id} className={`wa-pessoa${sel === m.id ? " on" : ""}`} onClick={() => setSel(m.id)}>
-                <Av m={m} />
-                <div><strong>{m.nome}</strong><span>{r ? `${r.ultima.direcao === "saida" ? `${autor(r.ultima)}: ` : ""}${r.ultima.texto || (r.ultima.midia_tipo ? `[${r.ultima.midia_tipo}]` : "")}` : m.telefone_whatsapp ? m.empresa || "" : <em style={{ color: "var(--p-danger)", fontStyle: "normal" }}>sem WhatsApp no cadastro</em>}</span></div>
-                {r?.naoLidas ? <span className="wa-nlida">{r.naoLidas}</span> : null}
-              </button>
-            );
-          })}
+    <div className={"waw" + (aberta ? " aberta" : "")} ref={tela}>
+      <style>{WAW}</style>
+      <aside className="waw-lado">
+        <div className="waw-cab"><h2>Conversas</h2></div>
+        <div className="waw-busca">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input placeholder="Pesquisar ou começar uma nova conversa" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
-        <div className="wa-conversa">
-          {!atual ? <div style={{ margin: "auto", color: "var(--p-muted)", padding: 40, textAlign: "center" }}>Escolha um membro para ver a conversa</div> : (
-            <>
-              <div className="wa-topo"><Av m={atual} /><div style={{ flex: 1, minWidth: 0 }}><strong>{atual.nome}</strong><div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{[atual.empresa, atual.telefone_whatsapp ? fone(atual.telefone_whatsapp) : null].filter(Boolean).join(" · ")}{!atual.telefone_whatsapp && <span style={{ color: "var(--p-danger)" }}>{atual.empresa ? " · " : ""}sem WhatsApp no cadastro</span>}</div></div>
-                {onVerPerfil && <button style={{ ...ui.botaoSecundario, padding: "7px 14px", fontSize: 13, whiteSpace: "nowrap" }} onClick={() => onVerPerfil(atual.id)}>Ver perfil</button>}</div>
-              <div className="wa-msgs">
-                {conversa.length === 0 && <div style={{ color: "rgba(233,237,239,.5)", textAlign: "center", marginTop: 40 }}>Nenhuma mensagem com {primeiro(atual.nome)} ainda.</div>}
-                {conversa.map((m) => (
-                  <div key={m.id} className={`wa-bolha${m.direcao === "entrada" ? " in" : ""}`}>
-                    {m.midia_url && m.midia_tipo === "imagem" && <img src={m.midia_url} alt="" />}
-                    {m.midia_url && m.midia_tipo !== "imagem" && <a href={m.midia_url} target="_blank" rel="noopener noreferrer" style={{ color: "#8fd3ff" }}>Abrir {m.midia_tipo}</a>}
-                    {m.texto && <Formatado t={m.texto} />}
-                    <small>{m.direcao === "saida" ? `${autor(m)} · ` : ""}{hora(m.momento)}{m.direcao === "saida" ? (m.status === "lido" ? " ✓✓ lida" : m.status === "entregue" ? " ✓✓" : " ✓") : ""}</small>
+        <div className="waw-fil">
+          <button className={filtro === "tudo" ? "on" : ""} onClick={() => setFiltro("tudo")}>Tudo</button>
+          <button className={filtro === "nl" ? "on" : ""} onClick={() => setFiltro("nl")}>Não lidas{nNl ? <small>{nNl}</small> : null}</button>
+          <button className={filtro === "resp" ? "on" : ""} onClick={() => setFiltro("resp")}>Sem resposta{nResp ? <small>{nResp}</small> : null}</button>
+        </div>
+        <div className="waw-lista">
+          {comConversa.map((m) => <Item key={m.id} m={m} />)}
+          {!comConversa.length && !semConversa.length && <div className="waw-sep">{busca.trim() ? "Ninguém encontrado." : filtro === "tudo" ? "Nenhuma conversa ainda. Pesquise um membro para começar." : "Nada por aqui."}</div>}
+          {semConversa.length > 0 && <><div className="waw-sep">Começar conversa</div>{semConversa.map((m) => <Item key={m.id} m={m} />)}</>}
+        </div>
+      </aside>
+      <section className="waw-main">
+        {!atual ? <div className="waw-vazio"><b>WhatsApp do Ecossistema</b>As mensagens que os membros mandam para o WhatsApp do Ecossistema aparecem aqui. Escolha uma conversa para ler e responder; a resposta sai pelo mesmo número.</div> : (
+          <>
+            <div className="waw-topo">
+              <button className="waw-volta" style={{ marginLeft: 0, border: 0, padding: 0, background: "none" }} aria-label="Voltar" onClick={() => setAberta(false)}>‹</button>
+              <Av m={atual} />
+              <div style={{ minWidth: 0 }}><b>{atual.nome}</b><small>{[atual.empresa, atual.telefone_whatsapp ? fone(atual.telefone_whatsapp) : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ")}</small></div>
+              {onVerPerfil && <button onClick={() => onVerPerfil(atual.id)}>Ver perfil</button>}
+            </div>
+            <div className="waw-msgs" ref={caixa}>
+              {conversa.length === 0 && <div className="waw-dia">Nenhuma mensagem com {primeiro(atual.nome)} ainda</div>}
+              {conversa.map((m) => {
+                const d = diaConversa(m.momento); const sep = d !== dia ? <div className="waw-dia">{d}</div> : null;
+                const seg = !sep && ant && ant.direcao === m.direcao && (m.direcao === "entrada" || autor(ant) === autor(m));
+                dia = d; ant = m;
+                return (
+                  <div key={m.id} style={{ display: "contents" }}>{sep}
+                    <div className={`waw-b ${m.direcao === "entrada" ? "in" : "out"}${seg ? " seg" : ""}`}>
+                      {m.direcao === "saida" && !seg && <span className="waw-quem">{autor(m)}</span>}
+                      {m.midia_url && m.midia_tipo === "imagem" && <img src={m.midia_url} alt="" />}
+                      {m.midia_url && m.midia_tipo !== "imagem" && <a href={m.midia_url} target="_blank" rel="noopener noreferrer">📎 Abrir {m.midia_tipo}</a>}
+                      {m.texto && <Formatado t={m.texto} />}
+                      <span className="waw-h">{hhmm(m.momento)}{m.direcao === "saida" && <span className={m.status === "lido" ? "ck" : ""}>{m.status === "lido" || m.status === "entregue" ? " ✓✓" : " ✓"}</span>}</span>
+                    </div>
                   </div>
-                ))}
-                <div ref={fim} />
-              </div>
-              {erro && <div style={{ ...ui.erro, margin: "8px 10px 0" }}>{erro}</div>}
-              {!atual.telefone_whatsapp && <div style={{ ...ui.aviso, margin: "8px 10px 0", textAlign: "left" }}>{primeiro(atual.nome)} não tem WhatsApp no cadastro. Coloque o número em Membros para conseguir responder.</div>}
-              <div className="wa-envio">
-                <textarea style={{ ...ui.input, minHeight: 44, maxHeight: 140, resize: "vertical" }} placeholder={`Mensagem para ${primeiro(atual.nome)}`} value={texto}
-                  onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }} />
-                <button style={ui.botao} disabled={enviando || !texto.trim() || !atual.telefone_whatsapp} onClick={enviar}>{enviando ? "…" : "Enviar"}</button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </>
+                );
+              })}
+            </div>
+            {erro && <div className="waw-aviso">{erro}</div>}
+            {!atual.telefone_whatsapp && <div className="waw-aviso">{primeiro(atual.nome)} não tem WhatsApp no cadastro. Coloque o número em Gestão de membros para conseguir responder.</div>}
+            <div className="waw-envio">
+              <textarea rows={1} placeholder="Digite uma mensagem" value={texto}
+                onChange={(e) => { setTexto(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }} />
+              <button className="waw-env" aria-label="Enviar" disabled={enviando || !texto.trim() || !atual.telefone_whatsapp} onClick={enviar}>
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z" /></svg></button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   );
 }

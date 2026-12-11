@@ -72,7 +72,7 @@ const CSS = `
 .rv-topo{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;background:#1f2c34;color:#e9edef}
 .rv-av{width:34px;height:34px;border-radius:50%;background:#0b1f12;display:grid;place-items:center;color:#d4a017;font-weight:700;font-size:13px}
 .rv-topo b{display:block;font-size:14.5px}.rv-topo small{color:#8696a0;font-size:12px}
-.rv-chat{flex:1;overflow-y:auto;padding:12px 10px}
+.rv-chat{flex:1;overflow-y:auto;padding:12px 10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='9'/%3E%3Cpath d='M70 14l10 10M80 14L70 24'/%3E%3Crect x='86' y='66' width='18' height='14' rx='3'/%3E%3Cpath d='M18 84c6-8 14-8 20 0M52 60l8 14H44z'/%3E%3Ccircle cx='96' cy='32' r='3'/%3E%3Cpath d='M30 104h22M64 98l12 12'/%3E%3C/svg%3E")}
 .rv-dia{text-align:center;margin-bottom:10px}.rv-dia span{background:#182229;color:#8696a0;font-size:12px;padding:4px 10px;border-radius:8px}
 .rv-bal{background:#202c33;color:#e9edef;border-radius:0 10px 10px 10px;padding:6px 8px 8px;max-width:90%;font-size:14px;line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere}
 .rv-bal img{display:block;width:100%;border-radius:7px;margin-bottom:6px}
@@ -130,7 +130,7 @@ const CSS = `
 .pg-dia{background:var(--p-hover);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-text2);padding:7px 16px;border-top:1px solid var(--p-line)}
 .pg-hora{font-variant-numeric:tabular-nums;font-weight:600}
 .pg-um{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pg-prev{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5;max-height:420px;overflow:auto}
+.pg-prev{white-space:pre-wrap;background:#0b141a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='9'/%3E%3Cpath d='M70 14l10 10M80 14L70 24'/%3E%3Crect x='86' y='66' width='18' height='14' rx='3'/%3E%3Cpath d='M18 84c6-8 14-8 20 0M52 60l8 14H44z'/%3E%3Ccircle cx='96' cy='32' r='3'/%3E%3Cpath d='M30 104h22M64 98l12 12'/%3E%3C/svg%3E");color:#e9edef;border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5;max-height:420px;overflow:auto}
 .pg-sec{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--p-line)}
 .pg-sec > b{font-size:13.5px}
 .pg-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

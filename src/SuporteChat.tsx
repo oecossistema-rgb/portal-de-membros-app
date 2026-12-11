@@ -139,8 +139,8 @@ export function SuporteChat({ nome, secao }: { nome: string; secao: string }) {
 }
 
 const CSS = `
-.sc-bolha{ position:fixed; right:20px; bottom:20px; z-index:70; display:flex; align-items:center; gap:8px; background:var(--p-accent); color:var(--p-on-accent); border:0; border-radius:999px; padding:12px 18px 12px 14px; font:inherit; font-size:14.5px; font-weight:700; cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,.22) }
-.sc-painel{ position:fixed; right:20px; bottom:20px; z-index:70; width:min(390px,calc(100vw - 24px)); height:min(620px,calc(100dvh - 40px)); display:flex; flex-direction:column; background:var(--p-card); border:1px solid var(--p-line); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.28); overflow:hidden }
+.sc-bolha{ position:fixed; right:20px; bottom:20px; z-index:70; display:flex; align-items:center; gap:8px; background:var(--p-accent); color:var(--p-on-accent); border:0; border-radius:999px; padding:12px 18px 12px 14px; font:inherit; font-size:14.5px; font-weight:700; cursor:pointer; box-shadow:var(--shadow-overlay) }
+.sc-painel{ position:fixed; right:20px; bottom:20px; z-index:70; width:min(390px,calc(100vw - 24px)); height:min(620px,calc(100dvh - 40px)); display:flex; flex-direction:column; background:var(--p-card); border:1px solid var(--p-line); border-radius:14px; box-shadow:var(--shadow-overlay); overflow:hidden }
 .sc-painel header{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:14px 16px; background:var(--p-accent); color:var(--p-on-accent) }
 .sc-painel header b{ display:block; font-size:15.5px } .sc-painel header span{ font-size:12.5px; opacity:.85 }
 .sc-x{ background:none; border:0; color:inherit; font-size:24px; line-height:1; cursor:pointer; padding:0 2px }

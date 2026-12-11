@@ -444,7 +444,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
 
   card: {
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",
+    background: "var(--p-card)",
     borderRadius: 10,
     overflow: "hidden",
     border: "1px solid var(--p-line)",
@@ -458,7 +458,7 @@ const styles: Record<string, React.CSSProperties> = {
     // Foto grande, quadrada, ocupando a largura do cartão (dá para reconhecer a pessoa).
     aspectRatio: "1 / 1",
     width: "100%",
-    background: "radial-gradient(120% 120% at 50% 0%, color-mix(in srgb, var(--p-accent) 18%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 60%), var(--p-card2)",
+    background: "var(--surface-card)",
     borderBottom: "1px solid var(--p-line)",
     display: "flex",
     alignItems: "center",
@@ -477,9 +477,9 @@ const styles: Record<string, React.CSSProperties> = {
     width: 120,
     height: 120,
     borderRadius: 10,
-    background: "linear-gradient(145deg,var(--p-line),var(--p-accent-bg))",
+    background: "var(--surface-raised)",
     border: "1px solid var(--p-line2)",
-    boxShadow: "0 0 22px -8px var(--p-accent)",
+    boxShadow: "none",
     color: "var(--p-accent)",
     fontSize: 28,
     fontWeight: 700,
@@ -531,7 +531,7 @@ const styles: Record<string, React.CSSProperties> = {
   perfilBtn: {
     flex: 1,
     border: "1px solid var(--p-line2)",
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",
+    background: "var(--p-card)",
     color: "var(--p-text)",
     padding: "9px 10px",
     borderRadius: 6,
@@ -542,7 +542,7 @@ const styles: Record<string, React.CSSProperties> = {
   whatsappBtn: {
     flex: 1,
     border: 0,
-    background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)",
+    background: "var(--p-accent)",
     color: "var(--p-on-accent)",
     padding: "10px 12px",
     borderRadius: 10,
@@ -581,7 +581,7 @@ const styles: Record<string, React.CSSProperties> = {
 
   modal: {
     position: "relative",
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",
+    background: "var(--p-card)",
     width: "100%",
     maxWidth: 720,
     maxHeight: "calc(100vh - 40px)",
@@ -589,7 +589,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 10,
     padding: "clamp(18px, 4vw, 32px)",
     boxSizing: "border-box",
-    boxShadow: "0 28px 80px rgba(0,0,0,.28)",
+    boxShadow: "var(--shadow-overlay)",
   },
 
   fechar: {
@@ -634,7 +634,7 @@ const styles: Record<string, React.CSSProperties> = {
     height: 168,
     borderRadius: 10,
     flex: "0 0 auto",
-    background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)",
+    background: "var(--p-accent)",
     color: "var(--p-text)",
     display: "flex",
     alignItems: "center",

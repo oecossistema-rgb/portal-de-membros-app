@@ -6,7 +6,7 @@ import { confirmar } from "./confirmar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLembrar } from "./lembrar";
 import { Avatar } from "./Visao";
-import { Abas, Etiqueta, MaisAcoes } from "./Cabecalho";
+import { AcaoTopo, Abas, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, pessoaComErro, erroCampo, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
 import { supabase } from "./supabase";
@@ -219,7 +219,7 @@ export function AdminContratos() {
       <div className="ct-barra">
         <label className="ct-busca"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input aria-label="Buscar membro ou empresa" placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-        <button className="ct-btn forte" style={{ height: 30, padding: "0 12px" }} onClick={() => { setMsg(null); setNovo(""); }}>Novo contrato</button>
+        <AcaoTopo><button style={ui.botao} onClick={() => { setMsg(null); setNovo(""); }}>Novo contrato</button></AcaoTopo>
       </div>
       {pendencias.length > 0 && (
         <div className="ct-pend">
@@ -308,7 +308,7 @@ export function AdminContratos() {
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
                   {podeRenovar && !renovarAgora && <button className="ct-btn" disabled={ocupado === c.id} onClick={renovar}>{ocupado === c.id ? "Lendo o contrato…" : "Renovar"}</button>}
                   {principal && <button className={`ct-btn${renovarAgora || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
-                  <MaisAcoes itens={extras} />
+                  <MaisAcoes itens={extras} pequeno />
                 </div>
               </div>
             );
@@ -663,9 +663,10 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
 
 const CSS_LISTA = `
 .ct-barra{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
-.ct-busca{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:40px;padding:0 13px;border-radius:6px;border:1px solid var(--p-line2);background:color-mix(in srgb,var(--p-text) 3%,transparent);color:var(--p-faint)}
-.ct-busca:focus-within{border-color:var(--p-line2)}
-.ct-busca input{flex:1;border:0;outline:0;background:transparent;color:var(--p-text);font:inherit;font-size:15px}
+.ct-busca{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:var(--control-md);box-sizing:border-box;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--surface-raised);color:var(--text-secondary)}
+.ct-busca:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent)}
+.ct-busca input{flex:1;border:0;outline:0;background:transparent;color:var(--text-primary);font:inherit;font-size:14px}
+.ct-busca input:focus{box-shadow:none !important}
 .ct-pend{border:1px solid var(--p-line);border-radius:10px;background:var(--p-card);padding:6px 14px;margin:0 0 12px}
 .ct-pend-tit{font-size:12px;font-weight:500;color:var(--p-faint);padding:6px 0 4px}
 .ct-pend-tit span{margin-left:4px;color:var(--p-muted)}
@@ -689,14 +690,13 @@ const CSS_LISTA = `
 .ct-vig{font-size:13px;font-variant-numeric:tabular-nums;min-width:0}
 .ct-falta{font-size:12px;margin-top:1px} .t-vencido{color:var(--p-danger)} .t-perto{color:var(--warning)} .t-ok,.t-neutro{color:var(--p-muted)}
 .ct-acoes{display:flex;align-items:center;gap:6px;justify-content:flex-end}
-.ct-btn{height:36px;padding:0 16px;border-radius:6px;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
-.ct-btn:hover{background:var(--p-hover)}
-.ct-btn.forte{background:var(--p-accent);border-color:transparent;color:var(--p-on-accent);font-weight:600}
-.ct-btn.forte:hover{filter:brightness(1.06)}
+.ct-btn{height:var(--control-sm);box-sizing:border-box;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:transparent;color:var(--text-primary);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.ct-btn:hover{border-color:var(--text-secondary);filter:none}
+.ct-btn.forte{}
 @media (max-width:860px){.ct-cab{display:none}.ct-linha{grid-template-columns:1fr auto;row-gap:6px}.ct-sit,.ct-vig{grid-column:1 / 2}.ct-acoes{grid-column:2;grid-row:1}}
 `;
 const CSS_TC = `
-.tc-barra{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);border-bottom:1px solid var(--p-line);background:var(--p-card);box-shadow:0 6px 18px -14px rgba(0,0,0,.35);flex-wrap:wrap}
+.tc-barra{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);border-bottom:1px solid var(--p-line);background:var(--p-card);box-shadow:none;flex-wrap:wrap}
 .tc-voltar{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
 .tc-voltar:hover,.tc-mais:hover{background:var(--p-card2)}
 .tc-nome{font-size:19px;font-weight:750;letter-spacing:-.015em;color:var(--p-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -706,6 +706,6 @@ const CSS_TC = `
 .tc-menu{position:absolute;right:0;top:46px;min-width:240px;background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;box-shadow:var(--p-shadow);padding:6px;z-index:5;display:flex;flex-direction:column}
 .tc-menu button{background:none;border:0;text-align:left;padding:10px 12px;border-radius:10px;font:inherit;font-size:14px;color:var(--p-text);cursor:pointer}
 .tc-menu button:hover{background:var(--p-card2)}
-.tc-guia{font-size:14px;line-height:1.55;color:var(--p-text2);background:color-mix(in srgb,var(--p-accent) 6%,var(--p-card));border:1px solid color-mix(in srgb,var(--p-accent) 25%,transparent);border-left:4px solid var(--p-accent);border-radius:10px;padding:12px 16px;margin:0 0 14px}
+.tc-guia{font-size:14px;line-height:1.55;color:var(--text-primary);background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 16px;margin:0 0 14px}
 @media (max-width:640px){.tc-acoes{margin-left:0;width:100%}.tc-acoes .cta-btn{flex:1}}
 `;

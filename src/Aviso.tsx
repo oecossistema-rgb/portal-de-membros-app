@@ -14,7 +14,7 @@ export function Aviso({ msg, onFechar }: { msg: { tipo: "ok" | "erro"; texto: st
     <div role={erro ? "alert" : "status"} style={{
       position: "fixed", left: 16, right: 16, bottom: 20, zIndex: 80, margin: "0 auto", maxWidth: 640,
       display: "flex", gap: 12, alignItems: "flex-start", padding: "14px 16px", borderRadius: 10,
-      background: "var(--p-card)", boxShadow: "0 10px 30px rgba(0,0,0,.25)",
+      background: "var(--p-card)", boxShadow: "var(--shadow-overlay)",
       border: `1.5px solid ${erro ? "var(--p-danger)" : "var(--p-accent)"}`,
       color: erro ? "var(--p-danger)" : "var(--p-accent-text)", fontSize: 14.5, fontWeight: 600, lineHeight: 1.4,
     }}>

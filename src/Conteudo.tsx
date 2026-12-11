@@ -480,13 +480,13 @@ export function AdminConteudo() {
               {c.tipo === "video" ? "Vídeo" : "Foto"} · {dataBR(c.publicado_em)}{c.categoria ? ` · ${c.categoria}` : ""}{c.origem === "youtube" ? " · do canal" : ""}{c.destaque ? " · ★ Destaque" : ""}{c.exclusivo ? " · Exclusivo" : ""}{!c.ativo ? " · Oculto" : ""}
             </div>
           </div>
-          <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando({ ...c }); }}>Editar</button>
+          <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...c }); }}>Editar</button>
           <MaisAcoes itens={[
             { t: c.destaque ? "Tirar do destaque" : "Colocar em destaque", f: () => alterar(c, { destaque: !c.destaque }) },
             { t: c.exclusivo ? "Liberar para todos (tirar exclusivo)" : "Marcar como exclusivo para membros", f: () => alterar(c, { exclusivo: !c.exclusivo }) },
             { t: c.ativo ? "Ocultar do portal" : "Mostrar no portal", f: () => alterar(c, { ativo: !c.ativo }) },
             { t: "Excluir", f: () => excluir(c), perigo: true },
-          ]} />
+          ]} pequeno />
         </div>
       ))}
       </>}

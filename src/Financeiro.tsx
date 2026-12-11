@@ -30,11 +30,12 @@ export const SITUACAO: Record<Status, { nome: string; cor: string; ajuda: string
 const ORDEM: Status[] = ["inadimplente", "vencido", "a_vencer", "conferir", "aguardando_envio", "aguardando_pagamento", "em_dia", "encerrada"];
 
 const CSS = `
-.fi-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px}
-.fi-kpi{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;padding:14px 16px;cursor:pointer;text-align:left;font-family:inherit;color:var(--p-text)}
-.fi-kpi.on{border-color:var(--p-accent)}
-.fi-kpi small{display:block;font-size:12.5px;color:var(--p-muted);margin-bottom:6px}
-.fi-kpi b{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.fi-kpis{display:grid;grid-template-columns:repeat(var(--mc-cols),minmax(0,1fr));gap:var(--space-4);margin-bottom:var(--space-4)}
+.fi-kpi{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad);cursor:pointer;text-align:left;font-family:inherit;color:var(--text-primary);transition:border-color .15s}
+.fi-kpi:hover{border-color:var(--border-strong);filter:none}
+.fi-kpi.on{border-color:var(--accent)}
+.fi-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
+.fi-kpi b{font-size:32px;line-height:36px;font-weight:600;font-variant-numeric:tabular-nums}
 .fi-tab{width:100%;border-collapse:collapse;font-size:14px}
 .fi-tab th{text-align:left;font-weight:500;font-size:12.5px;color:var(--p-muted);padding:8px 10px;border-bottom:1px solid var(--p-line)}
 .fi-tab td{padding:11px 10px;border-bottom:1px solid var(--p-line);vertical-align:top}

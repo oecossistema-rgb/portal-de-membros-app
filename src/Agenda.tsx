@@ -22,10 +22,10 @@ const C = { tinta: "var(--p-text)", texto: "var(--p-text2)", suave: "var(--p-mut
 
 const CSS = `
 .ag{ text-align:left }
-.ag-hero{ background:radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 20%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 45%), linear-gradient(100deg,var(--p-bg) 0%,var(--p-card) 55%,var(--p-accent-bg) 100%); color:var(--p-text); border-radius:10px; border:1px solid var(--p-line) }
+.ag-hero{ background:var(--surface-card); color:var(--p-text); border-radius:10px; border:1px solid var(--p-line) }
 .ag-hero-in{ padding:26px 26px 24px; display:flex; gap:24px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
-.ag-prox{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:16px 18px; min-width:260px; box-shadow:inset 0 1px 0 rgba(255,255,255,.05) }
-.ag-barra{ background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%); border-bottom:1px solid ${C.borda}; position:sticky; top:60px; z-index:5; border:0; background:var(--p-bg); margin-top:8px }
+.ag-prox{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:16px 18px; min-width:260px; box-shadow:none }
+.ag-barra{ background:var(--p-card); border-bottom:1px solid ${C.borda}; position:sticky; top:60px; z-index:5; border:0; background:var(--p-bg); margin-top:8px }
 .ag-barra-in{ padding:10px 0; display:flex; gap:6px; overflow-x:auto }
 .ag-filtro{ border:1px solid transparent; background:transparent; border-radius:6px; padding:8px 14px; font:inherit; font-size:14px; font-weight:700; color:${C.texto}; cursor:pointer; white-space:nowrap; display:flex; gap:7px; align-items:center }
 .ag-filtro:hover{ background:${C.fundo} }
@@ -34,8 +34,8 @@ const CSS = `
 .ag-mes{ display:flex; align-items:center; gap:12px; margin:26px 0 12px; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:${C.suave} }
 .ag-mes:first-child{ margin-top:0 }
 .ag-mes::after{ content:""; flex:1; height:1px; background:${C.borda} }
-.ag-ev{ display:grid; grid-template-columns:76px 1fr auto; gap:18px; align-items:center; background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%); border:1px solid ${C.borda}; border-radius:10px; box-shadow:var(--p-shadow); padding:14px 18px 14px 14px; margin-bottom:10px; transition:box-shadow .18s ease, transform .18s ease, border-color .18s ease }
-.ag-ev:hover{ box-shadow:0 12px 28px -16px rgba(26,31,43,.28); transform:translateY(-1px) }
+.ag-ev{ display:grid; grid-template-columns:76px 1fr auto; gap:18px; align-items:center; background:var(--p-card); border:1px solid ${C.borda}; border-radius:10px; box-shadow:var(--p-shadow); padding:14px 18px 14px 14px; margin-bottom:10px; transition:box-shadow .18s ease, transform .18s ease, border-color .18s ease }
+.ag-ev:hover{ box-shadow:none; border-color:var(--border-strong); transform:translateY(-1px) }
 .ag-ev.prox{ border-color:${C.oliva}; box-shadow:0 0 0 3px var(--p-accent-bg) }
 .ag-ev.passado .ag-data{ opacity:.7 }
 .ag-ev.com-arte{ grid-template-columns:76px 76px 1fr auto }
@@ -46,7 +46,7 @@ const CSS = `
 .ag-btn2{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:9px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
 .ag-btn2:hover{ background:var(--p-hover) }
 .gal-fundo{ position:fixed; inset:0; background:var(--overlay); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px }
-.gal{ background:var(--p-card); color:var(--p-text); border:1px solid var(--p-line); border-radius:10px; width:min(1180px,100%); height:min(860px,100%); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.35) }
+.gal{ background:var(--p-card); color:var(--p-text); border:1px solid var(--p-line); border-radius:10px; width:min(1180px,100%); height:min(860px,100%); display:flex; flex-direction:column; overflow:hidden; box-shadow:var(--shadow-overlay) }
 .gal-topo{ padding:18px 22px 12px; border-bottom:1px solid var(--p-line); display:flex; flex-direction:column; gap:12px }
 .gal-x{ border:0; background:var(--p-hover); color:var(--p-text); width:34px; height:34px; border-radius:50%; font-size:18px; cursor:pointer; flex:0 0 auto }
 .gal-chips{ display:flex; gap:6px; flex-wrap:wrap }
@@ -54,7 +54,7 @@ const CSS = `
 .gal-chip.on{ background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on-accent); font-weight:600 }
 .gal-corpo{ flex:1; min-height:0; background:var(--paper) }
 .gal-corpo iframe{ width:100%; height:100%; border:0; display:block }
-.ev-video{ position:relative; display:block; width:100%; max-width:440px; aspect-ratio:16/9; margin-top:8px; border:0; padding:0; border-radius:10px; overflow:hidden; background:var(--media-bg); cursor:pointer; box-shadow:0 10px 30px -14px rgba(0,0,0,.45) }
+.ev-video{ position:relative; display:block; width:100%; max-width:440px; aspect-ratio:16/9; margin-top:8px; border:0; padding:0; border-radius:10px; overflow:hidden; background:var(--media-bg); cursor:pointer; box-shadow:none }
 .ev-video video, .ev-video img{ width:100%; height:100%; object-fit:cover; display:block }
 .ev-video img{ animation:ev-ken 14s ease-in-out infinite alternate }
 @keyframes ev-ken{ from{ transform:scale(1) } to{ transform:scale(1.12) } }
@@ -68,7 +68,7 @@ const CSS = `
 .gal-tipos{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--p-hover); border-radius:10px; padding:4px; max-width:420px }
 .gal-tipos button{ display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:transparent; color:var(--p-text2); border-radius:10px; padding:10px 12px; font:inherit; font-size:15px; font-weight:650; cursor:pointer }
 .gal-tipos button span{ font-size:12.5px; font-weight:600; opacity:.6 }
-.gal-tipos button.on{ background:var(--p-accent); color:var(--p-on-accent); box-shadow:0 6px 16px -8px var(--p-accent) }
+.gal-tipos button.on{ background:var(--p-accent); color:var(--p-on-accent); box-shadow:none }
 .gal-tipos button.on span{ opacity:.85 }
 .gal-dias{ display:flex; gap:8px; overflow-x:auto; scrollbar-width:none }
 .gal-dias::-webkit-scrollbar{ display:none }
@@ -100,7 +100,7 @@ const CSS = `
   .gal-grade{ grid-template-columns:repeat(3,1fr); gap:4px } .gal-item{ border-radius:6px } .gal-credito{ font-size:9.5px; left:4px; bottom:4px; padding:1px 6px } .gal-luz-seta{ top:auto; bottom:60px } }
 @media (max-width:640px){ .gal-fundo{ padding:0 } .gal{ border-radius:0; height:100% } }
 .ag-data{ border-radius:10px; background:${C.fundo}; text-align:center; padding:9px 0 8px }
-.ag-btn{ border:0; background:linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%); color:var(--p-on-accent); border-radius:6px; padding:10px 18px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
+.ag-btn{ border:0; background:var(--p-accent); color:var(--p-on-accent); border-radius:6px; padding:10px 18px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
 .ag-btn:hover{ filter:brightness(1.06) }
 .ag-ok{ display:flex; align-items:center; gap:10px; border:1px solid var(--p-line); background:${C.olivaClaro}; color:${C.olivaEsc}; border-radius:10px; padding:8px 12px; font:inherit; cursor:pointer; text-align:left }
 .ag-ok:hover .ag-ok-sub{ text-decoration:underline }

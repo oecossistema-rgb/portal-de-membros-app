@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
-import { Barra3D, Cartao3D, Indicador, Rosca3D } from "./VisaoGeralAdmin";
+import { Barra3D, Cartao3D, Indicador, GRADE_MC, Rosca3D } from "./VisaoGeralAdmin";
 
 type Aba = "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "sistema";
 type Pendencia = { nivel: "erro" | "atencao" | "acao"; tipo?: string; id?: string; aba?: string; titulo: string; quem?: string; desde?: string; detalhe?: string; como?: string };
@@ -86,7 +86,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
   return (
     <main style={ui.largo}>
       {/* Indicadores */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 14, marginBottom: 18 }}>
+      <div style={{ ...GRADE_MC, marginBottom: "var(--space-4)" }}>
         <Indicador rotulo="Situação geral" valor={ok ? "Tudo funcionando" : `${problemas} ${problemas === 1 ? "problema" : "problemas"}`} cor={ok ? VERDE : VERMELHO}
           nota={`${sis.alertas_resolvidos_30d} alerta(s) resolvido(s) em 30 dias`} />
         <Indicador rotulo="WhatsApp do portal" valor={zap === false ? "Desconectado" : zap ? "Conectado" : "Sem dados"} cor={zap === false ? VERMELHO : VERDE} nota="mensagens do portal saem por ele" />
@@ -102,7 +102,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
           </div>
           {!itens.length && <div style={{ fontSize: 14.5, color: VERDE, fontWeight: 600 }}>Nada pendente agora.</div>}
           {itens.map((i, k) => (
-            <div key={k} style={{ borderLeft: `4px solid ${COR[i.nivel]}`, background: `color-mix(in srgb, ${COR[i.nivel]} 7%, transparent)`, borderRadius: 10, padding: "10px 12px", marginBottom: 8, boxShadow: "0 3px 0 color-mix(in srgb, var(--p-line) 80%, transparent)" }}>
+            <div key={k} style={{ borderLeft: `4px solid ${COR[i.nivel]}`, background: `color-mix(in srgb, ${COR[i.nivel]} 7%, transparent)`, borderRadius: 10, padding: "10px 12px", marginBottom: 8, boxShadow: "none" }}>
               <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
                   <div style={{ fontWeight: 650, fontSize: 14 }}>

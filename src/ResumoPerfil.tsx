@@ -31,9 +31,9 @@ const CSS = `
 .rp-wrap{display:flex;flex-direction:column;gap:14px;text-align:left}
 .rp-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .rp-fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
-.rp-card{background:linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%);border:1px solid ${C.borda};border-radius:10px;padding:18px}
+.rp-card{background:var(--p-card);border:1px solid ${C.borda};border-radius:10px;padding:18px}
 .rp-oferta{transition:transform .15s ease, box-shadow .15s ease}
-.rp-oferta:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(26,31,43,.08)}
+.rp-oferta:hover{transform:translateY(-2px);box-shadow:none}
 `;
 
 function Icone({ nome }: { nome: "cal" | "pin" | "alvo" | "tag" | "caixa" | "pessoas" | "seta" | "aperto" | "busca" | "mao" | "estrela" | "sol" }) {
@@ -94,7 +94,7 @@ export function CartaoResumo({ resumo }: { resumo: Resumo }) {
       <style>{CSS}</style>
 
       {/* Destaque: o que é a empresa */}
-      <section style={{ background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 22%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 50%), linear-gradient(135deg,var(--p-card) 0%,var(--p-accent-bg) 100%)", border: "1px solid var(--p-line)", borderRadius: 10, boxShadow: "var(--p-shadow)", padding: "28px 26px", color: "var(--p-text)", position: "relative", overflow: "hidden" }}>
+      <section style={{ background: "var(--surface-card)", border: "1px solid var(--p-line)", borderRadius: 10, boxShadow: "var(--p-shadow)", padding: "28px 26px", color: "var(--p-text)", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", right: -40, top: -40, width: 160, height: 160, borderRadius: "50%", background: "color-mix(in srgb, var(--accent) 18%, transparent)" }} />
         <div style={{ fontSize: 11.5, letterSpacing: 2.5, textTransform: "uppercase", color: C.oliva, fontWeight: 700, marginBottom: 10, position: "relative" }}>Resumo da empresa</div>
         <p style={{ fontSize: 21, lineHeight: 1.35, fontWeight: 700, margin: 0, position: "relative", letterSpacing: -0.2 }}>{r.frase}</p>

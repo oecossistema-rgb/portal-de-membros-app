@@ -44,12 +44,12 @@ export const CSS_V = `
 .pv-grupo.aberto .pv-subs{ display:flex }
 .pv-sub{ height:36px; padding-left:42px; font-size:14px; color:var(--p-text2) } .pv-sub.on{ color:var(--p-text); box-shadow:inset 2px 0 0 var(--p-accent) }
 .pv-acao-topo{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 22px 0 18px; border-radius:8px; border:1px solid color-mix(in srgb, var(--on-media) 8%, transparent); background:var(--surface-card); color:var(--text-primary); font:inherit; font-size:15px; font-weight:500; letter-spacing:-.01em; cursor:pointer; white-space:nowrap; flex:none; transition:transform .15s, box-shadow .15s }
-.pv-acao-topo:hover{ box-shadow:0 6px 18px rgba(0,0,0,.28); transform:translateY(-1px) }
+.pv-acao-topo:hover{ border-color:var(--border-strong) }
 .pv-acao-topo:focus-visible{ outline:2px solid var(--p-accent); outline-offset:2px }
 @media (max-width:640px){ .pv-acao-topo span{ display:none } .pv-acao-topo{ padding:9px 11px } }
 .pv-modo{ display:flex; background:color-mix(in srgb, var(--p-text) 5%, transparent); border-radius:8px; padding:2px; margin:0 0 12px }
 .pv-modo button{ flex:1; height:26px; border:0; background:none; font:inherit; font-size:12.5px; font-weight:500; color:var(--p-muted); border-radius:6px; cursor:pointer; display:inline-flex; justify-content:center; align-items:center; gap:6px }
-.pv-modo button.on{ background:var(--p-card); color:var(--p-text); box-shadow:0 0 0 1px var(--p-line) inset, 0 1px 2px rgba(0,0,0,.08) }
+.pv-modo button.on{ background:var(--p-card); color:var(--p-text); box-shadow:0 0 0 1px var(--border) inset }
 .pv-modo-n{ width:6px; height:6px; border-radius:50%; background:var(--p-accent) }
 .pv-secao{ font-size:11.5px; font-weight:500; color:var(--p-faint); padding:14px 9px 4px }
 .pv-main{ min-width:0; display:flex; flex-direction:column }
@@ -63,22 +63,19 @@ export const CSS_V = `
 .pv-busca input{ flex:1; background:transparent; border:0; outline:0; color:var(--p-text); font:inherit; font-size:13px }
 .pv-kbd{ font-size:10.5px; border:1px solid var(--p-line2); border-radius:4px; padding:0 5px; color:var(--p-faint); line-height:16px }
 .pv-conteudo{ padding:28px 32px 48px; display:flex; flex-direction:column; gap:24px; max-width:1400px; width:100%; margin:0 auto }
-.pv-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); transition:box-shadow .2s, transform .2s }
+.pv-card{ background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:none; transition:border-color .15s }
 .pv-glow{ border-color:var(--p-line) }
-.pv-ops > .pv-card:hover, .op-grid > .pv-card:hover, .pv-kpi[role=button]:hover{ box-shadow:var(--p-shadow-hover); transform:translateY(-2px) }
+.pv-ops > .pv-card:hover, .op-grid > .pv-card:hover, .pv-kpi[role=button]:hover{ border-color:var(--border-strong) }
 .pv-kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
 .pv-meio{ display:grid; grid-template-columns:1fr 330px; gap:20px }
-.pv-destaque{ position:relative; overflow:hidden; padding:28px 30px; display:flex; flex-direction:column; justify-content:center; border:1px solid color-mix(in srgb, var(--p-accent) 35%, var(--p-line)) !important;
-  background: radial-gradient(90% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 26%, transparent) 0%, transparent 55%), linear-gradient(135deg, var(--p-card) 0%, var(--p-card) 55%, var(--p-accent-bg) 100%) !important;
-  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 18px 40px -18px color-mix(in srgb, var(--p-accent) 45%, transparent) }
-.pv-destaque-fundo{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.pv-destaque{ position:relative; overflow:hidden; padding:var(--card-pad); display:flex; flex-direction:column; justify-content:center }
+.pv-destaque-fundo{ display:none }
 .pv-destaque-corpo{ position:relative; display:flex; gap:24px; align-items:center; flex-wrap:wrap }
 .pv-destaque-olho{ font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--p-accent-text) }
-.pv-destaque-cta{ height:44px; padding:0 20px; font-size:15px; box-shadow:0 8px 20px -8px var(--p-accent) }
-.pv-destaque-ok{ display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 18px; border-radius:6px; background:var(--p-accent-bg); color:var(--p-accent-text); font-weight:650; font-size:14.5px }
-.pv-destaque-data{ flex:0 0 auto; width:150px; text-align:center; padding:18px 10px 16px; border-radius:10px; background:var(--p-card);
-  border:1px solid var(--p-line); box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 12px 28px -14px rgba(0,0,0,.35) }
-.pv-destaque-dia{ font-size:54px; font-weight:800; line-height:1; letter-spacing:-2px; color:var(--p-text) }
+.pv-destaque-cta{ }
+.pv-destaque-ok{ display:inline-flex; align-items:center; gap:8px; height:var(--control-md); padding:0 18px; border-radius:6px; background:var(--p-accent-bg); color:var(--p-accent-text); font-weight:650; font-size:14.5px }
+.pv-destaque-data{ flex:0 0 auto; width:150px; text-align:center; padding:18px 10px 16px; border-radius:var(--radius-md); background:var(--surface-raised); border:1px solid var(--border) }
+.pv-destaque-dia{ font-size:54px; font-weight:600; line-height:1; letter-spacing:-2px; color:var(--p-text) }
 .pv-destaque-mes{ font-size:14px; font-weight:700; letter-spacing:.2em; color:var(--p-accent-text); margin-top:4px }
 .pv-destaque-falta{ margin-top:12px; font-size:13px; color:var(--p-text2); padding-top:10px; border-top:1px solid var(--p-line) }
 .pv-destaque-falta strong{ color:var(--p-text); font-size:15px }
@@ -87,16 +84,18 @@ export const CSS_V = `
 .pv-destaque-arte-data{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:var(--p-text2) }
 .pv-destaque-arte-data b{ font-size:15px; color:var(--p-text); letter-spacing:.04em }
 @media (max-width:640px){ .pv-destaque-arte{ width:100% } }
-@media (max-width:640px){ .pv-destaque{ padding:22px 20px } .pv-destaque-data{ width:100%; display:flex; align-items:baseline; justify-content:center; gap:10px; padding:12px } .pv-destaque-dia{ font-size:36px } .pv-destaque-falta{ margin:0; padding:0; border:0 } }
+@media (max-width:640px){ .pv-destaque-data{ width:100%; display:flex; align-items:baseline; justify-content:center; gap:10px; padding:12px } .pv-destaque-dia{ font-size:36px } .pv-destaque-falta{ margin:0; padding:0; border:0 } }
 .pv-ops{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
-.pv-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 18px; border-radius:6px; border:0; background:var(--p-accent); color:var(--p-on-accent); font:inherit; font-weight:600; font-size:14.5px; cursor:pointer; transition:filter .15s, transform .1s }
-.pv-btn:hover{ filter:brightness(1.08) } .pv-btn:active{ transform:scale(.98) }
-.pv-btn2{ display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 16px; border-radius:6px; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); font:inherit; font-size:14px; font-weight:500; cursor:pointer }
-.pv-btn2:hover{ background:var(--p-hover) }
+/* Button do Design System: pv-btn = primary (no máximo 1 por página), pv-btn2 = secondary. */
+.pv-btn{ display:inline-flex; align-items:center; justify-content:center; gap:4px; height:var(--control-md); padding:0 16px; border-radius:var(--radius-sm); border:1px solid var(--accent); background:var(--accent); color:var(--text-on-accent); font:inherit; font-weight:500; font-size:14px; cursor:pointer; transition:background-color .15s, border-color .15s }
+.pv-btn:hover{ background:var(--accent-hover); border-color:var(--accent-hover); filter:none }
+.pv-btn2{ display:inline-flex; align-items:center; justify-content:center; gap:4px; height:var(--control-md); padding:0 16px; border-radius:var(--radius-sm); border:1px solid var(--border-strong); background:transparent; color:var(--text-primary); font:inherit; font-size:14px; font-weight:500; cursor:pointer; transition:border-color .15s }
+.pv-btn2:hover{ border-color:var(--text-secondary); filter:none }
+.pv-btn2.sm{ height:var(--control-sm); padding:0 12px; font-size:13px }
 .pv-link{ color:var(--p-accent-text); font-size:13px; font-weight:600; background:none; border:0; cursor:pointer; font-family:inherit; display:inline-flex; gap:4px; align-items:center }
 .pv-seg{ display:flex; gap:2px; background:var(--p-hover); border:0; border-radius:10px; padding:3px }
 .pv-seg button{ border:0; background:transparent; color:var(--p-text2); font:inherit; font-size:12.5px; font-weight:500; padding:6px 14px; border-radius:8px; cursor:pointer; white-space:nowrap }
-.pv-seg button.on{ background:var(--p-card); color:var(--p-text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04) }
+.pv-seg button.on{ background:var(--p-card); color:var(--p-text); font-weight:600; box-shadow:0 0 0 1px var(--border) inset }
 .pv-chip{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; color:var(--p-accent-text); background:var(--p-accent-bg); border:0; border-radius:4px; padding:3px 9px }
 .pv-logo-led{ display:block; border-radius:50%; box-shadow:0 0 0 1.5px var(--accent), 0 0 10px 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 26px 6px color-mix(in srgb, var(--accent) 32%, transparent); animation:pv-led 3.2s ease-in-out infinite }
 @keyframes pv-led{ 0%,100%{ box-shadow:0 0 0 1.5px var(--accent), 0 0 10px 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 26px 6px color-mix(in srgb, var(--accent) 32%, transparent) } 50%{ box-shadow:0 0 0 1.5px var(--accent), 0 0 14px 3px color-mix(in srgb, var(--accent) 95%, transparent), 0 0 34px 10px color-mix(in srgb, var(--accent) 45%, transparent) } }
@@ -112,7 +111,7 @@ export const CSS_V = `
   .pv-side > div:not(.pv-logo):not(.pv-promo){ display:contents !important } .pv-side .pv-logo, .pv-side .pv-promo, .pv-kbd{ display:none !important } .pv-side{ flex-wrap:nowrap; gap:4px } .pv-grafico{ grid-template-columns:1fr !important }
   .pv-side .pv-logo, .pv-side .pv-promo{ display:none } .pv-item{ width:auto; white-space:nowrap }
   /* Menu do celular: no topo, como abas (traço embaixo da aba atual), no padrão novo. */
-  .pv-side{ gap:2px !important; padding:4px 10px 0 !important; border-right:0; border-bottom:1px solid var(--p-line); background:var(--p-card); box-shadow:0 6px 18px -14px rgba(0,0,0,.35); scrollbar-width:none;
+  .pv-side{ gap:2px !important; padding:4px 10px 0 !important; border-right:0; border-bottom:1px solid var(--p-line); background:var(--p-card); box-shadow:none; scrollbar-width:none;
     -webkit-mask-image:linear-gradient(90deg,var(--media-bg) 0,var(--media-bg) calc(100% - 28px),transparent 100%); mask-image:linear-gradient(90deg,var(--media-bg) 0,var(--media-bg) calc(100% - 28px),transparent 100%) }
   .pv-side::-webkit-scrollbar{ display:none }
   .pv-side::after{ content:""; flex:0 0 24px }
@@ -288,9 +287,9 @@ function Kpi({ icone, valor, rotulo, serie, onClick }: { icone: IconeV; valor: n
     <div className="pv-card pv-glow pv-kpi" role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} title={onClick ? `Ver ${rotulo.toLowerCase()}` : undefined}
       onClick={onClick} onKeyDown={(e) => { if (onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}
       style={{ padding: "16px 16px 14px", display: "flex", alignItems: "center", gap: 14, position: "relative", overflow: "hidden", minHeight: 76, cursor: onClick ? "pointer" : undefined }}>
-      <span style={{ width: 46, height: 46, borderRadius: "50%", background: "radial-gradient(circle at 35% 30%,var(--p-line),var(--p-accent-bg))", border: "1px solid var(--p-line)", color: V.verde, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 18px -6px ${V.verde}` }}><Ic n={icone} t={22} /></span>
+      <span style={{ width: 46, height: 46, borderRadius: "50%", background: "var(--surface-raised)", border: "1px solid var(--p-line)", color: V.verde, display: "flex", alignItems: "center", justifyContent: "center" }}><Ic n={icone} t={22} /></span>
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, letterSpacing: -0.5 }}>{valor}</div>
+        <div style={{ fontSize: 28, fontWeight: 600, lineHeight: 1 }}>{valor}</div>
         <div style={{ fontSize: 12, color: "var(--p-text2)", marginTop: 6 }}>{rotulo}</div>
       </div>
       <svg viewBox="0 0 100 36" preserveAspectRatio="none" style={{ position: "absolute", right: 12, top: 14, width: 74, height: 30 }} aria-hidden="true">
@@ -435,19 +434,13 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
   return (
     <>
       {/* Boas-vindas */}
-      <section className="pv-card" style={{ position: "relative", overflow: "hidden", minHeight: 110, padding: "22px 26px", border: 0,
-        background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 22%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 45%), linear-gradient(100deg,var(--p-bg) 0%,var(--p-card) 55%,var(--p-accent-bg) 100%)" }}>
-        <svg viewBox="0 0 600 140" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0.5 }} aria-hidden="true">
-          {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M${260 + i * 26} 140 L${300 + i * 22} ${30 + (i % 4) * 12} L${330 + i * 22} 140`} fill="none" stroke="var(--p-accent)" strokeOpacity={0.05 + (i % 3) * 0.03} />)}
-          <path d="M470 0 C 520 60, 560 90, 600 100" stroke="var(--p-accent)" strokeOpacity=".5" fill="none" strokeWidth="1.5" />
-        </svg>
+      <section className="pv-card" style={{ padding: "var(--card-pad)" }}>
         <div style={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: -0.6, color: "var(--p-text)" }}>Olá, {primeiro}!</h1>
-            <div style={{ fontSize: 14.5, color: "var(--p-text)", marginTop: 6 }}>Que bom ter você de volta ao Ecossistema Master Business.</div>
-            <div style={{ width: 66, height: 3, borderRadius: 3, background: V.verde, marginTop: 14, boxShadow: `0 0 12px ${V.verde}` }} />
+            <h1 style={{ margin: 0, fontSize: 24, lineHeight: "32px", fontWeight: 600, color: "var(--text-primary)" }}>Olá, {primeiro}!</h1>
+            <div style={{ fontSize: 13, lineHeight: "20px", color: "var(--text-secondary)", marginTop: 2 }}>Que bom ter você de volta ao Ecossistema Master Business.</div>
           </div>
-          <div style={{ fontSize: 21, fontWeight: 700, lineHeight: 1.25, color: "var(--p-text)", textAlign: "left" }}>Conexões que<br /><span style={{ color: V.verde }}>transformam negócios</span></div>
+          <div style={{ fontSize: 18, fontWeight: 600, lineHeight: "26px", color: "var(--text-primary)", textAlign: "left" }}>Conexões que<br /><span style={{ color: V.verde }}>transformam negócios</span></div>
         </div>
       </section>
 
@@ -487,13 +480,13 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
 
               </div>); })}</div> : <div style={{ color: V.suave, fontSize: 13 }}>Nenhum evento agendado.</div>}
           </section>
-          <section className="pv-card pv-glow" style={{ padding: 16, display: "flex", gap: 14, alignItems: "center", background: "radial-gradient(120% 120% at 100% 100%, color-mix(in srgb, var(--p-accent) 18%, transparent), transparent 60%), linear-gradient(180deg,var(--p-card),var(--p-card))" }}>
+          <section className="pv-card pv-glow" style={{ padding: 16, display: "flex", gap: 14, alignItems: "center", background: "var(--surface-card)" }}>
             <span style={{ color: V.verde, filter: `drop-shadow(0 0 8px ${V.verde})` }}><Ic n="foguete" t={34} /></span>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: 14 }}>Expanda suas conexões</div>
               <div style={{ fontSize: 11.5, color: V.suave, marginTop: 2 }}>Faça parte de uma rede de negócios com grandes oportunidades.</div>
             </div>
-            <button className="pv-btn" style={{ padding: "0 14px", height: 32, fontSize: 12.5 }} onClick={() => onIr("membros")}>Explorar <Ic n="seta" t={13} /></button>
+            <button className="pv-btn2 sm" onClick={() => onIr("membros")}>Explorar <Ic n="seta" t={13} /></button>
           </section>
         </div>
       </div>
@@ -506,7 +499,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
             {ofertas.length === 0 && (
               <div className="pv-card" style={{ padding: 20, color: V.suave, gridColumn: "1 / -1", display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ flex: 1, minWidth: 200 }}>Ainda não há ofertas publicadas. Divulgue o seu produto ou serviço para os outros membros.</span>
-                <button className="pv-btn" style={{ padding: "0 14px", height: 34, fontSize: 13 }} onClick={() => onIr("ofertas")}>Publicar oferta <Ic n="seta" t={13} /></button>
+                <button className="pv-btn2 sm" onClick={() => onIr("ofertas")}>Publicar oferta <Ic n="seta" t={13} /></button>
               </div>
             )}
             {ofertas.map((o) => (
@@ -521,7 +514,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
                   </div>
                 </div>
                 <div style={{ fontSize: 12.5, lineHeight: 1.45, color: "var(--p-text)", minHeight: 36 }}>{resumo(o.descricao, 90)}</div>
-                <button className="pv-btn" style={{ marginTop: "auto" }} onClick={(e) => { e.stopPropagation(); onIr("ofertas"); pedirAbrir(`ofertas/${o.id}`); }}>Ver oferta <Ic n="seta" t={13} /></button>
+                <button className="pv-btn2" style={{ marginTop: "auto" }} onClick={(e) => { e.stopPropagation(); onIr("ofertas"); pedirAbrir(`ofertas/${o.id}`); }}>Ver oferta <Ic n="seta" t={13} /></button>
               </article>
             ))}
           </div>
@@ -552,7 +545,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
                     <span style={{ display: "flex", gap: 5, alignItems: "center" }}><Ic n="tag" t={12} />{ROT[o.tipo]}</span>
                   </div>
                   <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-                    <button className="pv-btn" style={{ flex: 1 }} onClick={() => abrirWhatsapp(a.telefone_whatsapp)}><Ic n="aperto" t={16} />Conectar</button>
+                    <button className="pv-btn2" style={{ flex: 1 }} onClick={() => abrirWhatsapp(a.telefone_whatsapp)}><Ic n="aperto" t={16} />Conectar</button>
                     <button onClick={() => onIr("painel")} title="Ver detalhes" style={{ width: 36, height: 36, borderRadius: "50%", border: `1px solid ${V.borda2}`, background: "transparent", color: V.texto, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Ic n="info" t={18} /></button>
                   </div>
                 </article>
@@ -568,7 +561,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
             {atividades.length === 0 && <div style={{ color: V.suave, fontSize: 13 }}>Sem atividades ainda.</div>}
             {atividades.map((a, i) => (
               <div key={i} style={{ display: "flex", gap: 12, alignItems: "center", padding: "7px 0", position: "relative" }}>
-                <span style={{ position: "absolute", left: -24, width: 12, height: 12, borderRadius: "50%", background: V.verde, boxShadow: `0 0 10px ${V.verde}` }} />
+                <span style={{ position: "absolute", left: -24, width: 12, height: 12, borderRadius: "50%", background: V.verde }} />
                 <span style={{ color: "var(--p-text2)" }}><Ic n={a.icone} t={20} /></span>
                 <div><div style={{ fontSize: 13, fontWeight: 700 }}>{a.titulo}</div><div style={{ fontSize: 11.5, color: V.suave }}>{a.sub}</div></div>
               </div>

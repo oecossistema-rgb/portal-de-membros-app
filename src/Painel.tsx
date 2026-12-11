@@ -84,7 +84,7 @@ function KpiOp({ icone, valor, rotulo, ativo, onClick }: { icone: IconeV; valor:
   return (
     <button className={`pv-card pv-glow op-kpi${ativo ? " on" : ""}`} onClick={onClick}
       style={{ padding: "16px", display: "flex", alignItems: "center", gap: 14, minHeight: 76 }}>
-      <span style={{ width: 46, height: 46, borderRadius: "50%", background: "radial-gradient(circle at 35% 30%,var(--p-line),var(--p-accent-bg))", border: "1px solid var(--p-line)", color: V.verde, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 18px -6px ${V.verde}` }}><Ic n={icone} t={22} /></span>
+      <span style={{ width: 46, height: 46, borderRadius: "50%", background: "var(--surface-raised)", border: "1px solid var(--p-line)", color: V.verde, display: "flex", alignItems: "center", justifyContent: "center" }}><Ic n={icone} t={22} /></span>
       <span>
         <span style={{ display: "block", fontSize: 28, fontWeight: 700, lineHeight: 1, letterSpacing: -0.5 }}>{valor}</span>
         <span style={{ display: "block", fontSize: 12, color: "var(--p-text2)", marginTop: 6 }}>{rotulo}</span>
@@ -119,13 +119,13 @@ export function Painel({ nome, oportunidades, salvar, leitura }: { nome: string;
       <style>{CSS}</style>
       {/* Cabeçalho */}
       <section className="pv-card" style={{ position: "relative", overflow: "hidden", padding: "22px 26px", border: 0,
-        background: "radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--p-accent) 22%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 45%), linear-gradient(100deg,var(--p-bg) 0%,var(--p-card) 55%,var(--p-accent-bg) 100%)" }}>
+        background: "var(--surface-card)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
           <div>
             <div style={{ fontSize: 14, letterSpacing: 0, fontWeight: 600, color: V.verde, display: "flex", gap: 8, alignItems: "center" }}><Ic n="raio" t={15} />Oportunidades</div>
             <h1 style={{ margin: "8px 0 6px", fontSize: 30, fontWeight: 600, letterSpacing: -0.6, color: "var(--p-text)" }}>{leitura ? `${primeiro}: ` : primeiro ? `${primeiro}, ` : ""}{ativas.length} conexões com potencial</h1>
             <div style={{ fontSize: 14.5, color: "var(--p-text2)" }}>{leitura ? `Visão da administração: é exatamente o que ${primeiro} vê no painel dele. Só leitura.` : "Cruzamos o seu perfil com os outros membros do Ecossistema. Só você vê esta página."}</div>
-            <div style={{ width: 66, height: 3, borderRadius: 3, background: V.verde, marginTop: 14, boxShadow: `0 0 12px ${V.verde}` }} />
+            <div style={{ width: 66, height: 3, borderRadius: 3, background: V.verde, marginTop: 14 }} />
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
             {[["aperto", conversas, "conversas iniciadas"], ["check", fechados, "negócios fechados"]].map(([ic, v, r]) => (

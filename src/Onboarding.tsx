@@ -362,7 +362,7 @@ function CampoPergunta({ p, resp, alterar, destacado, enviando, onArquivo, autoF
       <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginTop: 6 }}>
         {url ? (
           <img src={url} alt={p.campo === "logo_url" ? "Logo enviada" : "Foto enviada"}
-            style={{ width: 96, height: 96, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: p.campo === "logo_url" ? 12 : "50%", background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line)" }} />
+            style={{ width: 96, height: 96, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: p.campo === "logo_url" ? 12 : "50%", background: "var(--p-card)", border: "1px solid var(--p-line)" }} />
         ) : (
           <div style={{ width: 96, height: 96, borderRadius: 10, border: "1.5px dashed var(--p-line)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--p-muted)" }}>sem imagem</div>
         )}
@@ -383,7 +383,7 @@ export function LinhaResposta({ p, resp, destacado }: { p: Pergunta; resp: Respo
     <div style={{ padding: "8px 0", borderRadius: 6, background: destacado ? "color-mix(in srgb, var(--danger) 8%, transparent)" : "transparent" }}>
       <div style={{ fontSize: 13, color: "var(--p-muted)", fontWeight: 600 }}>{p.n}. {p.texto}</div>
       {p.tipo === "arquivo" ? (
-        texto ? <img src={texto} alt="" style={{ marginTop: 6, width: 72, height: 72, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: 10, border: "1px solid var(--p-line)", background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)" }} />
+        texto ? <img src={texto} alt="" style={{ marginTop: 6, width: 72, height: 72, objectFit: p.campo === "logo_url" ? "contain" : "cover", borderRadius: 10, border: "1px solid var(--p-line)", background: "var(--p-card)" }} />
           : <div style={{ fontSize: 14, color: "var(--p-danger)" }}>Não enviada</div>
       ) : (
         <div style={{ fontSize: 15, color: texto ? "var(--p-text)" : "var(--p-faint)", whiteSpace: "pre-wrap", marginTop: 2 }}>{texto || "Sem resposta"}</div>

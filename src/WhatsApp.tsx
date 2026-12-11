@@ -499,7 +499,7 @@ const WAW = `
 .waw-clip{ width:44px; height:44px; border-radius:50%; border:0; background:transparent; color:var(--text-secondary); display:grid; place-items:center; cursor:pointer; flex:none }
 .waw-clip:hover{ background:var(--border) } .waw-clip:disabled{ opacity:.4; cursor:default }
 .waw-clip svg{ width:23px; height:23px }
-.waw-menu{ position:absolute; bottom:54px; left:0; background:var(--surface-card); border-radius:12px; padding:8px; box-shadow:0 8px 24px rgba(0,0,0,.4); z-index:5; min-width:190px }
+.waw-menu{ position:absolute; bottom:54px; left:0; background:var(--surface-card); border-radius:12px; padding:8px; box-shadow:var(--shadow-overlay); z-index:5; min-width:190px }
 .waw-menu button{ display:flex; align-items:center; gap:12px; width:100%; border:0; background:transparent; color:var(--text-primary); padding:9px 10px; border-radius:8px; font:inherit; font-size:15px; cursor:pointer; text-align:left }
 .waw-menu button:hover{ background:var(--surface-raised) }
 .waw-menu i{ font-style:normal; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:15px }

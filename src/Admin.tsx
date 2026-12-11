@@ -21,7 +21,7 @@ import { PainelAdmin } from "./PainelAdmin";
 import { VisaoGeralAdmin } from "./VisaoGeralAdmin";
 import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
-import { Abas, Cabecalho, MaisAcoes } from "./Cabecalho";
+import { Abas, Cabecalho, MaisAcoes, AcaoTopo } from "./Cabecalho";
 
 type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda";
 
@@ -329,13 +329,15 @@ function AdminMembros() {
     <main style={ui.largo}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
         <input style={{ ...ui.input, flex: "1 1 260px" }} placeholder="Buscar por nome, e-mail ou empresa..." value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setEditando({ ...MEMBRO_VAZIO }); }}>+ Novo membro</button>
+      </div>
+      <AcaoTopo>
+        <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setEditando({ ...MEMBRO_VAZIO }); }}>Novo membro</button>
         <MaisAcoes itens={[
           { t: gerandoLote || "Gerar resumos pendentes (IA)", f: gerarPendentes, desligado: !!gerandoLote },
           { t: gerandoLote ? "Aguarde..." : "Gerar oportunidades (IA)", f: gerarOportunidades, desligado: !!gerandoLote },
           { t: baixando ? "Gerando planilha..." : "Baixar planilha (Excel)", f: baixarPlanilha, desligado: baixando },
         ]} />
-      </div>
+      </AcaoTopo>
       {aAprovar > 0 && <div style={{ ...ui.aviso, textAlign: "left", padding: "12px 16px", marginBottom: 12, borderColor: "var(--p-line)", background: "color-mix(in srgb, var(--warning) 8%, transparent)" }}>
         <strong>{aAprovar}</strong> resumo(s) aguardando sua aprovação. Abra o membro em "Onboarding" para revisar.
       </div>}
@@ -349,7 +351,7 @@ function AdminMembros() {
               <div style={{ fontWeight: 700, color: "var(--p-text)" }}>
                 {m.nome || "Sem nome"}
                 {m.equipe ? <span style={{ ...chip, background: "var(--accent)", color: "var(--p-text)" }}>Equipe</span>
-                  : m.is_admin && <span style={{ ...chip, background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)", color: "var(--p-text)" }}>Membro + admin</span>}
+                  : m.is_admin && <span style={{ ...chip, background: "var(--p-accent)", color: "var(--p-text)" }}>Membro + admin</span>}
                 {!m.ativo && <span style={{ ...chip, background: "var(--p-hover)", color: "var(--p-muted)" }}>Inativo</span>}
               </div>
               <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 2 }}>
@@ -368,11 +370,11 @@ function AdminMembros() {
               )}
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando({ ...m }); }}>Editar</button>
+              <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...m }); }}>Editar</button>
               <MaisAcoes itens={[
                 { t: "Onboarding e resumo do perfil", f: () => { setAbaOnb("resumo"); setVendoOnboarding(m); } },
                 { t: "Excluir membro", f: () => excluir(m), perigo: true },
-              ]} />
+              ]} pequeno />
             </div>
           </div>
         ))
@@ -578,9 +580,9 @@ function AdminEventos() {
 
   return (
     <main style={ui.largo}>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>
-        <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setEditando({ ...EVENTO_VAZIO }); }}>+ Novo evento</button>
-      </div>
+      <AcaoTopo>
+        <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setEditando({ ...EVENTO_VAZIO }); }}>Novo evento</button>
+      </AcaoTopo>
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
       {eventos.map((e) => (
         <div key={e.id} style={{ ...ui.cartao, padding: "14px 18px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", opacity: e.ativo ? 1 : 0.55 }}>
@@ -596,16 +598,12 @@ function AdminEventos() {
           {(() => { const st = situacaoVagas(e, totais[e.id] || 0, filas[e.id] || 0); return st
             ? <div style={{ fontSize: 13, fontWeight: 700, color: st.cor }}>{st.texto}</div>
             : <div style={{ fontSize: 13, fontWeight: 700, color: "var(--p-accent)" }}>{totais[e.id] || 0} confirmados</div>; })()}
-          {e.ativo && e.vagas && e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date() && (
-            <button style={ui.botaoSecundario} onClick={() => abrirAgora(e)}>Abrir agora</button>
-          )}
-          {!!e.galeria?.dias?.length && (
-            <button style={ui.botaoSecundario} onClick={() => atualizarGaleria(e)} disabled={!!indexando} title="Lê de novo as pastas do Drive (fotos e vídeos)">
-              {indexando === e.id ? "Lendo o Drive..." : "Atualizar galeria"}
-            </button>
-          )}
-          <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEditando({ ...e }); }}>Editar</button>
-          <button style={{ ...ui.botaoSecundario, color: "var(--p-danger)" }} onClick={() => excluirEvento(e)}>Excluir</button>
+          <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...e }); }}>Editar</button>
+          <MaisAcoes itens={[
+            ...(e.ativo && e.vagas && e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date() ? [{ t: "Abrir inscrições agora", f: () => abrirAgora(e) }] : []),
+            ...(e.galeria?.dias?.length ? [{ t: indexando === e.id ? "Lendo o Drive..." : "Atualizar galeria", f: () => atualizarGaleria(e), desligado: !!indexando }] : []),
+            { t: "Excluir evento", f: () => excluirEvento(e), perigo: true },
+          ]} pequeno />
         </div>
       ))}
 
@@ -812,7 +810,7 @@ const chip: CSSProperties = { fontSize: 11, fontWeight: 700, padding: "2px 8px",
 function Modal({ titulo, onFechar, children, largura = 460 }: { titulo: string; onFechar: () => void; children: React.ReactNode; largura?: number }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "var(--overlay)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }}>
-      <div style={{ background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", borderRadius: 10, padding: "28px 24px", maxWidth: largura, width: "100%", maxHeight: "90vh", overflowY: "auto", position: "relative" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "28px 24px", maxWidth: largura, width: "100%", maxHeight: "90vh", overflowY: "auto", position: "relative" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <button onClick={onFechar} aria-label="Fechar" style={{ position: "absolute", top: 12, right: 14, border: "none", background: "none", fontSize: 26, color: "var(--p-muted)", cursor: "pointer" }}>×</button>
         <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 18px", color: "var(--p-text)" }}>{titulo}</h2>
         {children}

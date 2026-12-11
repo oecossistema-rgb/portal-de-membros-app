@@ -482,7 +482,7 @@ function CampoEntrada({ id, rotulo, icone, dica, erro, children, primeiro }: { i
 }
 const CSS_ENTRADA = `
   .campo-icone { width: 30px; height: 30px; border-radius:10px; display: inline-flex; align-items: center; justify-content: center; color: var(--on-media); flex: none;
-    background: linear-gradient(180deg, var(--success) 0%, var(--success) 55%, var(--success) 100%);
+    background: var(--success);
     box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--success) 35%, transparent); }
   .campo-entrada input { width: 100%; height: 52px; padding: 0 16px; border-radius:10px; font-size: 16px; box-sizing: border-box; outline: none; font-family: inherit;
     background: var(--p-field); color: var(--p-text); border: 1.5px solid var(--p-line2); box-shadow: 0 1px 2px rgba(0,0,0,.04) inset; transition: border-color .15s, box-shadow .15s; }
@@ -494,7 +494,7 @@ const CSS_ENTRADA = `
   .campo-entrada input::placeholder { color: var(--p-faint); }
   .campo-entrada input:focus { border-color: var(--p-accent) !important; box-shadow: 0 0 0 4px var(--p-accent-bg); }
   .campo-entrada.com-erro input, .campo-entrada.com-erro input:focus { border-color: var(--p-danger) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-danger) 14%, transparent); }
-  .campo-entrada.com-erro .campo-icone { background: linear-gradient(180deg, var(--danger) 0%, var(--danger) 60%, var(--danger) 100%); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--danger) 30%, transparent); }
+  .campo-entrada.com-erro .campo-icone { background: var(--danger); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--danger) 30%, transparent); }
 `;
 
 // Campo de senha com o "olhinho" para mostrar/esconder o que foi digitado.
@@ -1193,7 +1193,7 @@ function PortalConteudo({ membro, onSair }) {
 const S = {
 
   grupoLabel:{fontSize:12,fontWeight:700,letterSpacing:1.5,textTransform:"uppercase",color:"var(--p-accent)",marginBottom:14},
-  entregaCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius: 10,marginBottom:12,overflow:"hidden"},
+  entregaCard:{background:"var(--p-card)",border:"1px solid var(--p-line)",borderRadius: 10,marginBottom:12,overflow:"hidden"},
   entregaHead:{display:"flex",alignItems:"center",gap:16,width:"100%",padding:"20px 22px",background:"none",border:"none",cursor:"pointer",textAlign:"left",fontFamily:"inherit"},
   entregaNumero:{fontSize:15,fontWeight:800,color:"var(--p-accent)",minWidth:28},
   entregaHeadTexto:{flex:1,display:"flex",flexDirection:"column",gap:3},
@@ -1206,12 +1206,12 @@ const S = {
   fecho:{textAlign:"center",fontSize:16,fontWeight:600,color:"var(--p-muted)",fontStyle:"italic",margin:"36px 0 8px"},
   blocoTexto:{marginBottom:24}, paragrafo:{fontSize:15,lineHeight:1.7,color:"var(--p-text2)",margin:"0 0 14px"},
   vmvGrid:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12},
-  vmvCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius: 10,padding:"20px 22px",marginBottom:12},
+  vmvCard:{background:"var(--p-card)",border:"1px solid var(--p-line)",borderRadius: 10,padding:"20px 22px",marginBottom:12},
   vmvLabel:{fontSize:12,fontWeight:700,letterSpacing:1.5,textTransform:"uppercase",color:"var(--p-accent)",marginBottom:10},
   vmvTexto:{fontSize:14.5,lineHeight:1.6,color:"var(--p-text2)",margin:0}, valoresRow:{display:"flex",flexWrap:"wrap",gap:8},
   valorChip:{fontSize:13,fontWeight:700,color:"var(--p-accent)",background:"color-mix(in srgb, var(--p-accent) 12%, transparent)",border:"1px solid color-mix(in srgb, var(--p-accent) 28%, transparent)",padding:"6px 14px",borderRadius: 6},
   mandamentoFrase:{fontSize:15,fontWeight:600,fontStyle:"italic",color:"var(--p-text)",borderLeft:"3px solid var(--p-accent)",paddingLeft:14,marginTop:6},
-  regraCard:{background:"linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)",border:"1px solid var(--p-line)",borderRadius: 10,padding:"20px 22px",marginBottom:12},
+  regraCard:{background:"var(--p-card)",border:"1px solid var(--p-line)",borderRadius: 10,padding:"20px 22px",marginBottom:12},
   regraHead:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:10,flexWrap:"wrap"},
   regraTitulo:{fontSize:16,fontWeight:800,color:"var(--p-text)"}, regraChip:{fontSize:11,fontWeight:700,padding:"4px 10px",borderRadius: 6,whiteSpace:"nowrap"},
   regraTexto:{fontSize:14.5,lineHeight:1.65,color:"var(--p-text2)",margin:"0 0 6px"},
@@ -1266,7 +1266,7 @@ const S = {
     fontFamily: "'Inter', system-ui, sans-serif",
   },
   loginCard: {
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line)", borderRadius: 10, padding: "40px 34px", color: "var(--p-text)",
+    background: "var(--p-card)", border: "1px solid var(--p-line)", borderRadius: 10, padding: "40px 34px", color: "var(--p-text)",
     maxWidth: 400, width: "100%", boxShadow: "var(--p-shadow-hover)",
   },
   loginEyebrow: {
@@ -1324,7 +1324,7 @@ const S = {
   cardDia: { color: "var(--text-secondary)" },
   cardAcao: { flexShrink: 0 },
   ctaBtn: {
-    background: "linear-gradient(180deg,var(--p-accent) 0%,var(--p-accent) 100%)", color: "var(--p-on-accent)", border: "none", borderRadius: 10,
+    background: "var(--p-accent)", color: "var(--p-on-accent)", border: "none", borderRadius: 10,
     padding: "11px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer",
     transition: "background .15s",
   },
@@ -1348,7 +1348,7 @@ const S = {
     padding: 20, zIndex: 50, backdropFilter: "blur(3px)",
   },
   modal: {
-    background: "linear-gradient(180deg,var(--p-card) 0%,var(--p-card) 100%)", border: "1px solid var(--p-line2)", color: "var(--p-text)", borderRadius: 10, padding: "32px 28px",
+    background: "var(--p-card)", border: "1px solid var(--p-line2)", color: "var(--p-text)", borderRadius: 10, padding: "32px 28px",
     maxWidth: 420, width: "100%", position: "relative",
     boxShadow: "var(--p-shadow-hover)",
   },
@@ -1380,10 +1380,10 @@ const CSS = `
   .filtro-btn:hover { border-color: var(--accent); }
   .cta-btn:hover { filter: brightness(1.06); }
   .sair-btn:hover { border-color: var(--accent); color: color-mix(in srgb, var(--accent) 45%, transparent); }
-  .evento-card:hover { box-shadow: 0 8px 24px rgba(26,31,43,.08); transform: translateY(-1px); }
+  .evento-card:hover { box-shadow: none; transform: translateY(-1px); }
   input:focus, textarea:focus, select:focus { border-color: var(--p-accent) !important; }
   .faixa-vercomo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:10px 14px; border-radius:10px;
-    background: linear-gradient(90deg,var(--success),var(--success)); color:var(--on-media); font-size:14px; box-shadow:0 8px 20px -10px color-mix(in srgb, var(--success) 70%, transparent) }
+    background: var(--success); color:var(--on-media); font-size:14px; box-shadow:none }
   .faixa-vercomo button { border:1px solid color-mix(in srgb, var(--on-media) 55%, transparent); background:color-mix(in srgb, var(--on-media) 12%, transparent); color:var(--on-media); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
   .faixa-vercomo button:hover { background:color-mix(in srgb, var(--on-media) 22%, transparent) }
   @media (max-width: 640px) {

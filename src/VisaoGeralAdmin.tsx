@@ -24,35 +24,47 @@ export function Cartao3D({ titulo, sub, aba, onIr, children }: { titulo: string;
   const [hover, setHover] = useState(false);
   return (
     <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClick={() => aba && onIr(aba)}
-      style={{ background: "var(--p-card)", border: `1px solid ${hover && aba ? "var(--p-line2)" : "var(--p-line)"}`, borderRadius: 10, padding: "20px 20px 16px", cursor: aba ? "pointer" : "default", color: "var(--p-text)",
-        boxShadow: "var(--p-shadow)", transition: "border-color .15s" }}>
+      style={{ background: "var(--surface-card)", border: `1px solid ${hover && aba ? "var(--border-strong)" : "var(--border)"}`, borderRadius: "var(--radius-md)", padding: "var(--card-pad)", cursor: aba ? "pointer" : "default", color: "var(--text-primary)",
+        boxShadow: "none", transition: "border-color .15s" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 6 }}>
         <div>
-          <div style={{ fontWeight: 600, fontSize: 16 }}>{titulo}</div>
-          {sub && <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{sub}</div>}
+          <div style={{ fontWeight: 600, fontSize: 18, lineHeight: "26px" }}>{titulo}</div>
+          {sub && <div style={{ fontSize: 13, lineHeight: "20px", color: "var(--text-secondary)" }}>{sub}</div>}
         </div>
-        {aba && <span style={{ fontSize: 13.5, color: "var(--p-accent-text)", fontWeight: 600, whiteSpace: "nowrap" }}>Abrir →</span>}
+        {aba && <span style={{ fontSize: 13, color: "var(--accent-text)", fontWeight: 500, whiteSpace: "nowrap" }}>Abrir →</span>}
       </div>
       {children}
     </div>
   );
 }
 
-export function Indicador({ rotulo, valor, de, cor = "var(--p-accent)", onClick, nota }: { rotulo: string; valor: number | string; de?: number; cor?: string; onClick?: () => void; nota?: string }) {
+// Card de número (MetricCard do Design System): mesma caixa do Card, sem faixa lateral; rótulo 12px, número 32px/600, contexto 13px.
+// "cor" ficou só por compatibilidade com as telas que já passam uma cor: o card não usa mais faixa colorida.
+export function Indicador({ rotulo, valor, de, onClick, nota }: { rotulo: string; valor: number | string; de?: number; cor?: string; onClick?: () => void; nota?: string }) {
   const pct = de && typeof valor === "number" ? Math.round((valor / Math.max(de, 1)) * 100) : null;
   return (
-    <div onClick={onClick} style={{ cursor: onClick ? "pointer" : "default", borderRadius: 10, padding: "18px 20px", color: "var(--p-text)", position: "relative", overflow: "hidden",
-      background: "var(--p-card)", border: "1px solid var(--p-line)", boxShadow: "var(--p-shadow)" }}>
-      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: cor }} />
-      <div style={{ fontSize: 13.5, color: "var(--p-muted)", fontWeight: 500 }}>{rotulo}</div>
-      <div style={{ fontSize: typeof valor === "string" ? 24 : 34, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.1, marginTop: 6, fontVariantNumeric: "tabular-nums" }}>
-        {valor}{de !== undefined && <span style={{ fontSize: 15, fontWeight: 500, color: "var(--p-muted)" }}> de {de}</span>}
+    <div onClick={onClick} className={"mc" + (onClick ? " mc-click" : "")}>
+      <style>{CSS_MC}</style>
+      <div className="mc-rot">{rotulo}</div>
+      <div className={"mc-num" + (typeof valor === "string" ? " txt" : "")}>
+        {valor}{de !== undefined && <span className="mc-de"> de {de}</span>}
       </div>
-      {pct !== null && <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 4 }}>{pct}%</div>}
-      {nota && <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 4 }}>{nota}</div>}
+      {pct !== null && <div className="mc-ctx">{pct}%</div>}
+      {nota && <div className="mc-ctx">{nota}</div>}
     </div>
   );
 }
+const CSS_MC = `
+.mc{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad);color:var(--text-primary);min-width:0;transition:border-color .15s}
+.mc-click{cursor:pointer}.mc-click:hover{border-color:var(--border-strong)}
+.mc-rot{font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary)}
+.mc-num{font-size:32px;line-height:36px;font-weight:600;margin-top:8px;font-variant-numeric:tabular-nums}
+.mc-num.txt{font-size:18px;line-height:26px}
+.mc-de{font-size:13px;font-weight:400;color:var(--text-secondary)}
+.mc-ctx{font-size:13px;line-height:20px;color:var(--text-secondary);margin-top:4px}
+`;
+/* Grade de cards de número: 4 por linha no computador e 2 no celular e no tablet. */
+export const GRADE_MC: import("react").CSSProperties = { display: "grid", gridTemplateColumns: "repeat(var(--mc-cols), minmax(0,1fr))", gap: "var(--space-4)" };
 
 // Barras horizontais com profundidade (face da frente, de cima e da ponta). Em HTML para o texto ficar legível no celular.
 // Uma barra com profundidade 3D (usada nas listas de barras daqui e da Saúde do sistema).
@@ -185,7 +197,7 @@ export function VisaoGeralAdmin({ onIr }: { onIr: (a: Aba) => void }) {
 
   return (
     <main style={ui.largo}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 14, marginBottom: 18 }}>
+      <div style={{ ...GRADE_MC, marginBottom: "var(--space-4)" }}>
         <Indicador rotulo="Membros ativos" valor={f.ativos} onClick={() => onIr("membros")} />
         <Indicador rotulo="Criaram a senha do portal" valor={f.com_senha} de={f.ativos} cor="var(--p-accent)" onClick={() => onIr("membros")} />
         <Indicador rotulo="Entraram nos últimos 30 dias" valor={f.acessaram_30d} de={f.ativos} cor="var(--p-gold)" onClick={() => onIr("membros")} />

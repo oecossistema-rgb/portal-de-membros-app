@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { confirmar } from "./confirmar";
+import { MaisAcoes } from "./Cabecalho";
 
 type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean; evento_id?: string | null };
 type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null; individual?: "inscritos" | "todos" | null; reprogramado_para?: string | null; reprogramado_por?: string | null };
@@ -140,20 +141,23 @@ const CSS = `
 @media (max-width:860px){.rv-corpo{grid-template-columns:1fr}}
 .pg-alvo{ outline:2px solid var(--warning); outline-offset:4px; border-radius:10px; animation:pgAlvo 1.2s ease 3 }
 @keyframes pgAlvo{ 50%{ outline-color:transparent } }
-.pg-aviso{background:var(--p-card);border:1px solid var(--p-line);border-left:3px solid var(--p-accent);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13.5px;color:var(--p-text2);line-height:1.5}
-.pg-vis{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--p-line)}
-.pg-vis button{border:0;background:transparent;padding:9px 14px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;color:var(--p-muted);border-bottom:2px solid transparent;margin-bottom:-1px}
-.pg-vis button.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
+.pg-aviso{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 16px;margin-bottom:16px;font-size:13.5px;color:var(--p-text2);line-height:1.5}
+/* Mesmas abas contornadas do componente Tabs do Design System. */
+.pg-vis{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none;padding:4px 3px}
+.pg-vis button{box-sizing:border-box;height:34px;padding:0 14px;border-radius:8px;background:transparent;border:1px solid var(--border);font:inherit;font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;white-space:nowrap;flex:none;transition:border-color .15s,color .15s,box-shadow .15s}
+.pg-vis button:hover{border-color:var(--border-strong);color:var(--text-primary);filter:none}
+.pg-vis button.on,.pg-vis button:focus-visible{border-color:var(--accent);color:var(--text-primary);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);outline:none}
+:root[data-tema="claro"] .pg-vis button.on,:root[data-tema="claro"] .pg-vis button:focus-visible{border-color:var(--accent-text)}
 .pg-res{display:flex;gap:20px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--p-text2);margin-bottom:14px}
 .pg-res b{color:var(--p-text);font-variant-numeric:tabular-nums}
 .pg-res .pg-dir{margin-left:auto;display:flex;gap:8px;align-items:center}
 .pg-m{color:var(--p-muted);font-size:12.5px}
 .pg-falta{color:var(--p-danger);font-size:12.5px}
-.pg-b{display:flex;gap:6px;justify-content:flex-end}
-.pg-btn{min-height:32px;padding:0 12px;border-radius:6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);white-space:nowrap}
-.pg-btn:hover{background:var(--p-hover)}
-.pg-btn.pri{background:var(--p-accent);border-color:var(--p-accent);color:var(--p-on-accent)}
-.pg-btn.pri:hover{filter:brightness(1.08)}
+.pg-b{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.pg-btn{min-height:var(--control-sm);box-sizing:border-box;padding:0 12px;border-radius:var(--radius-sm);font:inherit;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border-strong);background:transparent;color:var(--text-primary);white-space:nowrap;transition:border-color .15s}
+.pg-btn:hover{border-color:var(--text-secondary);filter:none}
+.pg-btn.pri{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
+.pg-btn.pri:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
 .pg-btn:disabled{opacity:.45;cursor:default}
 .pg-sw{border:1px solid var(--p-line2);background:var(--p-card);border-radius:6px;min-height:32px;padding:0 10px;font:inherit;font-size:13px;cursor:pointer;color:var(--p-text);display:inline-flex;align-items:center;gap:6px}
 .pg-sw.on{border-color:var(--p-accent);color:var(--p-accent-text);background:var(--p-accent-bg)}
@@ -406,11 +410,11 @@ export function Programadas() {
   const Acoes = ({ e, m, i }: { e: Evento; m: Modelo; i: ReturnType<typeof info> }) => (
     <div className="pg-b">
       <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
-      {!i.a?.enviado_em && <button className="pg-btn" title="Tirar esta mensagem do fluxo deste evento" onClick={() => excluir(e, m)}>Excluir</button>}
       {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
-      {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn pri" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
+      {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
         {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar agora" : "Enviar agora"}</button>}
       {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou || !!i.a?.reprogramado_para) && <button className="pg-btn" disabled={i.falta.length > 0} onClick={() => abrirProgramar(e, m, i)}>{i.a?.reprogramado_para && new Date(i.a.reprogramado_para) > new Date() ? "Mudar horário" : "Programar"}</button>}
+      {!i.a?.enviado_em && <MaisAcoes pequeno itens={[{ t: "Excluir do fluxo deste evento", f: () => excluir(e, m), perigo: true }]} />}
     </div>
   );
   const Detalhes = ({ m, i }: { m: Modelo; i: ReturnType<typeof info> }) => (
@@ -455,7 +459,7 @@ export function Programadas() {
                 <small>{[e.quando, e.dia_semana, horario(e)].filter(Boolean).join(" · ")} · {plural(n, "inscrito", "inscritos")}{e.vagas ? ` de ${e.vagas} vagas` : ""}{naFila[e.id] ? <b style={{ color: "var(--p-warn)" }}> · {naFila[e.id]} na fila de espera</b> : e.vagas ? " · fila vazia" : ""}</small></div>
               <div style={{ display: "flex", gap: 12, alignItems: "center", flex: "none" }}>
                 {e.fluxo_no_ar_em ? <span className="pg-noar on">● Fluxo no ar</span> : <span className="pg-noar">{pend ? `Fora do ar · ${pend} para aprovar` : "Fora do ar"}</span>}
-                {ms.length > 0 && <button className={"pg-btn" + (e.fluxo_no_ar_em ? "" : " pri")} onClick={(ev) => { ev.stopPropagation(); revisar(e); }}>{e.fluxo_no_ar_em ? "Ver como chega" : "Revisar e aprovar"}</button>}
+                {ms.length > 0 && <button className="pg-btn" onClick={(ev) => { ev.stopPropagation(); revisar(e); }}>{e.fluxo_no_ar_em ? "Ver como chega" : "Revisar e aprovar"}</button>}
                 <span className="pg-m">{aberto === e.id ? "▴" : "▾"}</span>
               </div>
             </div>
@@ -505,7 +509,7 @@ export function Programadas() {
                   </>;
                 })()}
                 <div className="pg-linha" style={{ padding: "12px 0 4px", borderTop: ms.length ? "1px solid var(--p-line)" : 0 }}>
-                  <button className="pg-btn pri" onClick={() => setNova({ e, titulo: "", gatilho: "dias_antes", dias: 2, hora: "10:00", publico: "inscritos", texto: "" })}>+ Adicionar mensagem a este evento</button>
+                  <button className="pg-btn" onClick={() => setNova({ e, titulo: "", gatilho: "dias_antes", dias: 2, hora: "10:00", publico: "inscritos", texto: "" })}>+ Adicionar mensagem a este evento</button>
                   {(() => { const n = modelos.filter((m) => m.trilha === e.trilha && !m.evento_id && excluida(e, m)).length; return n > 0 ? <span className="pg-m">{plural(n, "mensagem do padrão excluída", "mensagens do padrão excluídas")} deste evento · <button className="pg-sw" onClick={() => restaurar(e)}>Restaurar</button></span> : null; })()}
                 </div>
               </div>

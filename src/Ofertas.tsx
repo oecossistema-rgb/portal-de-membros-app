@@ -68,7 +68,7 @@ const CSS = `
 .of-corpo{ padding:16px 18px 18px; display:flex; flex-direction:column; gap:9px; flex:1; min-width:0 }
 .of-corpo h3{ margin:0; font-size:17px; font-weight:600; color:var(--p-text); line-height:1.3; letter-spacing:-.01em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .of-desc{ margin:0; font-size:14px; line-height:1.5; color:var(--p-muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
-.of-cond{ align-self:flex-start; display:inline-flex; gap:6px; align-items:center; background:linear-gradient(90deg,color-mix(in srgb, var(--warning) 60%, transparent),var(--warning)); color:var(--text-on-inverse); font-size:12px; font-weight:750; border-radius:6px; padding:5px 11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.of-cond{ align-self:flex-start; display:inline-flex; gap:6px; align-items:center; background:var(--warning); color:var(--text-on-inverse); font-size:12px; font-weight:750; border-radius:6px; padding:5px 11px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .of-preco{ font-size:14px; font-weight:700; color:var(--p-text) }
 .of-dono{ display:flex; gap:10px; align-items:center; margin-top:auto; padding-top:12px; border-top:1px solid var(--p-line); min-width:0 }
 .of-av{ width:36px; height:36px; border-radius:50%; flex:none; object-fit:cover; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800 }
@@ -77,7 +77,7 @@ const CSS = `
 .of-vazio{ background:var(--p-card); border:1px dashed var(--p-line2); border-radius:10px; padding:48px 24px; text-align:center; color:var(--p-muted) }
 .of-vazio h3{ color:var(--p-text); margin:0 0 6px; font-size:19px }
 .of-modal{ position:fixed; inset:0; z-index:10003; background:var(--overlay); backdrop-filter:blur(4px); display:flex; align-items:flex-start; justify-content:center; padding:32px 16px; overflow-y:auto }
-.of-caixa{ position:relative; width:min(720px,100%); background:var(--p-card); color:var(--p-text); border-radius:10px; box-shadow:0 30px 80px rgba(0,0,0,.35); overflow:hidden }
+.of-caixa{ position:relative; width:min(720px,100%); background:var(--p-card); color:var(--p-text); border-radius:10px; box-shadow:var(--shadow-overlay); overflow:hidden }
 .of-caixa .of-capa{ aspect-ratio:auto; height:min(56vh,460px) }
 .of-x{ position:absolute; top:12px; right:12px; z-index:2; width:40px; height:40px; border-radius:50%; border:0; background:color-mix(in srgb, var(--media-bg) 55%, transparent); color:var(--on-media); font-size:22px; cursor:pointer }
 .of-det{ padding:22px 24px 24px; display:flex; flex-direction:column; gap:14px }

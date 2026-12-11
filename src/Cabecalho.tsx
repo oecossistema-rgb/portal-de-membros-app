@@ -1,6 +1,7 @@
 // Cabeçalho padrão das páginas (visual novo, aprovado em 01/12/2026):
 // caminho pequeno ("Equipe › Membros › Contratos"), título forte, uma linha de descrição e um único botão principal à direita.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export function Cabecalho({ caminho, titulo, descricao, acao }: { caminho?: string[]; titulo: string; descricao?: string; acao?: ReactNode }) {
   return (
@@ -15,28 +16,37 @@ export function Cabecalho({ caminho, titulo, descricao, acao }: { caminho?: stri
         <h1 className="cab-titulo">{titulo}</h1>
         {descricao && <p className="cab-desc">{descricao}</p>}
       </div>
-      {acao && <div className="cab-acao">{acao}</div>}
+      <div className="cab-acao" id="cab-acao">{acao}</div>
     </header>
   );
 }
 
-// Etiqueta de situação (ex.: "Em revisão"), com fundo suave da mesma cor do texto.
+// Ação da página no topo (Design System: o único botão principal fica no canto direito do PageHeader).
+// A tela que tem o botão o coloca aqui de dentro dela; ele aparece no cabeçalho da página.
+export function AcaoTopo({ children }: { children: ReactNode }) {
+  const [alvo, setAlvo] = useState<HTMLElement | null>(null);
+  useEffect(() => { setAlvo(document.getElementById("cab-acao")); }, []);
+  return alvo ? createPortal(children, alvo) : null;
+}
+
+// Selo de status (StatusBadge do Design System): 22px, borda 1px, ponto de 6px e texto na cor do status. Sempre com texto.
 export function Etiqueta({ cor, children }: { cor: string; children: ReactNode }) {
-  return <span className="cab-etiqueta" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 6, border: "1px solid", whiteSpace: "nowrap", lineHeight: 1.4, color: cor, background: `color-mix(in srgb, ${cor} 12%, transparent)`, borderColor: `color-mix(in srgb, ${cor} 30%, transparent)` }}>{children}</span>;
+  return <span className="cab-etiqueta" style={{ color: cor }}><i style={{ background: cor }} />{children}</span>;
 }
 
 const CSS_CAB = `
-.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:0 0 18px;margin-bottom:18px;border-bottom:1px solid var(--p-line)}
+.cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:0;margin-bottom:var(--space-6)}
 .cab-txt{min-width:0;flex:1 1 320px}
-.cab-caminho{font-size:12.5px;font-weight:500;color:var(--p-faint);display:flex;flex-wrap:wrap;gap:0;margin-bottom:6px}
-.cab-caminho>span:last-child{color:var(--p-muted)}
+.cab-caminho{font-size:13px;line-height:20px;font-weight:400;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:0;margin-bottom:4px}
 .cab-sep{margin:0 8px;opacity:.6}
-.cab-titulo{font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.022em;color:var(--p-text);margin:0}
-.cab-desc{font-size:14.5px;line-height:1.5;color:var(--p-muted);margin:4px 0 0;max-width:680px}
-.cab-acao{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.cab-etiqueta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:4px;border:1px solid;white-space:nowrap}
+.cab-titulo{font-size:24px;line-height:32px;font-weight:600;letter-spacing:0;color:var(--text-primary);margin:0}
+.cab-desc{font-size:13px;line-height:20px;color:var(--text-secondary);margin:2px 0 0;max-width:680px}
+.cab-acao{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+.cab-acao:empty{display:none}
+.cab-etiqueta{display:inline-flex;align-items:center;gap:6px;height:22px;box-sizing:border-box;padding:0 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap}
+.cab-etiqueta i{width:6px;height:6px;border-radius:50%;flex:none}
 .pv-conteudo > .cab{margin-bottom:0}
-@media (max-width:700px){.cab-titulo{font-size:24px}.cab{padding-bottom:14px;margin-bottom:14px}}
+@media (max-width:767px){.cab-acao{flex:1 1 100%}.cab-acao > *{flex:1 1 100%}}
 `;
 
 // Abas internas de uma página (componente Tabs do Design System, revisão de 11/12/2026): botões contornados de 34px;
@@ -79,7 +89,7 @@ const CSS_ABAS = `
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.
-export function MaisAcoes({ itens, rotulo = "Mais ações" }: { itens: { t: string; f: () => void; perigo?: boolean; desligado?: boolean }[]; rotulo?: string }) {
+export function MaisAcoes({ itens, rotulo = "Mais ações", pequeno }: { itens: { t: string; f: () => void; perigo?: boolean; desligado?: boolean }[]; rotulo?: string; pequeno?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -93,7 +103,7 @@ export function MaisAcoes({ itens, rotulo = "Mais ações" }: { itens: { t: stri
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <style>{CSS_MAIS}</style>
-      <button className="mais-btn" aria-label={rotulo} title={rotulo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>⋯</button>
+      <button className={"mais-btn" + (pequeno ? " sm" : "")} aria-label={rotulo} title={rotulo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>⋯</button>
       {aberto && (
         <div className="mais-menu" role="menu">
           {itens.map((i) => <button key={i.t} role="menuitem" disabled={i.desligado} className={i.perigo ? "perigo" : ""} onClick={() => { setAberto(false); i.f(); }}>{i.t}</button>)}
@@ -103,9 +113,10 @@ export function MaisAcoes({ itens, rotulo = "Mais ações" }: { itens: { t: stri
   );
 }
 const CSS_MAIS = `
-.mais-btn{width:36px;height:36px;border-radius:6px;font-size:17px !important;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;line-height:1;cursor:pointer;flex:none}
-.mais-btn:hover{background:var(--p-card2)}
-.mais-menu{position:absolute;right:0;top:42px;min-width:230px;background:var(--p-card);border:1px solid var(--p-line2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:4px;z-index:20;display:flex;flex-direction:column}
+.mais-btn{width:var(--control-md);height:var(--control-md);box-sizing:border-box;border-radius:var(--radius-sm);font-size:17px !important;border:1px solid var(--border-strong);background:transparent;color:var(--text-primary);line-height:1;cursor:pointer;flex:none}
+.mais-btn.sm{width:var(--control-sm);height:var(--control-sm);border-color:transparent;color:var(--text-secondary)}
+.mais-btn:hover{border-color:var(--text-secondary);filter:none}.mais-btn.sm:hover{background:var(--surface-raised)}
+.mais-menu{position:absolute;right:0;top:calc(100% + 4px);min-width:230px;background:var(--p-card);border:1px solid var(--p-line2);border-radius:var(--radius-md);box-shadow:var(--shadow-overlay);padding:4px;z-index:20;display:flex;flex-direction:column}
 .mais-menu button{background:none;border:0;text-align:left;padding:9px 12px;border-radius:4px;font:inherit;font-size:14px;color:var(--p-text);cursor:pointer}
 .mais-menu button:hover:not(:disabled){background:var(--p-card2)}
 .mais-menu button:disabled{opacity:.5;cursor:default}

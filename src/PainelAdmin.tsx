@@ -149,7 +149,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
 
         {/* Chamadas internas */}
         <Cartao3D titulo="Chamadas internas" sub="funções chamadas pelo banco nas últimas 6 horas" onIr={onIr}>
-          <Rosca3D fatias={[{ rotulo: "Funcionaram", valor: sis.chamadas_6h.ok, cor: VERDE }, { rotulo: "Com erro", valor: sis.chamadas_6h.erro, cor: VERMELHO }]} />
+          <Rosca3D fatias={[{ rotulo: "Funcionaram", valor: sis.chamadas_6h.ok, cor: "var(--chart-success)" }, { rotulo: "Com erro", valor: sis.chamadas_6h.erro, cor: VERMELHO }]} />
           <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 6 }}>O banco só guarda as últimas 6 horas dessas chamadas; o vigia confere de hora em hora.</div>
         </Cartao3D>
 
@@ -163,7 +163,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
             </div>
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}><span style={{ color: "var(--p-text2)" }}>Supabase: execuções de funções (estimativa)</span><b style={{ whiteSpace: "nowrap" }}>{mil(execMes)} de {mil(LIMITE_SUPABASE)}</b></div>
-              <Barra3D pct={(execMes / LIMITE_SUPABASE) * 100} cor={execMes > LIMITE_SUPABASE * 0.8 ? LARANJA : VERDE} />
+              <Barra3D pct={(execMes / LIMITE_SUPABASE) * 100} cor={execMes > LIMITE_SUPABASE * 0.8 ? LARANJA : "var(--chart-success)"} />
               <div style={{ fontSize: 12, color: "var(--p-muted)", marginTop: 4 }}>{Math.round((execMes / LIMITE_SUPABASE) * 100)}% do limite grátis, calculado pelas rotinas das últimas 24 horas.</div>
             </div>
             <div>

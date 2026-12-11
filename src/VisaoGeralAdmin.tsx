@@ -204,7 +204,7 @@ export function VisaoGeralAdmin({ onIr }: { onIr: (a: Aba) => void }) {
             { rotulo: "Aguardando formulário", valor: c.aguardando_formulario, cor: "var(--text-secondary)" },
             { rotulo: "Em revisão", valor: c.revisao, cor: "var(--warning)" },
             { rotulo: "Aguardando assinaturas", valor: c.enviado, cor: "var(--warning)" },
-            { rotulo: "Vigentes", valor: c.vigentes, cor: VERDE },
+            { rotulo: "Vigentes", valor: c.vigentes, cor: "var(--chart-success)" },
             { rotulo: "Vencidos", valor: c.vencidos, cor: "var(--danger)" },
           ]} />
         </Cartao3D>
@@ -213,7 +213,7 @@ export function VisaoGeralAdmin({ onIr }: { onIr: (a: Aba) => void }) {
             : <div style={{ fontSize: 14, color: "var(--p-muted)" }}>Nenhum evento futuro cadastrado.</div>}
         </Cartao3D>
         <Cartao3D titulo="Perfis completos" sub={`de ${p.total} membros ativos`} aba="membros" onIr={onIr}>
-          <BarrasH total={p.total} cor="var(--p-gold)" itens={[
+          <BarrasH total={p.total} cor="var(--accent)" itens={[
             { rotulo: "Com produtos/serviços", valor: p.produtos },
             { rotulo: "Resumo publicado", valor: p.resumo },
             { rotulo: "Com foto", valor: p.foto },

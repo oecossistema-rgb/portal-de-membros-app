@@ -783,12 +783,14 @@ function AdminPresencas() {
       ))}
       {eventoId !== "todos" && ["fila", "aviso"].map((tipo) => {
         const lista = fila.filter((l) => l.evento_id === eventoId && l.tipo === tipo);
-        if (!lista.length) return null;
+        // A fila de espera aparece sempre (mesmo vazia) para a equipe ver em que pé está (11/12/2026).
+        if (!lista.length && !(tipo === "fila" && eventos.find((x) => x.id === eventoId)?.vagas)) return null;
         return (
           <div key={tipo} style={{ marginTop: 22 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: tipo === "fila" ? "var(--p-warn)" : "var(--p-muted)", marginBottom: 10 }}>
               {tipo === "fila" ? `Fila de espera (${lista.length}) · entram nesta ordem quando abrir vaga` : `Pediram aviso da abertura (${lista.length})`}
             </div>
+            {!lista.length && <div style={{ ...ui.cartao, padding: "10px 18px", color: "var(--p-muted)", fontSize: 14 }}>Ninguém na fila. Quando as vagas lotarem, quem tentar confirmar entra aqui, na ordem de chegada.</div>}
             {lista.map((l, i) => (
               <div key={l.id} style={{ ...ui.cartao, padding: "10px 18px", display: "flex", gap: 12, alignItems: "center" }}>
                 {tipo === "fila" && <strong style={{ color: "var(--p-warn)" }}>{i + 1}º</strong>}

@@ -1,6 +1,6 @@
 // Administração › WhatsApp › Programadas (09/12/2026): as mensagens automáticas de cada evento, no fluxo do
 // Trello "GESTÃO DE MEMBROS". Fluxo de cada evento em etapas: quando sai, para onde, texto e imagem; nada sai sem aprovação.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { confirmar } from "./confirmar";
@@ -53,7 +53,32 @@ function quando(m: Modelo, e: Evento): { texto: string; data: Date | null } {
   }
 }
 
+// Organização visual do fluxo (11/12/2026): linha do tempo (antes da abertura, abertura, faltam X dias, véspera, no dia)
+// e, separadas, as mensagens que saem por ação do membro (inscrição, fila de espera, vagas).
+type GrupoFluxo = { bloco: "tempo" | "acao"; chave: string; titulo: string; sub: string; ordem: number };
+function grupoDe(m: Modelo, e: Evento): GrupoFluxo {
+  const d = quando(m, e).data;
+  const dia = d ? d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }) : "";
+  switch (m.gatilho) {
+    case "antes_abertura": return { bloco: "tempo", chave: "antes", titulo: "Antes da abertura", sub: "aviso de que as inscrições vão abrir", ordem: d ? d.getTime() : 1 };
+    case "abertura": return { bloco: "tempo", chave: "abertura", titulo: "Abertura das inscrições", sub: dia || "na data de abertura cadastrada no evento", ordem: d ? d.getTime() : 2 };
+    case "dias_antes": {
+      const n = m.dias || 0;
+      const t = n === 0 ? "No dia do evento" : n === 1 ? "Véspera · falta 1 dia" : `Faltam ${n} dias`;
+      return { bloco: "tempo", chave: "d" + n, titulo: t, sub: dia, ordem: d ? d.getTime() : 3 + 100 - n };
+    }
+    case "ao_confirmar": return { bloco: "acao", chave: "inscricao", titulo: "A cada inscrição", sub: "sai na hora em que o membro confirma", ordem: 1 };
+    case "ao_promover": return { bloco: "acao", chave: "fila", titulo: "Fila de espera", sub: "quando alguém cancela, o 1º da fila entra e recebe esta mensagem", ordem: 2 };
+    default: return { bloco: "acao", chave: "vagas", titulo: "Conforme as vagas", sub: "quando estão acabando e quando lotam", ordem: 3 };
+  }
+}
 const CSS = `
+.pg-bloco{margin:16px 0 4px;padding:8px 12px;border-radius:8px;background:var(--p-hover);font-size:13px;font-weight:700;color:var(--p-text);display:flex;gap:10px;align-items:baseline}
+.pg-bloco span{font-weight:400;color:var(--p-muted);font-size:12.5px}
+.pg-grupo{display:flex;align-items:baseline;gap:10px;padding:14px 0 4px 48px;border-top:1px dashed var(--p-line)}
+.pg-grupo:first-of-type{border-top:0}
+.pg-grupo b{font-size:13px;color:var(--p-accent-text);text-transform:uppercase;letter-spacing:.05em}
+.pg-grupo span{font-size:12.5px;color:var(--p-muted)}
 .pg-noar{font-size:12.5px;font-weight:600;color:#2F6FB3;white-space:nowrap}.pg-noar.on{color:var(--p-accent-text)}
 .rv-fundo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:40}
 .rv{width:min(1080px,96vw);max-height:94vh;overflow:auto;background:var(--p-card);border-radius:14px;padding:20px 22px}
@@ -196,16 +221,19 @@ export function Programadas() {
   }
   const [aviso, alertar] = useState("");
   const [carregando, setCarregando] = useState(true);
+  const [naFila, setNaFila] = useState<Record<string, number>>({});
 
   async function carregar() {
     const hoje = new Date().toISOString().slice(0, 10);
-    const [ev, mo, aj, pr, cfg] = await Promise.all([
+    const [ev, mo, aj, pr, cfg, fl] = await Promise.all([
       supabase.from("eventos").select("id,trilha,titulo,quando,dia_semana,data_inicio,hora_inicio,hora_fim,local,vagas,vagas_abrem_em,ativo,midias,fluxo_no_ar_em,fluxo_no_ar_por").gte("data_inicio", hoje).eq("ativo", true).order("data_inicio"),
       supabase.from("evento_msg_modelos").select("*").order("ordem"),
       supabase.from("evento_msgs").select("*"),
       supabase.from("presencas").select("evento_id"),
       supabase.from("portal_config").select("valor").eq("chave", "mensagens_programadas").maybeSingle(),
+      supabase.from("eventos_lista").select("evento_id").eq("tipo", "fila"),
     ]);
+    const f: Record<string, number> = {}; for (const p of (fl.data as { evento_id: string }[]) || []) f[p.evento_id] = (f[p.evento_id] || 0) + 1; setNaFila(f);
     setEventos((ev.data as Evento[]) || []); setModelos((mo.data as Modelo[]) || []); setAjustes((aj.data as Ajuste[]) || []);
     const c: Record<string, number> = {}; for (const p of (pr.data as { evento_id: string }[]) || []) c[p.evento_id] = (c[p.evento_id] || 0) + 1; setInscritos(c);
     const v = cfg.data?.valor; setEnvioLigado(!!(typeof v === "string" ? JSON.parse(v) : v)?.envio);
@@ -388,12 +416,11 @@ export function Programadas() {
         const ms = doEvento(e);
         const n = inscritos[e.id] || 0;
         const pend = ms.filter((m) => { const a = ajuste(e.id, m.chave); return !foraDoFluxo(m, a) && !a?.aprovada_em; }).length;
-        let fase = "";
         return (
           <section key={e.id} className="pg-ev">
             <div className="pg-ev-cab" onClick={() => setAberto(aberto === e.id ? null : e.id)}>
               <div style={{ minWidth: 0 }}><span className="pg-tipo">{TIPO[e.trilha] || e.trilha}</span><h3>{e.titulo}</h3>
-                <small>{[e.quando, e.dia_semana, horario(e)].filter(Boolean).join(" · ")} · {plural(n, "inscrito", "inscritos")}{e.vagas ? ` de ${e.vagas} vagas` : ""}</small></div>
+                <small>{[e.quando, e.dia_semana, horario(e)].filter(Boolean).join(" · ")} · {plural(n, "inscrito", "inscritos")}{e.vagas ? ` de ${e.vagas} vagas` : ""}{naFila[e.id] ? <b style={{ color: "var(--p-warn)" }}> · {naFila[e.id]} na fila de espera</b> : e.vagas ? " · fila vazia" : ""}</small></div>
               <div style={{ display: "flex", gap: 12, alignItems: "center", flex: "none" }}>
                 {e.fluxo_no_ar_em ? <span className="pg-noar on">● Fluxo no ar</span> : <span className="pg-noar">{pend ? `Fora do ar · ${pend} para aprovar` : "Fora do ar"}</span>}
                 {ms.length > 0 && <button className={"pg-btn" + (e.fluxo_no_ar_em ? "" : " pri")} onClick={(ev) => { ev.stopPropagation(); revisar(e); }}>{e.fluxo_no_ar_em ? "Ver como chega" : "Revisar e aprovar"}</button>}
@@ -403,15 +430,20 @@ export function Programadas() {
             {aberto === e.id && (
               <div className="pg-fluxo">
                 {ms.length === 0 && <div className="pg-m" style={{ padding: "12px 0" }}>Este evento ainda não tem mensagens. Crie as mensagens do fluxo dele abaixo.</div>}
-                {ms.map((m, k) => {
-                  const i = info(e, m);
-                  const f = FASE[m.gatilho] || "";
-                  const cab = f !== fase ? <div className="pg-fase">{f}</div> : null; fase = f;
-                  return (
+                {(() => {
+                  // Ordena: primeiro a linha do tempo (por data), depois as que saem por ação do membro.
+                  const gs = ms.map((m) => ({ m, g: grupoDe(m, e) }));
+                  const tempo = gs.filter((x) => x.g.bloco === "tempo").sort((a, b) => a.g.ordem - b.g.ordem);
+                  const acao = gs.filter((x) => x.g.bloco === "acao").sort((a, b) => a.g.ordem - b.g.ordem || a.m.ordem - b.m.ordem);
+                  let ult = ""; let k = 0;
+                  const linha = ({ m, g }: { m: Modelo; g: GrupoFluxo }) => {
+                    const i = info(e, m); k++;
+                    const cab = g.chave !== ult ? <div className="pg-grupo"><b>{g.titulo}</b>{g.sub && <span>{g.sub}</span>}</div> : null; ult = g.chave;
+                    return (
                     <div key={m.chave}>
                       {cab}
                       <div className={"pg-etapa" + (alvo?.evento === e.id && alvo.chave === m.chave ? " pg-alvo" : "")} id={`pg-${e.id}-${m.chave}`}>
-                        <span className={"pg-num " + i.st.cls}>{k + 1}</span>
+                        <span className={"pg-num " + i.st.cls}>{k}</span>
                         <div style={{ minWidth: 0 }}>
                           <div className="pg-nome">{m.titulo}</div>
                           <div className="pg-quando">{i.q.texto} · {i.para}</div>
@@ -421,8 +453,15 @@ export function Programadas() {
                         <Acoes e={e} m={m} i={i} />
                       </div>
                     </div>
-                  );
-                })}
+                  ); };
+                  return <>
+                    {tempo.length > 0 && <div className="pg-bloco">Linha do tempo <span>mensagens com data e hora marcadas</span></div>}
+                    {tempo.map(linha)}
+                    {acao.length > 0 && <div className="pg-bloco">Por ação do membro <span>saem quando algo acontece: inscrição, fila, vagas</span></div>}
+                    {(() => { ult = ""; return null; })()}
+                    {acao.map(linha)}
+                  </>;
+                })()}
                 <div className="pg-linha" style={{ padding: "12px 0 4px", borderTop: ms.length ? "1px solid var(--p-line)" : 0 }}>
                   <button className="pg-btn pri" onClick={() => setNova({ e, titulo: "", gatilho: "dias_antes", dias: 2, hora: "10:00", publico: "inscritos", texto: "" })}>+ Adicionar mensagem a este evento</button>
                   {(() => { const n = modelos.filter((m) => m.trilha === e.trilha && !m.evento_id && excluida(e, m)).length; return n > 0 ? <span className="pg-m">{plural(n, "mensagem do padrão excluída", "mensagens do padrão excluídas")} deste evento · <button className="pg-sw" onClick={() => restaurar(e)}>Restaurar</button></span> : null; })()}

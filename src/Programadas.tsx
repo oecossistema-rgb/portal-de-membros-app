@@ -55,26 +55,57 @@ function quando(m: Modelo, e: Evento): { texto: string; data: Date | null } {
 
 // Organização visual do fluxo (11/12/2026): linha do tempo (antes da abertura, abertura, faltam X dias, véspera, no dia)
 // e, separadas, as mensagens que saem por ação do membro (inscrição, fila de espera, vagas).
-type GrupoFluxo = { bloco: "tempo" | "acao"; chave: string; titulo: string; sub: string; ordem: number };
+type GrupoFluxo = { bloco: "tempo" | "membro" | "vagas"; chave: string; titulo: string; sub: string; ordem: number };
 function grupoDe(m: Modelo, e: Evento): GrupoFluxo {
   const d = quando(m, e).data;
-  const dia = d ? d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }) : "";
   switch (m.gatilho) {
-    case "antes_abertura": return { bloco: "tempo", chave: "antes", titulo: "Antes da abertura", sub: "aviso de que as inscrições vão abrir", ordem: d ? d.getTime() : 1 };
-    case "abertura": return { bloco: "tempo", chave: "abertura", titulo: "Abertura das inscrições", sub: dia || "na data de abertura cadastrada no evento", ordem: d ? d.getTime() : 2 };
+    case "antes_abertura": return { bloco: "tempo", chave: "antes", titulo: "Antes da abertura", sub: "", ordem: d ? d.getTime() : 1 };
+    case "abertura": return { bloco: "tempo", chave: "abertura", titulo: "Abertura das inscrições", sub: "", ordem: d ? d.getTime() : 2 };
     case "dias_antes": {
       const n = m.dias || 0;
       const t = n === 0 ? "No dia do evento" : n === 1 ? "Véspera · falta 1 dia" : `Faltam ${n} dias`;
-      return { bloco: "tempo", chave: "d" + n, titulo: t, sub: dia, ordem: d ? d.getTime() : 3 + 100 - n };
+      return { bloco: "tempo", chave: "d" + n, titulo: t, sub: "", ordem: d ? d.getTime() : 3 + 100 - n };
     }
-    case "ao_confirmar": return { bloco: "acao", chave: "inscricao", titulo: "A cada inscrição", sub: "sai na hora em que o membro confirma", ordem: 1 };
-    case "ao_promover": return { bloco: "acao", chave: "fila", titulo: "Fila de espera", sub: "quando alguém cancela, o 1º da fila entra e recebe esta mensagem", ordem: 2 };
-    default: return { bloco: "acao", chave: "vagas", titulo: "Conforme as vagas", sub: "quando estão acabando e quando lotam", ordem: 3 };
+    case "ao_confirmar": return { bloco: "membro", chave: "inscricao", titulo: "Ao se inscrever", sub: "sai na hora em que o membro confirma presença", ordem: 1 };
+    case "ao_promover": return { bloco: "membro", chave: "fila", titulo: "Ao sair da fila de espera", sub: "alguém cancelou e o 1º da fila ganhou a vaga", ordem: 2 };
+    case "ultimas_vagas": return { bloco: "vagas", chave: "ultimas", titulo: "Faltando 2 vagas", sub: "sai uma vez, quando restam 2 vagas", ordem: 1 };
+    case "encerradas": return { bloco: "vagas", chave: "lotou", titulo: "Quando lotar", sub: "inscrições fecham; os próximos vão para a fila", ordem: 2 };
+    default: return { bloco: "vagas", chave: m.gatilho, titulo: m.gatilho, sub: "", ordem: 9 };
   }
 }
+// Quanto falta para uma data, em palavras: hoje, amanhã, em 3 dias, já passou.
+function falta(d: Date | null): { txt: string; cls: string } {
+  if (!d) return { txt: "", cls: "" };
+  const z = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const n = Math.round((z(d) - z(new Date())) / 864e5);
+  if (d.getTime() < Date.now()) return { txt: "já passou", cls: "foi" };
+  if (n === 0) return { txt: "hoje", cls: "hoje" };
+  if (n === 1) return { txt: "amanhã", cls: "hoje" };
+  return { txt: `em ${n} dias`, cls: "" };
+}
 const CSS = `
-.pg-bloco{margin:16px 0 4px;padding:8px 12px;border-radius:8px;background:var(--p-hover);font-size:13px;font-weight:700;color:var(--p-text);display:flex;gap:10px;align-items:baseline}
-.pg-bloco span{font-weight:400;color:var(--p-muted);font-size:12.5px}
+/* blocos do fluxo (11/12/2026): 1 cronologia, 2 por ação do membro, 3 conforme as vagas */
+.pb{border:1px solid var(--p-line);border-radius:10px;margin:14px 0;overflow:hidden;background:var(--p-card)}
+.pb-cab{display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--p-accent-bg);border-bottom:1px solid var(--p-line)}
+.pb-cab .pb-n{width:24px;height:24px;border-radius:7px;background:var(--p-accent);color:var(--p-on-accent);font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.pb-cab b{font-size:14.5px;font-weight:700;color:var(--p-accent-text)}
+.pb-cab span{font-size:12.5px;color:var(--p-text2)}
+.pb-cab em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--p-accent-text);background:var(--p-card);border:1px solid var(--p-line);border-radius:999px;padding:2px 9px}
+.pb-vazio{padding:12px 16px;font-size:12.5px;color:var(--p-muted)}
+.pb-it{display:grid;grid-template-columns:150px 22px minmax(0,1fr) 160px 470px;gap:12px;align-items:center;padding:12px 16px;position:relative}
+.pb-it + .pb-it{border-top:1px solid var(--p-line)}
+.pb-quando b{display:block;font-size:13px;font-weight:700;color:var(--p-text);text-transform:capitalize;font-variant-numeric:tabular-nums}
+.pb-quando span{font-size:12.5px;color:var(--p-text2);font-variant-numeric:tabular-nums}
+.pb-quando small{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--p-hover);color:var(--p-text2)}
+.pb-quando small.hoje{background:#FBEFD5;color:#8A5A00}.pb-quando small.foi{background:transparent;color:var(--p-muted);padding-left:0}
+.pb-gat{font-size:12.5px;font-weight:700;color:var(--p-text2);line-height:1.35}
+.pb-trilho{align-self:stretch;position:relative;display:flex;justify-content:center;align-items:center}
+.pb-trilho:before{content:"";position:absolute;top:-12px;bottom:-12px;width:2px;background:var(--p-line)}
+.pb-it:first-of-type .pb-trilho:before{top:50%}.pb-it:last-of-type .pb-trilho:before{bottom:50%}
+.pb-it:only-of-type .pb-trilho:before{display:none}
+.pb-dot{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;background:var(--p-card);position:relative;z-index:1}
+.pb-dot.ok{color:var(--p-accent);background:var(--p-accent)}.pb-dot.aguarda{color:#2F6FB3}.pb-dot.feita,.pb-dot.pausa{color:var(--p-muted);background:var(--p-muted)}.pb-dot.erro{color:var(--p-danger);background:var(--p-danger)}
+.pb-fase{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-accent-text);margin-bottom:2px}
 .pg-grupo{display:flex;align-items:baseline;gap:10px;padding:14px 0 4px 48px;border-top:1px dashed var(--p-line)}
 .pg-grupo:first-of-type{border-top:0}
 .pg-grupo b{font-size:13px;color:var(--p-accent-text);text-transform:uppercase;letter-spacing:.05em}
@@ -159,7 +190,7 @@ const CSS = `
 .pg-sec{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--p-line)}
 .pg-sec > b{font-size:13.5px}
 .pg-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-@media (max-width:900px){.pg-etapa{grid-template-columns:30px 1fr}.pg-etapa>*:nth-child(n+3){grid-column:2}.pg-b{justify-content:flex-start}
+@media (max-width:900px){.pb-it{grid-template-columns:96px 1fr}.pb-trilho{display:none}.pb-it>*:nth-child(n+4){grid-column:2}.pg-etapa{grid-template-columns:30px 1fr}.pg-etapa>*:nth-child(n+3){grid-column:2}.pg-b{justify-content:flex-start}
  .pg-tl{grid-template-columns:56px 1fr}.pg-tl>*:nth-child(n+3){grid-column:2}.pg-cab{display:none}.pg-sec{grid-template-columns:1fr}}
 `;
 
@@ -172,7 +203,7 @@ export function Programadas() {
   // Link direto: #admin/whatsapp/programadas/<evento>/<mensagem> abre o evento e destaca a mensagem (10/12/2026).
   const alvo = (() => { const p = window.location.hash.replace("#", "").split("/"); return p[2] === "programadas" ? { evento: decodeURIComponent(p[3] || ""), chave: decodeURIComponent(p[4] || "") } : null; })();
   const [aberto, setAberto] = useState<string | null>(alvo?.evento || null);
-  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos" | "ambos"; grupo: string | null; individual: "inscritos" | "todos" } | null>(null);
+  const [editando, setEditando] = useState<{ e: Evento; m: Modelo; texto: string; midia: Midia | null; enviando?: boolean; publico: "grupo" | "inscritos" | "ambos"; grupo: string | null; individual: "inscritos" | "todos"; quando?: string } | null>(null);
   const [equipe, setEquipe] = useState<{ id: string; nome: string; tem: boolean }[]>([]);
   const [teste, setTeste] = useState<{ ids: string[]; numero: string; enviando?: boolean; res?: string }>({ ids: [], numero: "" });
   useEffect(() => {
@@ -431,36 +462,46 @@ export function Programadas() {
             {aberto === e.id && (
               <div className="pg-fluxo">
                 {ms.length === 0 && <div className="pg-m" style={{ padding: "12px 0" }}>Este evento ainda não tem mensagens. Crie as mensagens do fluxo dele abaixo.</div>}
-                {(() => {
-                  // Ordena: primeiro a linha do tempo (por data), depois as que saem por ação do membro.
-                  const gs = ms.map((m) => ({ m, g: grupoDe(m, e) }));
-                  const tempo = gs.filter((x) => x.g.bloco === "tempo").sort((a, b) => a.g.ordem - b.g.ordem);
-                  const acao = gs.filter((x) => x.g.bloco === "acao").sort((a, b) => a.g.ordem - b.g.ordem || a.m.ordem - b.m.ordem);
-                  let ult = ""; let k = 0;
-                  const linha = ({ m, g }: { m: Modelo; g: GrupoFluxo }) => {
-                    const i = info(e, m); k++;
-                    const cab = g.chave !== ult ? <div className="pg-grupo"><b>{g.titulo}</b>{g.sub && <span>{g.sub}</span>}</div> : null; ult = g.chave;
-                    return (
-                    <div key={m.chave}>
-                      {cab}
-                      <div className={"pg-etapa" + (alvo?.evento === e.id && alvo.chave === m.chave ? " pg-alvo" : "")} id={`pg-${e.id}-${m.chave}`}>
-                        <span className={"pg-num " + i.st.cls}>{k}</span>
-                        <div style={{ minWidth: 0 }}>
-                          <div className="pg-nome">{m.titulo}</div>
-                          <div className="pg-quando">{i.q.texto} · {i.para}</div>
-                          <Detalhes m={m} i={i} />
-                        </div>
-                        <Situacao st={i.st} passou={i.passou} />
-                        <Acoes e={e} m={m} i={i} />
+                {ms.length > 0 && (() => {
+                  const gs = ms.map((m) => ({ m, g: grupoDe(m, e), i: info(e, m) }));
+                  const bl = (k: GrupoFluxo["bloco"]) => gs.filter((x) => x.g.bloco === k).sort((a, b) => a.g.ordem - b.g.ordem || a.m.ordem - b.m.ordem);
+                  const tempo = bl("tempo"), membro = bl("membro"), vagas = bl("vagas");
+                  const item = (x: (typeof gs)[number], esq: React.ReactNode, trilho: boolean) => (
+                    <div key={x.m.chave} className={"pb-it" + (alvo?.evento === e.id && alvo.chave === x.m.chave ? " pg-alvo" : "")} id={`pg-${e.id}-${x.m.chave}`}>
+                      {esq}
+                      <div className="pb-trilho" style={trilho ? undefined : { visibility: "hidden" }}><span className={"pb-dot " + x.i.st.cls} /></div>
+                      <div style={{ minWidth: 0 }}>
+                        {trilho && <span className="pb-fase">{x.g.titulo}</span>}
+                        <div className="pg-nome">{x.m.titulo}</div>
+                        <div className="pg-quando">{x.i.para}</div>
+                        <Detalhes m={x.m} i={x.i} />
                       </div>
+                      <Situacao st={x.i.st} passou={x.i.passou} />
+                      <Acoes e={e} m={x.m} i={x.i} />
                     </div>
-                  ); };
+                  );
+                  const cab = (n: number, t: string, sub: string, qtd: number) => (
+                    <div className="pb-cab"><span className="pb-n">{n}</span><b>{t}</b><span>{sub}</span><em>{plural(qtd, "mensagem", "mensagens")}</em></div>
+                  );
                   return <>
-                    {tempo.length > 0 && <div className="pg-bloco">Linha do tempo <span>mensagens com data e hora marcadas</span></div>}
-                    {tempo.map(linha)}
-                    {acao.length > 0 && <div className="pg-bloco">Por ação do membro <span>saem quando algo acontece: inscrição, fila, vagas</span></div>}
-                    {(() => { ult = ""; return null; })()}
-                    {acao.map(linha)}
+                    <div className="pb">
+                      {cab(1, "Cronologia", "mensagens com data e hora marcadas, na ordem em que saem", tempo.length)}
+                      {tempo.length === 0 && <div className="pb-vazio">Nenhuma mensagem com data marcada.</div>}
+                      {tempo.map((x) => {
+                        const d = x.i.q.data; const f = falta(d);
+                        return item(x, <div className="pb-quando">{d ? <><b>{d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "")}</b><span>{d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span><br /><small className={f.cls}>{f.txt}</small></> : <span>{x.i.q.texto}</span>}</div>, true);
+                      })}
+                    </div>
+                    <div className="pb">
+                      {cab(2, "Por ação do membro", "sem data: saem sozinhas quando o membro faz algo", membro.length)}
+                      {membro.length === 0 && <div className="pb-vazio">Nenhuma mensagem de confirmação ou de fila neste evento.</div>}
+                      {membro.map((x) => item(x, <div className="pb-gat" title={x.g.sub}>{x.g.titulo}<div className="pg-m" style={{ fontWeight: 400 }}>{x.g.sub}</div></div>, false))}
+                    </div>
+                    {(e.vagas || vagas.length > 0) && <div className="pb">
+                      {cab(3, "Conforme as vagas", e.vagas ? `${e.vagas} vagas · ${inscritos[e.id] || 0} inscritos · ${naFila[e.id] || 0} na fila` : "este evento não tem limite de vagas", vagas.length)}
+                      {vagas.length === 0 && <div className="pb-vazio">Nenhuma mensagem de últimas vagas ou de lotação.</div>}
+                      {vagas.map((x) => item(x, <div className="pb-gat">{x.g.titulo}<div className="pg-m" style={{ fontWeight: 400 }}>{x.g.sub}</div></div>, false))}
+                    </div>}
                   </>;
                 })()}
                 <div className="pg-linha" style={{ padding: "12px 0 4px", borderTop: ms.length ? "1px solid var(--p-line)" : 0 }}>
@@ -711,6 +752,23 @@ export function Programadas() {
                       <button className="pg-btn" disabled={teste.enviando || (!teste.ids.length && teste.numero.replace(/\D/g, "").length < 10)} onClick={enviarTeste}>{teste.enviando ? "Enviando…" : "Enviar teste"}</button>
                       <span className="pg-m">{teste.res || "Chega com [TESTE] no topo. Só quem você marcar recebe."}</span>
                     </div>
+                  </div>
+                </div>
+                <div className="pg-sec"><b>Programar envio</b>
+                  <div className="pg-linha">
+                    <input type="datetime-local" style={{ ...ui.input, width: 220, minHeight: 32, padding: "0 10px", fontSize: 13 }}
+                      value={editando.quando ?? (a?.reprogramado_para && new Date(a.reprogramado_para) > new Date() ? localISO(new Date(a.reprogramado_para)) : "")}
+                      onChange={(ev) => setEditando({ ...editando, quando: ev.target.value })} />
+                    <button className="pg-btn pri" disabled={falta.length > 0 || !(editando.quando ?? "")} title={falta.length ? `Falta no evento: ${falta.join(", ")}` : ""}
+                      onClick={async () => {
+                        const q = new Date(editando.quando || "");
+                        if (isNaN(q.getTime()) || q.getTime() < Date.now() + 60000) { await confirmar("Escolha uma data e hora no futuro.", { ok: "Entendi" }); return; }
+                        if (!(await confirmar(`Programar "${editando.m.titulo}" para ${q.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}?\n\nSai uma vez, nessa hora, com o texto, a imagem e o destino desta tela. Programar já conta como aprovação.`, { ok: "Programar" }))) return;
+                        await salvarAjuste(editando.e, editando.m, { ...campos, reprogramado_para: q.toISOString(), reprogramado_por: quem || null, aprovada_em: new Date().toISOString(), aprovada_por: quem || null, ativo: true });
+                        fechar();
+                      }}>Programar</button>
+                    {a?.reprogramado_para && new Date(a.reprogramado_para) > new Date() && <button className="pg-btn" onClick={async () => { await salvarAjuste(editando.e, editando.m, { reprogramado_para: null, reprogramado_por: null }); fechar(); }}>Cancelar programação</button>}
+                    <span className="pg-m">{a?.reprogramado_para && new Date(a.reprogramado_para) > new Date() ? `Programada para ${new Date(a.reprogramado_para).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às")}.` : "Escolha a data e a hora em que esta mensagem deve sair. Sai uma vez, além do horário automático do fluxo."}</span>
                   </div>
                 </div>
               </div>

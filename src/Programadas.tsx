@@ -6,7 +6,7 @@ import { ui } from "./ui";
 import { confirmar } from "./confirmar";
 
 type Modelo = { id: number; trilha: string; chave: string; ordem: number; titulo: string; gatilho: string; dias: number | null; hora: string | null; publico: "grupo" | "inscritos"; texto: string; ativo: boolean; usa_arte?: boolean; evento_id?: string | null };
-type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null; individual?: "inscritos" | "todos" | null };
+type Ajuste = { evento_id: string; chave: string; texto: string | null; ativo: boolean; status: string; enviado_em: string | null; enviados: number | null; erro?: string | null; midia_url?: string | null; midia_nome?: string | null; midia_tipo?: string | null; sem_midia?: boolean; aprovada_em?: string | null; aprovada_por?: string | null; publico?: "grupo" | "inscritos" | "ambos" | null; grupo_id?: string | null; grupo_nome?: string | null; individual?: "inscritos" | "todos" | null; reprogramado_para?: string | null; reprogramado_por?: string | null };
 type Grupo = { id: string; nome: string };
 type Midia = { url: string; nome: string; tipo: string };
 type Evento = { id: string; trilha: string; titulo: string; quando: string; dia_semana: string | null; data_inicio: string; hora_inicio: string | null; hora_fim: string | null; local: string | null; vagas: number | null; vagas_abrem_em: string | null; ativo: boolean; midias?: Midia[] | null; fluxo_no_ar_em?: string | null; fluxo_no_ar_por?: string | null };
@@ -249,7 +249,8 @@ export function Programadas() {
     const q = quando(m, e);
     const st0 = situacao(m, a);
     // Aprovada, mas o fluxo do evento ainda não foi colocado no ar: não sai (10/12/2026).
-    const st: Sit = st0.cls === "ok" && !e.fluxo_no_ar_em ? { txt: "Aprovada", cls: "ok", detalhe: "sai quando o fluxo do evento for colocado no ar" } : st0;
+    const rp = a?.reprogramado_para && new Date(a.reprogramado_para) > new Date() ? new Date(a.reprogramado_para) : null;
+    const st: Sit = rp ? { txt: "Programada", cls: "ok", detalhe: `sai ${rp.toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` } : st0.cls === "ok" && !e.fluxo_no_ar_em ? { txt: "Aprovada", cls: "ok", detalhe: "sai quando o fluxo do evento for colocado no ar" } : st0;
     const passou = !!q.data && q.data < new Date() && (st.cls === "aguarda" || st.cls === "ok");
     const d = destino(m, a);
     const pessoas = m.gatilho === "ao_promover" ? "quem ganhou a vaga" : m.gatilho === "ao_confirmar" ? "quem confirmou" : `${plural(inscritos[e.id] || 0, "inscrito", "inscritos")}`;
@@ -313,6 +314,23 @@ export function Programadas() {
     await supabase.from("eventos").update({ fluxo_no_ar_em: null, fluxo_no_ar_por: null }).eq("id", nova.e.id);
     setNova(null); carregar();
   }
+  // Programar data e hora de uma mensagem (11/12/2026): para a que já passou, foi pulada, falhou ou já saiu (reenvio agendado).
+  const [programando, setProgramando] = useState<{ e: Evento; m: Modelo; para: string; quando: string; salvando?: boolean } | null>(null);
+  const localISO = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  function abrirProgramar(e: Evento, m: Modelo, i: ReturnType<typeof info>) {
+    const atual = i.a?.reprogramado_para ? new Date(i.a.reprogramado_para) : new Date(Date.now() + 60 * 60000);
+    setProgramando({ e, m, para: i.para, quando: localISO(atual) });
+  }
+  async function salvarProgramacao(cancelar = false) {
+    if (!programando) return;
+    const quando = new Date(programando.quando);
+    if (!cancelar && (isNaN(quando.getTime()) || quando.getTime() < Date.now() + 60000)) { await confirmar("Escolha uma data e hora no futuro.", { ok: "Entendi" }); return; }
+    setProgramando({ ...programando, salvando: true });
+    // Programar vale como aprovação desta mensagem; ela sai na hora marcada com o texto e o destino atuais.
+    await salvarAjuste(programando.e, programando.m, cancelar ? { reprogramado_para: null, reprogramado_por: null }
+      : { reprogramado_para: quando.toISOString(), reprogramado_por: quem || null, aprovada_em: new Date().toISOString(), aprovada_por: quem || null, ativo: true });
+    setProgramando(null);
+  }
   async function pausar(e: Evento, m: Modelo) { await salvarAjuste(e, m, { aprovada_em: null, aprovada_por: null, status: "pausada" }); }
   // Mensagens de cada evento: as do padrão do tipo (menos as excluídas dele) e as próprias do evento (10/12/2026).
   const excluida = (e: Evento, m: Modelo) => ajuste(e.id, m.chave)?.status === "excluida";
@@ -331,7 +349,8 @@ export function Programadas() {
       {!i.a?.enviado_em && <button className="pg-btn" title="Tirar esta mensagem do fluxo deste evento" onClick={() => excluir(e, m)}>Excluir</button>}
       {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
       {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn pri" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
-        {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar" : "Enviar agora"}</button>}
+        {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar agora" : "Enviar agora"}</button>}
+      {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou || !!i.a?.reprogramado_para) && <button className="pg-btn" disabled={i.falta.length > 0} onClick={() => abrirProgramar(e, m, i)}>{i.a?.reprogramado_para && new Date(i.a.reprogramado_para) > new Date() ? "Mudar horário" : "Programar"}</button>}
     </div>
   );
   const Detalhes = ({ m, i }: { m: Modelo; i: ReturnType<typeof info> }) => (
@@ -441,6 +460,23 @@ export function Programadas() {
           </div>
         );
       })()}
+
+      {programando && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }} onClick={() => setProgramando(null)}>
+          <div style={{ ...ui.cartao, width: "min(480px, 94vw)", margin: 0 }} onClick={(ev) => ev.stopPropagation()}>
+            <div className="pg-tipo">{programando.e.titulo} · {programando.e.quando}</div>
+            <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 600 }}>Programar "{programando.m.titulo}"</h3>
+            <div className="pg-m">Para: {programando.para}</div>
+            <div className="pg-sec"><b>Data e hora</b><input type="datetime-local" style={ui.input} value={programando.quando} min={localISO(new Date())} onChange={(ev) => setProgramando({ ...programando, quando: ev.target.value })} /></div>
+            <div className="pg-m" style={{ marginTop: 10 }}>Sai uma vez, nessa hora, com o texto e a imagem que estão em "Ver e editar". Programar já conta como aprovação desta mensagem.</div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--p-line)" }}>
+              {ajuste(programando.e.id, programando.m.chave)?.reprogramado_para && <button style={{ ...ui.botaoSecundario, marginRight: "auto" }} disabled={programando.salvando} onClick={() => salvarProgramacao(true)}>Cancelar programação</button>}
+              <button style={ui.botaoSecundario} onClick={() => setProgramando(null)}>Fechar</button>
+              <button style={ui.botao} disabled={programando.salvando} onClick={() => salvarProgramacao()}>{programando.salvando ? "Salvando…" : "Programar"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {nova && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }} onClick={() => setNova(null)}>

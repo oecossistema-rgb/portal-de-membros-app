@@ -292,6 +292,21 @@ async function enviarAgora(eventoId: string, chave: string, quem: Reg) {
   return { ok: r.length > 0 && r.every((x) => x.ok), resultado: r };
 }
 
+// Mensagens que a equipe programou para uma data e hora (botão "Programar", 11/12/2026): saem uma vez, na hora marcada.
+async function enviarReprogramadas() {
+  const agora = new Date();
+  const { data } = await db.from("evento_msgs").select("evento_id, chave, reprogramado_por, reprogramado_para")
+    .lte("reprogramado_para", agora.toISOString()).gte("reprogramado_para", new Date(agora.getTime() - 24 * 3600e3).toISOString());
+  const out: unknown[] = [];
+  for (const r of (data || []) as Reg[]) {
+    // Limpa antes de enviar: se algo falhar no meio, a mensagem não sai duas vezes.
+    const { data: lim } = await db.from("evento_msgs").update({ reprogramado_para: null }).eq("evento_id", r.evento_id).eq("chave", r.chave).eq("reprogramado_para", r.reprogramado_para).select("chave");
+    if (!lim?.length) continue;
+    out.push({ evento: r.evento_id, chave: r.chave, ...(await enviarAgora(String(r.evento_id), String(r.chave), { nome: r.reprogramado_por || "equipe" })) });
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return resp(405, { erro: "método não permitido" });
@@ -314,7 +329,10 @@ Deno.serve(async (req) => {
     return resp(200, Object.fromEntries(["confirmado", "promovido", "abertura", "lembrete"].map((t) => [t, mensagem(t, e, "Rodrigo Aureliano")])));
   }
   const prog = await cfgProgramadas();
-  if (c.varredura) return resp(200, { feitos: prog.envio ? await varreduraProgramada(prog.ligado_em) : await varredura() });
+  if (c.varredura) {
+    const reprogramadas = await enviarReprogramadas();
+    return resp(200, { reprogramadas, feitos: prog.envio ? await varreduraProgramada(prog.ligado_em) : await varredura() });
+  }
   if ((c.tipo === "confirmado" || c.tipo === "promovido") && c.evento_id && c.user_id) {
     const { data: e } = await db.from("eventos").select(CAMPOS).eq("id", c.evento_id).maybeSingle();
     if (!e) return resp(404, { erro: "evento não encontrado" });

@@ -513,7 +513,25 @@ const WAW = `
 .waw-vazio{ margin:auto; text-align:center; color:#8696a0; padding:40px; max-width:440px; line-height:1.5 }
 .waw-vazio b{ display:block; color:#e9edef; font-size:22px; font-weight:400; margin-bottom:8px }
 .waw-topo .waw-volta{ display:none; border:0; background:none; color:#aebac1; font-size:26px; line-height:1; padding:0 4px; cursor:pointer }
-@media (max-width:900px){ .waw{ grid-template-columns:1fr; height:calc(100vh - 170px) } .waw.aberta .waw-lado{ display:none } .waw:not(.aberta) .waw-main{ display:none } .waw-topo .waw-volta{ display:block } .waw-msgs{ padding:12px 10px } .waw-b{ max-width:88% } }
+/* Celular (11/12/2026): a lista fica na página; a conversa aberta ocupa a tela inteira, como no app do WhatsApp. */
+@media (max-width:900px){
+  .waw{ grid-template-columns:1fr; height:auto; border-radius:12px }
+  .waw-lista{ overflow:visible }
+  .waw-it{ padding:12px 8px } .waw-nome{ font-size:17px } .waw-prev{ font-size:15px }
+  .waw:not(.aberta) .waw-main{ display:none }
+  .waw.aberta .waw-main{ position:fixed; inset:0; z-index:300; height:100dvh }
+  .waw-topo{ gap:10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px 6px; min-height:60px }
+  .waw-topo .waw-volta{ display:block; font-size:30px; padding:0 6px }
+  .waw-topo .waw-av{ width:40px; height:40px }
+  .waw-topo b{ font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .waw-topo small{ font-size:13px }
+  .waw-topo .waw-perfil{ border:0; padding:8px; border-radius:50% }
+  .waw-topo .waw-perfil span{ display:none }
+  .waw-msgs{ padding:10px 12px }
+  .waw-b{ max-width:85%; font-size:15.5px }
+  .waw-envio{ padding:8px 8px calc(8px + env(safe-area-inset-bottom)) }
+  .waw-menu{ bottom:56px }
+}
 `;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 function quandoLista(iso: string) {
@@ -617,6 +635,16 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
     setTexto(""); setAnexo(null); carregar();
   }
   const abrir = (id: string) => { setSel(id); setAberta(true); };
+  // No celular, com a conversa em tela cheia, a página de trás não rola; o botão voltar do aparelho fecha a conversa.
+  useEffect(() => {
+    if (!aberta || window.innerWidth > 900) return;
+    const antes = document.body.style.overflow; document.body.style.overflow = "hidden";
+    history.pushState({ waConversa: true }, "");
+    const voltar = () => setAberta(false);
+    window.addEventListener("popstate", voltar);
+    return () => { document.body.style.overflow = antes; window.removeEventListener("popstate", voltar); };
+  }, [aberta]);
+  const fecharConversa = () => { if (window.innerWidth <= 900 && history.state?.waConversa) history.back(); else setAberta(false); };
   const Av = ({ m }: { m: MembroMin }) => m.foto_url ? <img className="waw-av" src={m.foto_url} alt="" /> : <span className="waw-av">{iniciais(m.nome)}</span>;
   const Item = ({ m }: { m: MembroMin }) => {
     const r = resumo.get(m.id);
@@ -638,7 +666,7 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
         <div className="waw-cab"><h2>Conversas</h2></div>
         <div className="waw-busca">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input placeholder="Pesquisar ou começar uma nova conversa" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <input placeholder={window.innerWidth <= 900 ? "Pesquisar..." : "Pesquisar ou começar uma nova conversa"} value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
         <div className="waw-fil">
           <button className={filtro === "tudo" ? "on" : ""} onClick={() => setFiltro("tudo")}>Tudo</button>
@@ -655,10 +683,11 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
         {!atual ? <div className="waw-vazio"><b>WhatsApp do Ecossistema</b>As mensagens que os membros mandam para o WhatsApp do Ecossistema aparecem aqui. Escolha uma conversa para ler e responder; a resposta sai pelo mesmo número.</div> : (
           <>
             <div className="waw-topo">
-              <button className="waw-volta" style={{ marginLeft: 0, border: 0, padding: 0, background: "none" }} aria-label="Voltar" onClick={() => setAberta(false)}>‹</button>
+              <button className="waw-volta" style={{ marginLeft: 0, border: 0, padding: 0, background: "none" }} aria-label="Voltar" onClick={fecharConversa}>‹</button>
               <Av m={atual} />
               <div style={{ minWidth: 0 }}><b>{atual.nome}</b><small>{[atual.empresa, atual.telefone_whatsapp ? fone(atual.telefone_whatsapp) : "sem WhatsApp no cadastro"].filter(Boolean).join(" · ")}</small></div>
-              {onVerPerfil && <button onClick={() => onVerPerfil(atual.id)}>Ver perfil</button>}
+              {onVerPerfil && <button className="waw-perfil" aria-label="Ver perfil" onClick={() => onVerPerfil(atual.id)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg><span>Ver perfil</span></button>}
             </div>
             <div className="waw-msgs" ref={caixa}>
               {conversa.length === 0 && <div className="waw-dia">Nenhuma mensagem com {primeiro(atual.nome)} ainda</div>}

@@ -39,8 +39,8 @@ const CSS_CAB = `
 @media (max-width:700px){.cab-titulo{font-size:24px}.cab{padding-bottom:14px;margin-bottom:14px}}
 `;
 
-// Abas internas de uma página (componente Tabs do Design System, 11/12/2026): 40px, 14px/500, ativa com sublinhado
-// de 2px no destaque, contador em pílula. No celular rolam de lado, com degradê na borda direita enquanto houver mais abas.
+// Abas internas de uma página (componente Tabs do Design System, revisão de 11/12/2026): botões contornados de 34px;
+// a selecionada fica com contorno e brilho no destaque. No celular rolam de lado, com degradê na borda direita enquanto houver mais abas.
 export function Abas<T extends string>({ itens, ativa, onTrocar }: { itens: readonly (readonly [T, string, number?])[]; ativa: T; onTrocar: (id: T) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [mais, setMais] = useState(false);
@@ -67,14 +67,15 @@ export function Abas<T extends string>({ itens, ativa, onTrocar }: { itens: read
 }
 const CSS_ABAS = `
 .abas-caixa{position:relative;margin:0 0 18px}
-.abas-caixa::after{content:"";position:absolute;top:0;right:0;bottom:1px;width:48px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--bg-page));opacity:0;transition:opacity .15s}
+.abas-caixa::after{content:"";position:absolute;top:0;right:0;bottom:0;width:48px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--bg-page));opacity:0;transition:opacity .15s}
 .abas-caixa.mais::after{opacity:1}
-.abas{display:flex;gap:4px;box-shadow:inset 0 -1px 0 var(--border);overflow-x:auto;scrollbar-width:none}
+.abas{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 3px}
 .abas::-webkit-scrollbar{display:none}
-.aba{box-sizing:border-box;height:40px;background:none;border:0;border-bottom:2px solid transparent;padding:0 14px;font:inherit;font-size:14px;line-height:20px;font-weight:500;color:var(--text-secondary);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;flex:none}
-.aba:hover{color:var(--text-primary)}
-.aba.on{color:var(--text-primary);border-bottom-color:var(--accent)}
-.aba-n{font-size:12px;font-weight:500;line-height:18px;padding:0 7px;border-radius:var(--radius-pill);background:var(--surface-raised);color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.aba{box-sizing:border-box;height:34px;padding:0 14px;border-radius:8px;background:transparent;border:1px solid var(--border);font:inherit;font-size:13px;line-height:18px;font-weight:500;color:var(--text-secondary);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;flex:none;transition:border-color .15s,color .15s,box-shadow .15s}
+.aba:hover{border-color:var(--border-strong);color:var(--text-primary);filter:none}
+.aba.on,.aba:focus-visible{border-color:var(--accent);color:var(--text-primary);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);outline:none}
+:root[data-tema="claro"] .aba.on,:root[data-tema="claro"] .aba:focus-visible{border-color:var(--accent-text)}
+.aba-n{font-size:12px;font-weight:500;color:var(--text-secondary);opacity:.75;font-variant-numeric:tabular-nums}
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.

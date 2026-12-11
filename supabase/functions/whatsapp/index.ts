@@ -8,7 +8,8 @@
 //   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
 //   { oferta_nova: id } -> aviso curto no grupo dos MEMBROS (portal_config.grupo_membros_whatsapp): quem publicou uma
-//                         oportunidade no portal e o link; sem imagem nem descrição (09/12/2026).
+//                         oportunidade no portal e o link. Desde 11/12/2026 sai como card (imagem) clicável: card.ts.
+//   { oferta_teste: id } -> o mesmo card, só para o WhatsApp do Rodrigo (portal_config.aviso_claude_membro).
 //   { pedido_ajuda: id } -> avisa no grupo da equipe que um membro pediu ajuda (29/11).
 //   { aviso_claude: texto } -> avisa no WhatsApp do Rodrigo que o Claude precisa de uma ação/aprovação no chat (28/11).
 //     Quem recebe fica em portal_config.aviso_claude_membro (id do membro). Só pelo banco (código interno).
@@ -94,23 +95,46 @@ export function resumo(t: string, n = 110): string {
   if (acc.length >= n * 0.6) return acc;
   return s.slice(0, n + 1).replace(/\s+\S*$/, "").replace(/[ ,.;:-]+$/, "") + "…";
 }
-async function ofertaNova(id: string): Promise<Reg> {
+async function ofertaNova(id: string, so_para?: string): Promise<Reg> {
   const { data: o } = await db.from("ofertas").select("titulo, tipo, descricao, membro_id, imagem_url, ativo").eq("id", id).maybeSingle();
   if (!o || o.ativo === false) return { ignorado: true };
-  // Oferta que veio do próprio grupo dos membros (lida pela IA e aprovada pela equipe): o membro já divulgou lá, não repete.
-  const { count: doGrupo } = await db.from("ofertas_sugeridas").select("id", { count: "exact", head: true })
-    .eq("membro_id", o.membro_id).or(`oferta_id.eq.${id},titulo.eq.${JSON.stringify(String(o.titulo))}`);
-  if ((doGrupo || 0) > 0) return { ignorado: true, motivo: "veio do grupo" };
+  if (!so_para) {
+    // Oferta que veio do próprio grupo dos membros (lida pela IA e aprovada pela equipe): o membro já divulgou lá, não repete.
+    const { count: doGrupo } = await db.from("ofertas_sugeridas").select("id", { count: "exact", head: true })
+      .eq("membro_id", o.membro_id).or(`oferta_id.eq.${id},titulo.eq.${JSON.stringify(String(o.titulo))}`);
+    if ((doGrupo || 0) > 0) return { ignorado: true, motivo: "veio do grupo" };
+  }
   const { data: m } = await db.from("membros").select("nome, empresa").eq("id", o.membro_id).maybeSingle();
-  // Aviso curto (Rodrigo, 09/12/2026): só quem publicou e o link, para gerar curiosidade. Sem imagem, sem descrição,
-  // para o grupo não virar propaganda. Ex.: "*Multifilmes* · Adriano de Barros acabou de colocar uma oportunidade no portal."
+  let destino = so_para || "";
+  if (!destino) {
+    const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
+    destino = (cfg?.valor || "").trim();
+    if (!destino) return { ok: false, erro: "grupo dos membros não configurado" };
+  }
+  const phone = /-group$|@g\.us$/.test(destino) ? destino : telefoneZapi(destino);
+  const link = `https://portal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
+  const nome = m?.nome || "Um membro";
+  // Card clicável (Rodrigo, 11/12/2026): imagem no padrão do Ecossistema enviada como prévia de link; tocar na imagem
+  // abre a oportunidade no portal. Se a imagem falhar, sai o aviso curto em texto (formato de 09/12/2026).
+  // Liga no grupo só com portal_config.oferta_card = 'sim' (depois do teste aprovado); o teste sempre usa o card.
+  const { data: liga } = so_para ? { data: { valor: "sim" } } : await db.from("portal_config").select("valor").eq("chave", "oferta_card").maybeSingle();
+  if (liga?.valor === "sim") try {
+    const { cardOferta } = await import("./card.ts");
+    const rotulo = o.tipo === "produto" ? "Produto" : o.tipo === "condicao" ? "Condição para membros" : "Serviço";
+    const png = await cardOferta({ tipo: rotulo, titulo: String(o.titulo), nome });
+    const caminho = `ofertas-card/${id}-${Date.now()}.png`;
+    const { error } = await db.storage.from("portal-midia").upload(caminho, png, { contentType: "image/png", upsert: true });
+    if (error) throw new Error(error.message);
+    const image = db.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl;
+    const r = await zapi("send-link", {
+      phone, image, linkUrl: link, linkType: "LARGE", title: String(o.titulo).slice(0, 90),
+      linkDescription: `Publicada por ${nome} · toque para ver no portal`,
+      message: `*Nova oportunidade no portal* · ${nome}\n${link}`,
+    });
+    if (r.ok) return { ...r, card: image };
+  } catch (e) { console.error("card da oferta", e); }
   const curto = String(o.titulo).split(/\s+[—–-]\s+|:\s/)[0].trim().replace(/\.$/, "").slice(0, 60);
-  const texto = `*${curto}* · ${m?.nome || "Um membro"} acabou de colocar uma oportunidade no portal.\n` +
-    `portal.oecossistemabusiness.com/#ofertas/${id.slice(0, 8)}`;
-  const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "grupo_membros_whatsapp").maybeSingle();
-  const grupo = (cfg?.valor || "").trim();
-  if (!grupo) return { ok: false, erro: "grupo dos membros não configurado" };
-  return await zapi("send-text", { phone: grupo, message: texto });
+  return await zapi("send-text", { phone, message: `*${curto}* · ${nome} acabou de colocar uma oportunidade no portal.\n${link}` });
 }
 
 // Pedido de ajuda novo: aviso curto no grupo da equipe, no mesmo formato das ofertas. A equipe vê o nome mesmo
@@ -367,6 +391,13 @@ Deno.serve(async (req) => {
       if (ok !== true) return resp(401, { erro: "código interno inválido" });
       if (c.fila) return resp(200, await fila());
       if (c.oferta_nova) return resp(200, await ofertaNova(String(c.oferta_nova)));
+      // Teste do card da oferta: manda só para o WhatsApp de quem recebe os avisos do Claude (Rodrigo).
+      if (c.oferta_teste) {
+        const { data: cfg } = await db.from("portal_config").select("valor").eq("chave", "aviso_claude_membro").maybeSingle();
+        const { data: eu } = cfg?.valor ? await db.from("membros").select("telefone_whatsapp").eq("id", cfg.valor).maybeSingle() : { data: null };
+        if (!eu?.telefone_whatsapp) return resp(409, { erro: "destinatário do teste sem WhatsApp" });
+        return resp(200, await ofertaNova(String(c.oferta_teste), eu.telefone_whatsapp));
+      }
       if (c.pedido_ajuda) return resp(200, await pedidoAjuda(String(c.pedido_ajuda)));
       if (c.aviso_claude) return resp(200, await avisoClaude(String(c.aviso_claude)));
       if (c.aviso_one) return resp(200, await avisoOne(String(c.aviso_one), Array.isArray(c.pessoas) ? c.pessoas.map(String) : []));

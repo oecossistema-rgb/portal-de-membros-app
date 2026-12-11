@@ -128,7 +128,7 @@ async function ofertaNova(id: string, so_para?: string): Promise<Reg> {
     const image = db.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl;
     const r = await zapi("send-link", {
       // Só a imagem e o link (Rodrigo, 11/12/2026): sem título, sem descrição, sem texto além do link.
-      phone, image, linkUrl: link, linkType: "LARGE", title: " ", linkDescription: " ", message: link,
+      phone, image, linkUrl: link, linkType: "LARGE", title: "", linkDescription: "", message: link,
     });
     if (r.ok) return { ...r, card: image };
   } catch (e) { console.error("card da oferta", e); }

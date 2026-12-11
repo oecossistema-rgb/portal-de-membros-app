@@ -126,10 +126,8 @@ async function ofertaNova(id: string, so_para?: string): Promise<Reg> {
     const { error } = await db.storage.from("portal-midia").upload(caminho, png, { contentType: "image/png", upsert: true });
     if (error) throw new Error(error.message);
     const image = db.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl;
-    const r = await zapi("send-link", {
-      // Só a imagem e o link (Rodrigo, 11/12/2026). Título e descrição com um espaço: vazios, a Z-API manda o link sem a imagem.
-      phone, image, linkUrl: link, linkType: "LARGE", title: " ", linkDescription: " ", message: link,
-    });
+    // Opção 2 do Rodrigo (11/12/2026): a imagem com o link logo abaixo, como legenda; sem nenhum outro texto.
+    const r = await zapi("send-image", { phone, image, caption: link });
     if (r.ok) return { ...r, card: image };
   } catch (e) { console.error("card da oferta", e); }
   const curto = String(o.titulo).split(/\s+[—–-]\s+|:\s/)[0].trim().replace(/\.$/, "").slice(0, 60);

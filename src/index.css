@@ -119,6 +119,12 @@ code {
   /* Cores de categoria (tipo de evento, gráficos): tons derivados dos tokens, para distinguir séries. */
   --cat-1: var(--accent); --cat-2: var(--success); --cat-3: var(--warning); --cat-4: var(--text-secondary); --cat-5: var(--danger);
 }
+/* Medidas do Design System (espaços, cantos, alturas). */
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-pill: 999px;
+  --control-md: 40px; --control-sm: 32px; --row-height: 56px; --sidebar-width: 248px; --content-max: 1280px;
+}
 /* Nomes antigos do portal (--p-*) apontam para os tokens do Design System: as telas continuam iguais por dentro. */
 :root {
   --p-bg: var(--bg-page); --p-side: var(--bg-sidebar); --p-card: var(--surface-card); --p-card2: var(--surface-raised);

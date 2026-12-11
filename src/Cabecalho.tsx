@@ -39,27 +39,42 @@ const CSS_CAB = `
 @media (max-width:700px){.cab-titulo{font-size:24px}.cab{padding-bottom:14px;margin-bottom:14px}}
 `;
 
-// Abas internas de uma página (visual novo): sublinhado verde, sem botões em pílula. Rola de lado no celular.
+// Abas internas de uma página (componente Tabs do Design System, 11/12/2026): 40px, 14px/500, ativa com sublinhado
+// de 2px no destaque, contador em pílula. No celular rolam de lado, com degradê na borda direita enquanto houver mais abas.
 export function Abas<T extends string>({ itens, ativa, onTrocar }: { itens: readonly (readonly [T, string, number?])[]; ativa: T; onTrocar: (id: T) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [mais, setMais] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const medir = () => setMais(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    medir();
+    el.addEventListener("scroll", medir, { passive: true });
+    const ro = new ResizeObserver(medir); ro.observe(el);
+    return () => { el.removeEventListener("scroll", medir); ro.disconnect(); };
+  }, [itens.length]);
   return (
-    <div className="abas" role="tablist">
+    <div className={`abas-caixa${mais ? " mais" : ""}`}>
       <style>{CSS_ABAS}</style>
-      {itens.map(([id, rotulo, n]) => (
-        <button key={id} role="tab" aria-selected={ativa === id} className={`aba${ativa === id ? " on" : ""}`} onClick={() => onTrocar(id)}>
-          {rotulo}{n !== undefined && <span className="aba-n">{n}</span>}
-        </button>
-      ))}
+      <div className="abas" role="tablist" ref={ref}>
+        {itens.map(([id, rotulo, n]) => (
+          <button key={id} role="tab" aria-selected={ativa === id} className={`aba${ativa === id ? " on" : ""}`} onClick={() => onTrocar(id)}>
+            {rotulo}{n !== undefined && <span className="aba-n">{n}</span>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 const CSS_ABAS = `
-.abas{display:flex;gap:4px;border-bottom:1px solid var(--p-line);margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.abas-caixa{position:relative;margin:0 0 18px}
+.abas-caixa::after{content:"";position:absolute;top:0;right:0;bottom:1px;width:48px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--bg-page));opacity:0;transition:opacity .15s}
+.abas-caixa.mais::after{opacity:1}
+.abas{display:flex;gap:4px;box-shadow:inset 0 -1px 0 var(--border);overflow-x:auto;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}
-.aba{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px 11px;font:inherit;font-size:14.5px;font-weight:600;color:var(--p-muted);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-.aba:hover{color:var(--p-text)}
-.aba.on{color:var(--p-text);border-bottom-color:var(--p-accent)}
-.aba-n{font-size:12.5px;font-weight:500;color:var(--p-faint);font-variant-numeric:tabular-nums}
-.aba.on .aba-n{color:var(--p-muted)}
+.aba{box-sizing:border-box;height:40px;background:none;border:0;border-bottom:2px solid transparent;padding:0 14px;font:inherit;font-size:14px;line-height:20px;font-weight:500;color:var(--text-secondary);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;flex:none}
+.aba:hover{color:var(--text-primary)}
+.aba.on{color:var(--text-primary);border-bottom-color:var(--accent)}
+.aba-n{font-size:12px;font-weight:500;line-height:18px;padding:0 7px;border-radius:var(--radius-pill);background:var(--surface-raised);color:var(--text-secondary);font-variant-numeric:tabular-nums}
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.

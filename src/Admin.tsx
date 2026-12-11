@@ -553,8 +553,10 @@ function AdminEventos() {
   async function excluirEvento(e: Evento) {
     setMsg(null);
     const n = (totais[e.id] || 0) + (filas[e.id] || 0);
-    if (n > 0) { setMsg({ tipo: "erro", texto: `"${e.titulo}" de ${e.quando} tem ${n} membro(s) inscrito(s) ou na fila. Para tirar da agenda sem perder as inscrições, use Editar e desmarque "Visível na agenda".` }); return; }
-    if (!(await confirmar(`Excluir o evento "${e.titulo}" de ${e.quando}?\n\nEle sai da agenda e as mensagens programadas dele deixam de existir. Essa ação não pode ser desfeita.`, { ok: "Excluir", perigo: true }))) return;
+    const quando = e.quando || (e.data_inicio ? new Date(`${e.data_inicio}T12:00:00`).toLocaleDateString("pt-BR") : "");
+    const de = quando ? ` de ${quando}` : "";
+    if (n > 0) { setMsg({ tipo: "erro", texto: `"${e.titulo}"${de} tem ${n} membro(s) inscrito(s) ou na fila. Para tirar da agenda sem perder as inscrições, use Editar e desmarque "Visível na agenda".` }); return; }
+    if (!(await confirmar(`Excluir o evento "${e.titulo}"${de}?\n\nEle sai da agenda e as mensagens programadas dele deixam de existir. Essa ação não pode ser desfeita.`, { ok: "Excluir", perigo: true }))) return;
     const { error } = await supabase.from("eventos").delete().eq("id", e.id);
     if (error) { setMsg({ tipo: "erro", texto: "Não foi possível excluir o evento." }); return; }
     setMsg({ tipo: "ok", texto: "Evento excluído." });
@@ -585,7 +587,7 @@ function AdminEventos() {
       </AcaoTopo>
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
       {eventos.map((e) => (
-        <div key={e.id} style={{ ...ui.cartao, padding: "14px 18px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", opacity: e.ativo ? 1 : 0.55 }}>
+        <div key={e.id} style={{ ...ui.cartao, padding: "14px 18px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
           <div style={{ flex: "1 1 260px" }}>
             <div style={{ fontWeight: 700 }}>
               {e.titulo}
@@ -597,7 +599,7 @@ function AdminEventos() {
           </div>
           {(() => { const st = situacaoVagas(e, totais[e.id] || 0, filas[e.id] || 0); return st
             ? <div style={{ fontSize: 13, fontWeight: 700, color: st.cor }}>{st.texto}</div>
-            : <div style={{ fontSize: 13, fontWeight: 700, color: "var(--p-accent)" }}>{totais[e.id] || 0} confirmados</div>; })()}
+            : <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-secondary)" }}>{totais[e.id] || 0} confirmados</div>; })()}
           <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...e }); }}>Editar</button>
           <MaisAcoes itens={[
             ...(e.ativo && e.vagas && e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date() ? [{ t: "Abrir inscrições agora", f: () => abrirAgora(e) }] : []),

@@ -4,7 +4,7 @@ import { confirmar } from "./confirmar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
-import { Abas, MaisAcoes } from "./Cabecalho";
+import { Abas, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { useLembrar } from "./lembrar";
 
 export type Conteudo = {
@@ -471,15 +471,20 @@ export function AdminConteudo() {
       </div>}
       {parte === "itens" && <>
       <input style={{ ...ui.input, marginBottom: 12 }} placeholder="Buscar pelo título ou categoria" value={buscaAdm} onChange={(e) => setBuscaAdm(e.target.value)} />
+      <div className="dl" style={{ ["--dl-cols" as string]: "88px minmax(0,1fr) 150px 120px" }}>
+      <div className="dl-cab"><span /><span>Conteúdo</span><span>Situação</span><span /></div>
+      {!itens.length && <div className="dl-vazio">Nenhum conteúdo ainda. Use "Adicionar" para publicar o primeiro.</div>}
       {itens.filter((c) => !buscaAdm.trim() || `${c.titulo} ${c.categoria || ""}`.toLowerCase().includes(buscaAdm.trim().toLowerCase())).map((c) => (
-        <div key={c.id} style={{ ...ui.cartao, padding: "10px 14px", display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", opacity: c.ativo ? 1 : 0.5 }}>
-          <img src={capaDe(c)} alt="" style={{ width: 112, height: 63, objectFit: "cover", borderRadius: 10, background: "var(--p-hover)" }} />
-          <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-            <div style={{ fontWeight: 650 }}>{c.titulo}</div>
-            <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>
-              {c.tipo === "video" ? "Vídeo" : "Foto"} · {dataBR(c.publicado_em)}{c.categoria ? ` · ${c.categoria}` : ""}{c.origem === "youtube" ? " · do canal" : ""}{c.destaque ? " · ★ Destaque" : ""}{c.exclusivo ? " · Exclusivo" : ""}{!c.ativo ? " · Oculto" : ""}
+        <div key={c.id} className="dl-l">
+          <img className="dl-sec" src={capaDe(c)} alt="" style={{ width: 88, height: 50, objectFit: "cover", borderRadius: "var(--radius-sm)", background: "var(--surface-raised)" }} />
+          <div className="dl-c1">
+            <div className="dl-nome">{c.titulo}</div>
+            <div className="dl-meta">
+              {c.tipo === "video" ? "Vídeo" : "Foto"} · {dataBR(c.publicado_em)}{c.categoria ? ` · ${c.categoria}` : ""}{c.origem === "youtube" ? " · do canal" : ""}{c.destaque ? " · ★ Destaque" : ""}{c.exclusivo ? " · Exclusivo" : ""}
             </div>
           </div>
+          <div className="dl-st"><Etiqueta cor={c.ativo ? "var(--success)" : "var(--text-secondary)"}>{c.ativo ? "No portal" : "Oculto"}</Etiqueta></div>
+          <div className="dl-acoes">
           <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...c }); }}>Editar</button>
           <MaisAcoes itens={[
             { t: c.destaque ? "Tirar do destaque" : "Colocar em destaque", f: () => alterar(c, { destaque: !c.destaque }) },
@@ -487,8 +492,10 @@ export function AdminConteudo() {
             { t: c.ativo ? "Ocultar do portal" : "Mostrar no portal", f: () => alterar(c, { ativo: !c.ativo }) },
             { t: "Excluir", f: () => excluir(c), perigo: true },
           ]} pequeno />
+          </div>
         </div>
       ))}
+      </div>
       </>}
       {editando && (
         <div style={{ position: "fixed", inset: 0, background: "var(--overlay)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 16px", overflow: "auto" }} onClick={(e) => e.target === e.currentTarget && setEditando(null)}>

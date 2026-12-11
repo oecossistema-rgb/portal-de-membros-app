@@ -9,7 +9,6 @@ import { AdminConteudo } from "./Conteudo";
 import { AjudaAdmin } from "./AjudaAdmin";
 import { AdminContratos } from "./Contratos";
 import { AdminFinanceiro } from "./Financeiro";
-import type { CSSProperties } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 import RespostasOnboarding from "./RespostasOnboarding";
@@ -21,7 +20,7 @@ import { PainelAdmin } from "./PainelAdmin";
 import { VisaoGeralAdmin } from "./VisaoGeralAdmin";
 import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
-import { Abas, Cabecalho, MaisAcoes, AcaoTopo } from "./Cabecalho";
+import { Abas, Cabecalho, MaisAcoes, AcaoTopo, Etiqueta } from "./Cabecalho";
 
 type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda";
 
@@ -345,39 +344,33 @@ function AdminMembros() {
 
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
       {carregando ? <div style={ui.aviso}>Carregando...</div> : visiveis.length === 0 ? <div style={ui.aviso}>Nenhum membro nesta lista.</div> : (
-        visiveis.map((m) => (
-          <div key={m.id} style={{ ...ui.cartao, padding: "14px 18px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-              <div style={{ fontWeight: 700, color: "var(--p-text)" }}>
-                {m.nome || "Sem nome"}
-                {m.equipe ? <span style={{ ...chip, background: "var(--accent)", color: "var(--p-text)" }}>Equipe</span>
-                  : m.is_admin && <span style={{ ...chip, background: "var(--p-accent)", color: "var(--p-text)" }}>Membro + admin</span>}
-                {!m.ativo && <span style={{ ...chip, background: "var(--p-hover)", color: "var(--p-muted)" }}>Inativo</span>}
-              </div>
-              <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 2 }}>
-                {[m.empresa, m.email || "sem e-mail"].filter(Boolean).join(" · ")}
-              </div>
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: m.auth_user_id ? "var(--p-accent-text)" : "var(--p-faint)" }}>
-              {m.auth_user_id ? "✓ Já acessa o portal" : "Ainda sem senha"}
-              <div style={{ fontWeight: 600, marginTop: 2, color: onboarding[m.id] ? "var(--p-accent-text)" : m.id in onboarding ? "var(--p-warn)" : "var(--p-faint)" }}>
-                {m.equipe || (m.is_admin && !onboarding[m.id]) ? "" : onboarding[m.id] ? "✓ Onboarding concluído" : m.id in onboarding ? "Onboarding em andamento" : "Onboarding não iniciado"}
-              </div>
-              {resumos[m.id] && !m.equipe && (
-                <div style={{ fontWeight: 600, marginTop: 2, color: resumos[m.id] === "aprovado" ? "var(--p-accent-text)" : resumos[m.id] === "erro" ? "var(--p-danger)" : "var(--p-warn)" }}>
-                  {resumos[m.id] === "aprovado" ? "✓ Resumo publicado" : resumos[m.id] === "pendente" ? "Resumo aguardando aprovação" : resumos[m.id] === "erro" ? "Resumo com erro" : "Gerando resumo"}
+        <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 220px 120px" }}>
+          <div className="dl-cab"><span>Membro</span><span>Acesso ao portal</span><span>Onboarding</span><span /></div>
+          {visiveis.map((m) => {
+            const onb = m.equipe || (m.is_admin && !onboarding[m.id]) ? null : onboarding[m.id] ? ["Concluído", "var(--success)"] : m.id in onboarding ? ["Em andamento", "var(--warning)"] : ["Não iniciado", "var(--text-secondary)"];
+            const res = resumos[m.id] && !m.equipe ? (resumos[m.id] === "aprovado" ? "resumo publicado" : resumos[m.id] === "pendente" ? "resumo aguardando aprovação" : resumos[m.id] === "erro" ? "resumo com erro" : "gerando resumo") : "";
+            return (
+              <div key={m.id} className="dl-l">
+                <div className="dl-c1">
+                  <div className="dl-nome">{m.nome || "Sem nome"}</div>
+                  <div className="dl-meta">{[m.equipe ? "Equipe" : m.is_admin ? "Membro + admin" : "", !m.ativo ? "Inativo" : "", m.empresa, m.email || "sem e-mail"].filter(Boolean).join(" · ")}</div>
                 </div>
-              )}
-            </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...m }); }}>Editar</button>
-              <MaisAcoes itens={[
-                { t: "Onboarding e resumo do perfil", f: () => { setAbaOnb("resumo"); setVendoOnboarding(m); } },
-                { t: "Excluir membro", f: () => excluir(m), perigo: true },
-              ]} pequeno />
-            </div>
-          </div>
-        ))
+                <div className="dl-st"><Etiqueta cor={m.auth_user_id ? "var(--success)" : "var(--text-secondary)"}>{m.auth_user_id ? "Já acessa" : "Sem senha"}</Etiqueta></div>
+                <div className="dl-sec">
+                  {onb ? <Etiqueta cor={onb[1]}>{onb[0]}</Etiqueta> : <span className="dl-txt">—</span>}
+                  {res && <div className="dl-txt" style={{ marginTop: 2 }}>{res}</div>}
+                </div>
+                <div className="dl-acoes">
+                  <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...m }); }}>Editar</button>
+                  <MaisAcoes itens={[
+                    { t: "Onboarding e resumo do perfil", f: () => { setAbaOnb("resumo"); setVendoOnboarding(m); } },
+                    { t: "Excluir membro", f: () => excluir(m), perigo: true },
+                  ]} pequeno />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {editando && (
@@ -443,11 +436,11 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "
 function situacaoVagas(e: Evento, confirmados: number, fila: number): { texto: string; cor: string } | null {
   if (!e.ativo || !e.vagas) return null;
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-  if (new Date(`${e.data_inicio}T00:00:00`) < hoje) return { texto: `Realizado · ${confirmados}/${e.vagas}`, cor: "var(--p-warn)" };
+  if (new Date(`${e.data_inicio}T00:00:00`) < hoje) return { texto: `Realizado · ${confirmados}/${e.vagas}`, cor: "var(--text-secondary)" };
   if (!e.inscricoes_abertas) return { texto: `Vagas fechadas · ${confirmados}/${e.vagas}`, cor: "var(--p-danger)" };
-  if (e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date()) return { texto: `Abre ${dataHora(e.vagas_abrem_em)}`, cor: "var(--p-muted)" };
+  if (e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date()) return { texto: `Abre ${dataHora(e.vagas_abrem_em)}`, cor: "var(--warning)" };
   if (confirmados >= e.vagas) return { texto: `Esgotado${fila ? ` · ${fila} na fila` : ""}`, cor: "var(--p-warn)" };
-  return { texto: `Aberto · ${confirmados}/${e.vagas}`, cor: "var(--p-accent)" };
+  return { texto: `Aberto · ${confirmados}/${e.vagas}`, cor: "var(--success)" };
 }
 
 function AdminEventos() {
@@ -586,28 +579,31 @@ function AdminEventos() {
         <button className="cta-btn" style={ui.botao} onClick={() => { setMsg(null); setEditando({ ...EVENTO_VAZIO }); }}>Novo evento</button>
       </AcaoTopo>
       {msg && <div style={msg.tipo === "ok" ? ui.ok : ui.erro}>{msg.texto}</div>}
-      {eventos.map((e) => (
-        <div key={e.id} style={{ ...ui.cartao, padding: "14px 18px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 260px" }}>
-            <div style={{ fontWeight: 700 }}>
-              {e.titulo}
-              <span style={{ ...chip, background: "color-mix(in srgb, var(--p-accent) 12%, transparent)", color: "var(--p-accent)" }}>{TRILHAS[e.trilha] || e.trilha}</span>
-              {!e.ativo && <span style={{ ...chip, background: "var(--p-hover)", color: "var(--p-muted)" }}>Oculto</span>}
-              {e.ativo && !e.inscricoes_abertas && <span style={{ ...chip, background: "color-mix(in srgb, var(--p-danger) 10%, transparent)", color: "var(--p-danger)" }}>Inscrições fechadas</span>}
+      {eventos.length > 0 && <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 160px 200px 120px" }}>
+        <div className="dl-cab"><span>Evento</span><span>Tipo</span><span>Situação</span><span /></div>
+        {eventos.map((e) => {
+          const st = situacaoVagas(e, totais[e.id] || 0, filas[e.id] || 0);
+          const sel = !e.ativo ? ["Oculto", "var(--text-secondary)"] : e.ativo && !e.inscricoes_abertas && !st ? ["Inscrições fechadas", "var(--danger)"] : st ? [st.texto, st.cor] : [`${totais[e.id] || 0} confirmados`, "var(--text-secondary)"];
+          return (
+            <div key={e.id} className="dl-l">
+              <div className="dl-c1">
+                <div className="dl-nome">{e.titulo}</div>
+                <div className="dl-meta">{[e.quando, e.dia_semana, e.hora_inicio ? `${e.hora_inicio.slice(0, 5)}${e.hora_fim ? `–${e.hora_fim.slice(0, 5)}` : ""}` : ""].filter(Boolean).join(" · ")}</div>
+              </div>
+              <div className="dl-sec dl-txt">{TRILHAS[e.trilha] || e.trilha}</div>
+              <div className="dl-st"><Etiqueta cor={sel[1]}>{sel[0]}</Etiqueta></div>
+              <div className="dl-acoes">
+                <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...e }); }}>Editar</button>
+                <MaisAcoes itens={[
+                  ...(e.ativo && e.vagas && e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date() ? [{ t: "Abrir inscrições agora", f: () => abrirAgora(e) }] : []),
+                  ...(e.galeria?.dias?.length ? [{ t: indexando === e.id ? "Lendo o Drive..." : "Atualizar galeria", f: () => atualizarGaleria(e), desligado: !!indexando }] : []),
+                  { t: "Excluir evento", f: () => excluirEvento(e), perigo: true },
+                ]} pequeno />
+              </div>
             </div>
-            <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 2 }}>{e.quando}{e.dia_semana ? ` · ${e.dia_semana}` : ""}{e.hora_inicio ? ` · ${e.hora_inicio.slice(0, 5)}${e.hora_fim ? `–${e.hora_fim.slice(0, 5)}` : ""}` : ""}</div>
-          </div>
-          {(() => { const st = situacaoVagas(e, totais[e.id] || 0, filas[e.id] || 0); return st
-            ? <div style={{ fontSize: 13, fontWeight: 700, color: st.cor }}>{st.texto}</div>
-            : <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-secondary)" }}>{totais[e.id] || 0} confirmados</div>; })()}
-          <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEditando({ ...e }); }}>Editar</button>
-          <MaisAcoes itens={[
-            ...(e.ativo && e.vagas && e.vagas_abrem_em && new Date(e.vagas_abrem_em) > new Date() ? [{ t: "Abrir inscrições agora", f: () => abrirAgora(e) }] : []),
-            ...(e.galeria?.dias?.length ? [{ t: indexando === e.id ? "Lendo o Drive..." : "Atualizar galeria", f: () => atualizarGaleria(e), desligado: !!indexando }] : []),
-            { t: "Excluir evento", f: () => excluirEvento(e), perigo: true },
-          ]} pequeno />
-        </div>
-      ))}
+          );
+        })}
+      </div>}
 
       {editando && (
         <Modal titulo={editando.id ? "Editar evento" : "Novo evento"} onFechar={() => setEditando(null)}>
@@ -770,34 +766,39 @@ function AdminPresencas() {
         <button style={ui.botaoSecundario} onClick={exportar} disabled={!visiveis.length}>Baixar lista (Excel)</button>
       </div>
       {erro && <div style={ui.erro}>{erro}</div>}
-      <div style={{ fontSize: 14, fontWeight: 700, color: "var(--p-accent)", marginBottom: 10 }}>{visiveis.length} presença(s) confirmada(s)</div>
-      {carregando ? <div style={ui.aviso}>Carregando...</div> : visiveis.length === 0 ? <div style={ui.aviso}>Ninguém confirmou presença neste evento ainda.</div> : visiveis.map((p) => (
-        <div key={p.id} style={{ ...ui.cartao, padding: "12px 18px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 240px" }}>
-            <div style={{ fontWeight: 700 }}>{p.membro}</div>
-            <div style={{ fontSize: 13, color: "var(--p-muted)" }}>{p.membro_login} · confirmado em {dataCurta(p.confirmado_em)}</div>
-            {eventoId === "todos" && <div style={{ fontSize: 12, color: "var(--p-accent)", fontWeight: 700, marginTop: 2 }}>{nomeEvento(p.evento_id)}</div>}
-          </div>
-          <button style={ui.botaoPerigo} onClick={() => remover(p)}>Remover</button>
+      <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-secondary)", marginBottom: 8 }}>{visiveis.length} presença(s) confirmada(s)</div>
+      {carregando ? <div style={ui.aviso}>Carregando...</div> : visiveis.length === 0 ? <div style={ui.aviso}>Ninguém confirmou presença neste evento ainda.</div> : (
+        <div className="dl" style={{ ["--dl-cols" as string]: eventoId === "todos" ? "minmax(0,1fr) minmax(0,1fr) 140px 48px" : "minmax(0,1fr) 140px 48px" }}>
+          <div className="dl-cab"><span>Membro</span>{eventoId === "todos" && <span>Evento</span>}<span className="dl-dir">Confirmado em</span><span /></div>
+          {visiveis.map((p) => (
+            <div key={p.id} className="dl-l">
+              <div className="dl-c1"><div className="dl-nome">{p.membro}</div><div className="dl-meta">{p.membro_login}</div></div>
+              {eventoId === "todos" && <div className="dl-sec dl-txt">{nomeEvento(p.evento_id)}</div>}
+              <div className="dl-sec dl-txt dl-dir">{dataCurta(p.confirmado_em)}</div>
+              <div className="dl-acoes"><MaisAcoes pequeno itens={[{ t: "Remover presença", f: () => remover(p), perigo: true }]} /></div>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {eventoId !== "todos" && ["fila", "aviso"].map((tipo) => {
         const lista = fila.filter((l) => l.evento_id === eventoId && l.tipo === tipo);
         // A fila de espera aparece sempre (mesmo vazia) para a equipe ver em que pé está (11/12/2026).
         if (!lista.length && !(tipo === "fila" && eventos.find((x) => x.id === eventoId)?.vagas)) return null;
         return (
           <div key={tipo} style={{ marginTop: 22 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: tipo === "fila" ? "var(--p-warn)" : "var(--p-muted)", marginBottom: 10 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)", marginBottom: 8 }}>
               {tipo === "fila" ? `Fila de espera (${lista.length}) · entram nesta ordem quando abrir vaga` : `Pediram aviso da abertura (${lista.length})`}
             </div>
-            {!lista.length && <div style={{ ...ui.cartao, padding: "10px 18px", color: "var(--p-muted)", fontSize: 14 }}>Ninguém na fila. Quando as vagas lotarem, quem tentar confirmar entra aqui, na ordem de chegada.</div>}
-            {lista.map((l, i) => (
-              <div key={l.id} style={{ ...ui.cartao, padding: "10px 18px", display: "flex", gap: 12, alignItems: "center" }}>
-                {tipo === "fila" && <strong style={{ color: "var(--p-warn)" }}>{i + 1}º</strong>}
-                <span style={{ fontWeight: 600 }}>{l.nome}</span>
-                <span style={{ fontSize: 13, color: "var(--p-muted)", marginLeft: "auto" }}>{dataCurta(l.criado_em)}</span>
-              </div>
-            ))}
+            <div className="dl" style={{ ["--dl-cols" as string]: "48px minmax(0,1fr) 140px" }}>
+              {!lista.length && <div className="dl-vazio">Ninguém na fila. Quando as vagas lotarem, quem tentar confirmar entra aqui, na ordem de chegada.</div>}
+              {lista.map((l, i) => (
+                <div key={l.id} className="dl-l">
+                  <span className="dl-txt" style={{ fontWeight: 600 }}>{tipo === "fila" ? `${i + 1}º` : ""}</span>
+                  <div className="dl-c1"><div className="dl-nome">{l.nome}</div></div>
+                  <span className="dl-txt dl-dir">{dataCurta(l.criado_em)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         );
       })}
@@ -807,7 +808,6 @@ function AdminPresencas() {
 
 /* ------------------------------------------------------------------ */
 
-const chip: CSSProperties = { fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, marginLeft: 8, verticalAlign: "middle" };
 
 function Modal({ titulo, onFechar, children, largura = 460 }: { titulo: string; onFechar: () => void; children: React.ReactNode; largura?: number }) {
   return (

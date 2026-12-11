@@ -303,7 +303,7 @@ function Kpi({ icone, valor, rotulo, serie, onClick }: { icone: IconeV; valor: n
 
 // Próximo encontro em destaque na tela inicial (no lugar do gráfico de crescimento), com cara de campanha.
 const TRILHA_ROT: Record<string, string> = { imersao: "Imersão", growth: "Growth Session", conselho: "Reunião de Conselho", "business-day": "Business Day", network: "Network Experience", "network-experience": "Network Experience" };
-function EventoDestaque({ evento, confirmado, acoes, onIr, olho = "Próximo encontro" }: { evento?: EventoV; confirmado: boolean; acoes: AcoesVaga; onIr: (id: string) => void; olho?: string }) {
+function EventoDestaque({ evento, confirmado, acoes, onIr, olho = "Próximo encontro", principal = true }: { evento?: EventoV; confirmado: boolean; acoes: AcoesVaga; onIr: (id: string) => void; olho?: string; principal?: boolean }) {
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   if (!evento) return (
     <section className="pv-card pv-destaque" style={{ padding: 26 }}>
@@ -335,7 +335,7 @@ function EventoDestaque({ evento, confirmado, acoes, onIr, olho = "Próximo enco
             {evento.local && <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Ic n="pino" t={16} />{evento.local}</span>}
           </div>
           <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 14 }}>
-            <AcaoVaga e={evento} estado={estadoEvento(evento, confirmado)} acoes={acoes} grande botao="pv-btn pv-destaque-cta" botao2="pv-btn2" />
+            <AcaoVaga e={evento} estado={estadoEvento(evento, confirmado)} acoes={acoes} grande botao={principal ? "pv-btn pv-destaque-cta" : "pv-btn2"} botao2="pv-btn2" />
             <FotosConfirmados v={evento.vaga} max={6} />
             <div><button className="pv-btn2" onClick={() => onIr("agenda")}>Ver agenda completa</button></div>
           </div>
@@ -457,7 +457,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           {doMes.length === 0 && <EventoDestaque confirmado={false} acoes={acoes || {}} onIr={onIr} />}
           {doMes.map((e, i) => (
-            <EventoDestaque key={e.id} evento={e} confirmado={!!confirmacoes[e.id]} acoes={acoes || {}} onIr={onIr}
+            <EventoDestaque key={e.id} evento={e} confirmado={!!confirmacoes[e.id]} acoes={acoes || {}} onIr={onIr} principal={i === 0}
               olho={i === 0 ? "Próximo encontro" : `Também em ${new Date(`${e.dataOrdenacao}T00:00:00`).toLocaleDateString("pt-BR", { month: "long" })}`} />
           ))}
         </div>

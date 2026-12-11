@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
+import { AcaoTopo, MaisAcoes } from "./Cabecalho";
 import { confirmar } from "./confirmar";
 import { ASSUNTOS, type Artigo, type Passo } from "./CentralAjuda";
 
@@ -74,7 +75,7 @@ export function AjudaAdmin() {
       <style>{CSS}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
         <span style={{ fontSize: 14, color: "var(--p-text2)" }}>{artigos.length} {artigos.length === 1 ? "artigo" : "artigos"}. O chat de suporte responde só com base neles.</span>
-        <button style={ui.botao} onClick={() => { setMsg(null); setEd(novo()); }}>+ Novo artigo</button>
+        <AcaoTopo><button style={ui.botao} onClick={() => { setMsg(null); setEd(novo()); }}>Novo artigo</button></AcaoTopo>
       </div>
       {msg && <div style={{ ...(msg.tipo === "ok" ? ui.ok : ui.erro), marginBottom: 12 }}>{msg.texto}</div>}
 
@@ -85,8 +86,8 @@ export function AjudaAdmin() {
           {perguntas.map((p) => (
             <div key={p.id} className="aja-linha">
               <span style={{ flex: 1, minWidth: 0 }}>{p.pergunta}<span className="aja-m" style={{ display: "block" }}>{new Date(p.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></span>
-              <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEd({ ...novo(), titulo: p.pergunta.slice(0, 80) }); }}>Escrever artigo</button>
-              <button style={ui.botaoSecundario} onClick={() => marcarResolvida(p)}>Resolvida</button>
+              <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEd({ ...novo(), titulo: p.pergunta.slice(0, 80) }); }}>Escrever artigo</button>
+              <MaisAcoes pequeno itens={[{ t: "Marcar como resolvida", f: () => marcarResolvida(p) }]} />
             </div>
           ))}
         </section>
@@ -102,7 +103,7 @@ export function AjudaAdmin() {
               <div key={a.id} className="aja-linha">
                 <span style={{ flex: 1, minWidth: 0 }}><b>{a.titulo}</b>
                   <span className="aja-m" style={{ display: "block" }}>{a.passos.length} {a.passos.length === 1 ? "passo" : "passos"}{a.pagina ? ` · abre ${PAGINAS.find((p) => p[0] === a.pagina)?.[1] || a.pagina}` : ""}{!a.publicado ? " · rascunho" : ""}{c.sim + c.nao ? ` · ajudou ${c.sim}, não ajudou ${c.nao}` : ""}</span></span>
-                <button style={ui.botaoSecundario} onClick={() => { setMsg(null); setEd(JSON.parse(JSON.stringify(a))); }}>Editar</button>
+                <button style={ui.botaoLinha} onClick={() => { setMsg(null); setEd(JSON.parse(JSON.stringify(a))); }}>Editar</button>
               </div>
             ); })}
           </section>
@@ -158,11 +159,15 @@ export function AjudaAdmin() {
 }
 
 const CSS = `
-.aja-bloco{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:16px 18px; margin-bottom:14px }
-.aja-bloco h3{ margin:0 0 6px; font-size:15px; font-weight:700 }
-.aja-linha{ display:flex; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--p-line); font-size:14px }
+/* Listas no padrão DataList do Design System: um card por assunto, linhas de 56px com divisória. */
+.aja-bloco{ background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:0; margin-bottom:var(--space-4) }
+.aja-bloco h3{ margin:0; padding:12px 20px; font-size:12px; line-height:16px; font-weight:500; color:var(--text-secondary); border-bottom:1px solid var(--border) }
+.aja-bloco > p.aja-m{ margin:0; padding:8px 20px; border-bottom:1px solid var(--border) }
+.aja-linha{ display:flex; gap:var(--space-2); align-items:center; min-height:var(--row-height); box-sizing:border-box; padding:8px 20px; border-top:1px solid var(--border); font-size:14px; transition:background-color .12s }
+.aja-linha:hover{ background:var(--surface-raised) }
+.aja-linha b{ font-size:15px; line-height:22px; font-weight:600 }
 .aja-bloco h3 + .aja-linha, .aja-bloco .aja-m + .aja-linha{ border-top:0 }
-.aja-m{ font-size:12.5px; color:var(--p-muted) }
+.aja-m{ font-size:13px; line-height:20px; color:var(--text-secondary) }
 .aja-modal{ position:fixed; inset:0; background:var(--overlay); display:grid; place-items:center; z-index:60; padding:16px }
 .aja-form{ background:var(--p-card); border-radius:12px; padding:22px; width:min(760px,100%); max-height:92vh; overflow:auto }
 .aja-form h2{ margin:0 0 10px; font-size:19px }

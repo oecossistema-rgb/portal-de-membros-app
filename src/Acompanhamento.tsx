@@ -51,12 +51,13 @@ const CSS = `
 .ac-kpi b{ order:2; display:block; font-size:32px; line-height:36px; font-weight:600; margin-top:8px; font-variant-numeric:tabular-nums }
 .ac-kpi span{ order:1; font-size:12px; line-height:16px; font-weight:500; color:var(--text-secondary) }
 .ac-filtros{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center }
-.ac-filtros select, .ac-filtros input{ padding:8px 12px; border-radius:10px; border:1px solid var(--p-line2); background:var(--p-field); color:var(--p-text); font:inherit; font-size:14px }
-.ac-lista{ display:flex; flex-direction:column; gap:8px }
-.ac-linha{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:14px 16px; display:grid; grid-template-columns:auto 1.6fr 1fr 1fr auto; gap:14px; align-items:center; color:var(--p-text) }
+.ac-filtros select, .ac-filtros input{ box-sizing:border-box; height:var(--control-md); padding:0 12px; border-radius:var(--radius-sm); border:1px solid var(--border-strong); background:var(--surface-raised); color:var(--text-primary); font:inherit; font-size:14px }
+.ac-lista{ display:flex; flex-direction:column; background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md) }
+.ac-linha{ background:transparent; border-top:1px solid var(--border); padding:8px 20px; min-height:var(--row-height); box-sizing:border-box; display:grid; grid-template-columns:auto 1.6fr 1fr 1fr auto; gap:16px; align-items:center; color:var(--text-primary); transition:background-color .12s }
+.ac-linha:first-child{ border-top:0 } .ac-linha:hover{ background:var(--surface-raised) }
 .ac-av{ width:40px; height:40px; border-radius:50%; object-fit:cover; background:var(--p-accent-bg); color:var(--p-accent-text); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; flex:0 0 auto }
 .ac-nome{ font-weight:600; font-size:15px }
-.ac-mini{ font-size:12.5px; color:var(--p-muted); line-height:1.45 }
+.ac-mini{ font-size:13px; color:var(--text-secondary); line-height:20px }
 .ac-term{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; border-radius:6px; padding:3px 10px; white-space:nowrap }
 .ac-alertas{ display:flex; flex-wrap:wrap; gap:4px; margin-top:4px }
 .ac-alerta{ font-size:11.5px; border-radius:6px; padding:2px 7px; background:var(--p-hover); color:var(--p-text2) }
@@ -80,7 +81,7 @@ const CSS = `
 .ac-ev .ti{ font-size:14.5px; font-weight:600 }
 .ac-ev .tx{ font-size:13.5px; color:var(--p-text2); line-height:1.5 }
 .ac-mentor{ display:flex; gap:14px; align-items:center }
-@media (max-width:900px){ .ac-linha{ grid-template-columns:auto 1fr; } .ac-linha .c3, .ac-linha .c4{ grid-column:2 } .ac-linha .c5{ grid-column:1 / -1 } .ac-grid2{ grid-template-columns:1fr } }
+@media (max-width:900px){ .ac-linha{ grid-template-columns:auto 1fr auto; padding:12px 16px } .ac-linha .c4{ display:none } .ac-linha .c3{ grid-column:2 / -1 } .ac-linha .c5{ grid-column:3; grid-row:1 } .ac-grid2{ grid-template-columns:1fr } }
 `;
 
 function Av({ p, size = 40 }: { p: { nome: string; foto_url: string | null } | null; size?: number }) {
@@ -199,17 +200,17 @@ function Carteiras({ linhas, mentores, admin, onFicha, onMudou }: { linhas: Linh
           </div>
           <div className="c4">
             {admin ? (
-              <select value={l.mentor_id || ""} onChange={(e) => trocar(l, e.target.value)} style={{ ...ui.input, padding: "7px 10px", fontSize: 13.5 }} aria-label="Mentor">
+              <select value={l.mentor_id || ""} onChange={(e) => trocar(l, e.target.value)} style={{ ...ui.input, minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }} aria-label="Mentor">
                 <option value="">{l.mentor_id ? "Voltar ao automático" : "Sem responsável"}</option>
                 {mentores.filter((m) => m.ativo).map((m) => <option key={m.membro_id} value={m.membro_id}>{m.membros?.nome}</option>)}
               </select>
             ) : <div className="ac-mini">{l.mentor_nome || "Sem responsável"}</div>}
             <div className="ac-mini" style={{ marginTop: 4 }}>{l.mentor_id ? (l.origem === "manual" ? "Definido pela equipe" : l.origem === "ia" ? "Distribuído pela IA" : "Automático pelas reuniões") : "Aguardando a primeira reunião"}</div>
           </div>
-          <div className="c5"><button style={ui.botaoSecundario} onClick={() => onFicha(l.id)}>Abrir ficha</button></div>
+          <div className="c5"><button style={ui.botaoLinha} onClick={() => onFicha(l.id)}>Abrir ficha</button></div>
         </div>
       ))}
-      {!vis.length && <div style={ui.aviso}>Nenhum membro neste filtro.</div>}
+      {!vis.length && <div className="dl-vazio">Nenhum membro neste filtro.</div>}
     </div>
   </>;
 }
@@ -652,7 +653,7 @@ function DistribuirIA({ mentores, onFechar }: { mentores: Mentor[]; onFechar: (m
                   <div style={{ fontWeight: 600, fontSize: 14 }}>{x.nome}{x.empresa ? <span style={{ fontWeight: 400, color: "var(--p-muted)" }}> · {x.empresa}</span> : null}</div>
                   <div style={{ fontSize: 13, color: "var(--p-muted)", marginTop: 2 }}>{x.motivo}</div>
                 </div>
-                <select aria-label={`Mentor de ${x.nome}`} style={ui.input} value={x.mentor_id}
+                <select aria-label={`Mentor de ${x.nome}`} style={{ ...ui.input, minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }} value={x.mentor_id}
                   onChange={(e) => setLista((l) => l.map((y) => y.membro_id === x.membro_id ? { ...y, mentor_id: e.target.value, mentor_nome: mentores.find((m) => m.membro_id === e.target.value)?.membros?.nome || "", motivo: y.motivo + " (ajustado pela equipe)" } : y))}>
                   {mentores.map((m) => <option key={m.membro_id} value={m.membro_id}>{m.membros?.nome}</option>)}
                 </select>

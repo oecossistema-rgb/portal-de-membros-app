@@ -447,41 +447,43 @@ function Disparos() {
 // ---------------- Conversas ----------------
 // Conversas no modelo do WhatsApp Web (11/12/2026): modelo visual de todas as telas de mensagem do portal.
 const WAW = `
-.waw{ display:grid; grid-template-columns:380px minmax(0,1fr); height:max(520px, calc(100vh - 112px)); border-radius:12px; overflow:hidden; background:var(--surface-card); color:var(--text-primary); border:1px solid var(--border); font-size:14.5px }
+.waw{ display:grid; grid-template-columns:360px minmax(0,1fr); gap:var(--space-4); height:max(520px, calc(100vh - 112px)); color:var(--text-primary); font-size:14px }
 .waw *{ box-sizing:border-box }
-.waw-lado{ display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--border); background:var(--surface-card) }
+.waw-lado{ display:flex; flex-direction:column; min-height:0; background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden }
 .waw-cab{ display:flex; align-items:center; justify-content:space-between; padding:18px 18px 10px }
-.waw-cab h2{ margin:0; font-size:22px; font-weight:700; color:var(--text-primary) }
+.waw-cab h2{ margin:0; font-size:18px; line-height:26px; font-weight:600; color:var(--text-primary) }
 .waw-busca{ position:relative; margin:0 14px }
-.waw-busca input{ width:100%; height:40px; border-radius:20px; border:0; background:var(--surface-raised); color:var(--text-primary); padding:0 14px 0 44px; font:inherit; font-size:14.5px; outline:none }
+.waw-busca input{ width:100%; height:var(--control-md); border-radius:var(--radius-sm); border:1px solid var(--border-strong); background:var(--surface-raised); color:var(--text-primary); padding:0 12px 0 38px; font:inherit; font-size:14px; outline:none }
 .waw-busca input::placeholder{ color:var(--text-secondary) }
-.waw-busca svg{ position:absolute; left:15px; top:11px; width:18px; height:18px; color:var(--text-secondary) }
+.waw-busca svg{ position:absolute; left:12px; top:12px; width:16px; height:16px; color:var(--text-secondary) }
 .waw-fil{ display:flex; gap:8px; padding:12px 14px 8px; flex-wrap:wrap }
-.waw-fil button{ border:1px solid var(--border); background:transparent; color:var(--text-secondary); border-radius:18px; padding:6px 14px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap }
-.waw-fil button.on{ background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent-text); border-color:color-mix(in srgb, var(--accent) 18%, transparent); font-weight:600 }
+.waw-fil button{ box-sizing:border-box; height:34px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); border-radius:8px; padding:0 14px; font:inherit; font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap; transition:border-color .15s, color .15s, box-shadow .15s }
+.waw-fil button:hover{ border-color:var(--border-strong); color:var(--text-primary); filter:none }
+.waw-fil button.on{ color:var(--text-primary); border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent) }
+:root[data-tema="claro"] .waw-fil button.on{ border-color:var(--accent-text) }
 .waw-fil small{ font-size:12px; opacity:.85; margin-left:4px }
 .waw-lista{ flex:1; overflow-y:auto; padding:4px 8px 8px; scrollbar-color:var(--border-strong) transparent }
 .waw-it{ display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; text-align:left; border:0; background:transparent; color:inherit; border-radius:10px; padding:10px 10px; cursor:pointer; font:inherit }
-.waw-it:hover{ background:var(--surface-raised) } .waw-it.on{ background:var(--border) }
-.waw-av{ width:50px; height:50px; border-radius:50%; object-fit:cover; display:grid; place-items:center; background:var(--border); color:var(--text-primary); font-weight:700; font-size:16px; flex:none }
-.waw-nome{ display:block; font-size:16px; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.waw-prev{ display:block; color:var(--text-secondary); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px }
+.waw-it:hover{ background:var(--surface-raised) } .waw-it.on{ background:var(--surface-raised); box-shadow:inset 0 0 0 1px var(--border-strong) }
+.waw-av{ width:44px; height:44px; border-radius:50%; object-fit:cover; display:grid; place-items:center; background:var(--surface-raised); color:var(--text-secondary); font-weight:600; font-size:16px; flex:none }
+.waw-nome{ display:block; font-size:15px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.waw-prev{ display:block; color:var(--text-secondary); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px }
 .waw-prev .ck{ color:var(--accent-text) } .waw-prev .sem{ color:var(--danger) }
 .waw-dir{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; align-self:start; padding-top:2px; font-size:12.5px; color:var(--text-secondary) }
 .waw-it.nl .waw-dir time{ color:var(--accent-text) }
 .waw-n{ background:var(--accent-text); color:var(--surface-card); border-radius:12px; min-width:22px; height:22px; display:grid; place-items:center; font-size:12px; font-weight:700; padding:0 6px }
 .waw-sep{ color:var(--text-secondary); font-size:12.5px; padding:14px 12px 6px }
-.waw-main{ display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--bg-page) }
-.waw-topo{ display:flex; align-items:center; gap:14px; padding:10px 18px; background:var(--surface-raised); min-height:62px }
+.waw-main{ display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden }
+.waw-topo{ display:flex; align-items:center; gap:12px; padding:10px 20px; background:transparent; border-bottom:1px solid var(--border); min-height:var(--row-height) }
 .waw-topo .waw-av{ width:42px; height:42px; font-size:14px }
-.waw-topo b{ display:block; font-size:16px; font-weight:500; color:var(--text-primary) }
+.waw-topo b{ display:block; font-size:15px; font-weight:600; color:var(--text-primary) }
 .waw-topo small{ display:block; font-size:13px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.waw-topo button{ margin-left:auto; display:flex; align-items:center; gap:8px; border:1px solid var(--border-strong); background:transparent; color:var(--text-primary); border-radius:20px; padding:7px 14px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap }
-.waw-topo button:hover{ background:var(--border) }
+.waw-topo button{ margin-left:auto; display:flex; align-items:center; gap:8px; border:1px solid var(--border-strong); background:transparent; color:var(--text-primary); border-radius:var(--radius-sm); height:var(--control-sm); padding:0 12px; font:inherit; font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap }
+.waw-topo button:hover{ border-color:var(--text-secondary); filter:none }
 .waw-msgs{ flex:1; overflow-y:auto; padding:18px 7% 12px; display:flex; flex-direction:column; gap:3px; scrollbar-color:var(--border-strong) transparent;
-  background-color:var(--bg-page); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='1.4'%3E%3Ccircle cx='20' cy='22' r='9'/%3E%3Cpath d='M70 14l10 10M80 14L70 24'/%3E%3Crect x='86' y='66' width='18' height='14' rx='3'/%3E%3Cpath d='M18 84c6-8 14-8 20 0M52 60l8 14H44z'/%3E%3Ccircle cx='96' cy='32' r='3'/%3E%3Cpath d='M30 104h22M64 98l12 12'/%3E%3C/svg%3E") }
-.waw-dia{ align-self:center; background:var(--surface-raised); color:var(--text-secondary); font-size:12.5px; padding:6px 12px; border-radius:8px; margin:12px 0 8px; box-shadow:0 1px .5px rgba(11,20,26,.13) }
-.waw-b{ position:relative; max-width:min(620px,72%); padding:6px 9px 8px; border-radius:8px; font-size:14.5px; line-height:1.38; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px .5px rgba(11,20,26,.13); margin-top:2px }
+  background-color:var(--surface-card) }
+.waw-dia{ align-self:center; background:var(--surface-raised); color:var(--text-secondary); font-size:12px; padding:4px 10px; border-radius:var(--radius-sm); margin:12px 0 8px; box-shadow:none }
+.waw-b{ position:relative; max-width:min(620px,72%); padding:6px 9px 8px; border-radius:8px; font-size:14.5px; line-height:1.38; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:none; margin-top:2px }
 .waw-b.in{ align-self:flex-start; background:var(--surface-raised); border-top-left-radius:0 }
 .waw-b.out{ align-self:flex-end; background:color-mix(in srgb, var(--accent) 20%, var(--surface-card)); border-top-right-radius:0 }
 .waw-b.seg{ margin-top:0; border-radius:8px }
@@ -490,16 +492,16 @@ const WAW = `
 .waw-quem{ display:block; font-size:12.5px; font-weight:600; color:var(--accent-text); margin-bottom:1px }
 .waw-h{ float:right; margin:8px 0 -4px 12px; font-size:11px; color:var(--text-secondary); white-space:nowrap }
 .waw-h .ck{ color:var(--accent-text) }
-.waw-envio{ display:flex; align-items:flex-end; gap:8px; padding:10px 16px; background:var(--surface-raised) }
-.waw-envio textarea{ flex:1; resize:none; min-height:44px; max-height:140px; border-radius:22px; border:0; background:var(--border); color:var(--text-primary); padding:11px 18px; font:inherit; font-size:15px; line-height:1.4; outline:none }
+.waw-envio{ display:flex; align-items:flex-end; gap:8px; padding:12px 16px; background:transparent; border-top:1px solid var(--border) }
+.waw-envio textarea{ flex:1; resize:none; min-height:var(--control-md); max-height:140px; border-radius:var(--radius-sm); border:1px solid var(--border-strong); background:var(--surface-raised); color:var(--text-primary); padding:9px 12px; font:inherit; font-size:14px; line-height:1.4; outline:none }
 .waw-envio textarea::placeholder{ color:var(--text-secondary) }
-.waw-env{ width:44px; height:44px; border-radius:50%; border:0; background:var(--accent); color:var(--surface-card); display:grid; place-items:center; cursor:pointer; flex:none }
+.waw-env{ width:var(--control-md); height:var(--control-md); border-radius:var(--radius-sm); border:0; background:var(--accent); color:var(--text-on-accent); display:grid; place-items:center; cursor:pointer; flex:none }
 .waw-env:disabled{ background:var(--border); color:var(--text-secondary); cursor:default }
 .waw-env svg{ width:20px; height:20px }
-.waw-clip{ width:44px; height:44px; border-radius:50%; border:0; background:transparent; color:var(--text-secondary); display:grid; place-items:center; cursor:pointer; flex:none }
-.waw-clip:hover{ background:var(--border) } .waw-clip:disabled{ opacity:.4; cursor:default }
+.waw-clip{ width:var(--control-md); height:var(--control-md); border-radius:var(--radius-sm); border:0; background:transparent; color:var(--text-secondary); display:grid; place-items:center; cursor:pointer; flex:none }
+.waw-clip:hover{ background:var(--surface-raised) } .waw-clip:disabled{ opacity:.4; cursor:default }
 .waw-clip svg{ width:23px; height:23px }
-.waw-menu{ position:absolute; bottom:54px; left:0; background:var(--surface-card); border-radius:12px; padding:8px; box-shadow:var(--shadow-overlay); z-index:5; min-width:190px }
+.waw-menu{ position:absolute; bottom:54px; left:0; background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:8px; box-shadow:var(--shadow-overlay); z-index:5; min-width:190px }
 .waw-menu button{ display:flex; align-items:center; gap:12px; width:100%; border:0; background:transparent; color:var(--text-primary); padding:9px 10px; border-radius:8px; font:inherit; font-size:15px; cursor:pointer; text-align:left }
 .waw-menu button:hover{ background:var(--surface-raised) }
 .waw-menu i{ font-style:normal; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:15px }

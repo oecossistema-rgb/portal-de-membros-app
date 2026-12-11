@@ -280,7 +280,7 @@ export default function Onboarding({ userId, modo, onConcluido, onSair }: Props)
 }
 
 function Pagina({ children }: { children: React.ReactNode }) {
-  return <div style={{ minHeight: "100vh", background: "radial-gradient(80% 50% at 50% 0%, color-mix(in srgb, var(--p-accent) 12%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 60%), var(--p-bg)", color: "var(--p-text)", fontFamily: "'Inter', system-ui, sans-serif", width: "100%" }}>{children}</div>;
+  return <div style={{ minHeight: "100vh", background: "var(--bg-page)", color: "var(--p-text)", fontFamily: "'Inter', system-ui, sans-serif", width: "100%" }}>{children}</div>;
 }
 
 function Enunciado({ p, id }: { p: Pergunta; id?: string }) {

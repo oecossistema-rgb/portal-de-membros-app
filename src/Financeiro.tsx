@@ -2,7 +2,7 @@
 // ofertas de assinatura e regras. Envio automático ao membro nasce desligado.
 import { useEffect, useState } from "react";
 import { useLembrar } from "./lembrar";
-import { Abas } from "./Cabecalho";
+import { Abas, Etiqueta } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -36,11 +36,18 @@ const CSS = `
 .fi-kpi.on{border-color:var(--accent)}
 .fi-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
 .fi-kpi b{font-size:32px;line-height:36px;font-weight:600;font-variant-numeric:tabular-nums}
-.fi-tab{width:100%;border-collapse:collapse;font-size:14px}
-.fi-tab th{text-align:left;font-weight:500;font-size:12.5px;color:var(--p-muted);padding:8px 10px;border-bottom:1px solid var(--p-line)}
-.fi-tab td{padding:11px 10px;border-bottom:1px solid var(--p-line);vertical-align:top}
-.fi-sit{font-weight:600;font-size:13px}
-.fi-nota{font-size:13px;color:var(--p-muted);line-height:1.55;margin:0}
+/* Tabelas no padrão DataList: um card, cabeçalho 12px/500, linhas de 56px com divisória e hover. */
+.fi-lista{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:var(--space-4);overflow-x:auto}
+.fi-lista > .fi-nota{padding:16px 20px}
+.fi-tab{width:100%;border-collapse:collapse;font-size:14px;color:var(--text-primary)}
+.fi-tab th{text-align:left;font-weight:500;font-size:12px;line-height:16px;color:var(--text-secondary);padding:12px 20px;border-bottom:1px solid var(--border);white-space:nowrap}
+.fi-tab td{padding:8px 20px;height:var(--row-height);box-sizing:border-box;border-top:1px solid var(--border);vertical-align:middle}
+.fi-tab tbody tr:first-child td{border-top:0}
+.fi-tab tbody tr:hover td{background:var(--surface-raised)}
+.fi-tab td b{font-size:15px;font-weight:600}
+.fi-tab .dir{text-align:right;font-variant-numeric:tabular-nums}
+.fi-nota{font-size:13px;color:var(--text-secondary);line-height:20px;margin:0}
+@media (max-width:767px){.fi-tab .fi-sec{display:none}}
 .fi-linha{display:grid;grid-template-columns:1.4fr 1fr .8fr 2fr auto;gap:10px;align-items:end}
 @media (max-width:820px){.fi-linha{grid-template-columns:1fr}}
 `;
@@ -83,21 +90,21 @@ function Cobrancas() {
             <small>{SITUACAO[s].nome}</small><b style={{ color: SITUACAO[s].cor }}>{conta(s)}</b>
           </button>))}
       </div>
-      <section style={ui.cartao}>
-        {filtro !== "todas" && <p className="fi-nota" style={{ marginBottom: 12 }}>{SITUACAO[filtro].ajuda}</p>}
+      {filtro !== "todas" && <p className="fi-nota" style={{ marginBottom: 12 }}>{SITUACAO[filtro].ajuda}</p>}
+      <section className="fi-lista">
         {vis.length === 0 ? <p className="fi-nota">Nenhuma cobrança nesta situação.</p> : (
           <table className="fi-tab">
-            <thead><tr><th>Membro</th><th>Situação</th><th>Plano do contrato</th><th>Recebido na Greenn</th><th>Próximo vencimento</th></tr></thead>
+            <thead><tr><th>Membro</th><th>Situação</th><th className="fi-sec">Plano do contrato</th><th className="dir fi-sec">Recebido na Greenn</th><th className="dir fi-sec">Próximo vencimento</th></tr></thead>
             <tbody>{vis.map((x) => (
               <tr key={x.id}>
                 <td><b>{x.nome || "—"}</b>{x.empresa && <div className="fi-nota">{x.empresa}</div>}<div className="fi-nota">{x.tipo === "adesao_mensalidade" ? "Adesão + mensalidade" : "Mensalidade"}{x.origem === "existente" ? " · contrato anterior ao financeiro" : ""}</div></td>
-                <td><span className="fi-sit" style={{ color: SITUACAO[x.status].cor }}>{SITUACAO[x.status].nome}</span>{x.dias_atraso > 0 && x.status !== "conferir" && <div className="fi-nota">{x.dias_atraso} dia(s) de atraso</div>}</td>
-                <td>{x.plano?.valor_mensalidade ? <>
+                <td><Etiqueta cor={SITUACAO[x.status].cor}>{SITUACAO[x.status].nome}</Etiqueta>{x.dias_atraso > 0 && x.status !== "conferir" && <div className="fi-nota">{x.dias_atraso} dia(s) de atraso</div>}</td>
+                <td className="fi-sec">{x.plano?.valor_mensalidade ? <>
                   {x.plano.valor_adesao ? <div>Adesão {brl(x.plano.valor_adesao)}</div> : null}
                   <div>{x.plano.numero_mensalidades || 12}x {brl(x.plano.valor_mensalidade)}</div>
                   {x.plano.forma_pagamento && <div className="fi-nota">{x.plano.forma_pagamento.slice(0, 70)}</div>}</> : <span className="fi-nota">{x.plano?.forma_pagamento ? x.plano.forma_pagamento.slice(0, 70) : "Plano não lido"}</span>}</td>
-                <td>{brl(x.recebido)}{x.devido != null && <div className="fi-nota">devido até hoje {brl(x.devido)}</div>}<div className="fi-nota">último em {dia(x.ultimo_pagamento_em)}</div></td>
-                <td>{dia(x.proximo_vencimento)}</td>
+                <td className="dir fi-sec">{brl(x.recebido)}{x.devido != null && <div className="fi-nota">devido até hoje {brl(x.devido)}</div>}<div className="fi-nota">último em {dia(x.ultimo_pagamento_em)}</div></td>
+                <td className="dir fi-sec">{dia(x.proximo_vencimento)}</td>
               </tr>))}</tbody>
           </table>)}
       </section>
@@ -134,13 +141,15 @@ function Ofertas() {
         </div>
         {erro && <div style={{ ...ui.erro, marginTop: 12, marginBottom: 0 }}>{erro}</div>}
       </section>
-      <section style={ui.cartao}>
+      <section className="fi-lista">
         {lista.length === 0 ? <p className="fi-nota">Nenhuma oferta cadastrada ainda.</p> : (
-          <table className="fi-tab"><thead><tr><th>Oferta</th><th>Tipo</th><th>Mensalidade</th><th></th></tr></thead>
+          <table className="fi-tab"><thead><tr><th>Oferta</th><th className="fi-sec">Tipo</th><th>Situação</th><th className="dir fi-sec">Mensalidade</th><th></th></tr></thead>
             <tbody>{lista.map((o) => (
-              <tr key={o.id} style={{ opacity: o.ativo ? 1 : .5 }}><td><b>{o.nome}</b><div className="fi-nota" style={{ wordBreak: "break-all" }}>{o.link_greenn}</div></td>
-                <td>{o.tipo === "adesao_mensalidade" ? "Adesão + mensalidade" : "Só mensalidade"}</td><td>{brl(o.valor_mensal)}</td>
-                <td><button style={ui.botaoSecundario} onClick={() => alternar(o)}>{o.ativo ? "Desativar" : "Ativar"}</button></td></tr>))}</tbody></table>)}
+              <tr key={o.id}><td><b>{o.nome}</b><div className="fi-nota" style={{ wordBreak: "break-all" }}>{o.link_greenn}</div></td>
+                <td className="fi-sec">{o.tipo === "adesao_mensalidade" ? "Adesão + mensalidade" : "Só mensalidade"}</td>
+                <td><Etiqueta cor={o.ativo ? "var(--success)" : "var(--text-secondary)"}>{o.ativo ? "Ativa" : "Desativada"}</Etiqueta></td>
+                <td className="dir fi-sec">{brl(o.valor_mensal)}</td>
+                <td className="dir"><button style={ui.botaoLinha} onClick={() => alternar(o)}>{o.ativo ? "Desativar" : "Ativar"}</button></td></tr>))}</tbody></table>)}
       </section>
     </>
   );

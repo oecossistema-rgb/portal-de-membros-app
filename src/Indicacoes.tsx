@@ -3,7 +3,7 @@
 // Equipe (Administração › Indicações): todas as indicações, mudar o status e anotar; dados-modelo marcados "Exemplo".
 import { AdminCashback, MeuCashback, REGRAS_RESUMO, POTENCIAL_POR_INDICACAO, brl } from "./Cashback";
 import { useLembrar } from "./lembrar";
-import { Cabecalho, Abas } from "./Cabecalho";
+import { Cabecalho, Abas, MaisAcoes } from "./Cabecalho";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
@@ -36,8 +36,14 @@ const CSS = `
 .in-topo{ display:flex; gap:16px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
 .in-topo p{ margin:0; color:var(--p-muted); font-size:16px; max-width:640px; line-height:1.5 }
 .in-grade{ display:grid; grid-template-columns:1.25fr 1fr; gap:18px; align-items:start; margin-top:18px }
-.in-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); padding:22px; color:var(--p-text) }
-.in-card h2{ margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.015em }
+.in-card{ background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:var(--card-pad); color:var(--text-primary) }
+/* Lista no padrão DataList: um card, linhas de 56px com divisória, hover em surface-raised. */
+.in-lista{ background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); color:var(--text-primary) }
+.in-lista > .in-item{ padding:8px 20px; min-height:var(--row-height); box-sizing:border-box; border-top:1px solid var(--border); transition:background-color .12s }
+.in-lista > .in-item:first-child{ border-top:0 } .in-lista > .in-item:hover{ background:var(--surface-raised) }
+.in-lista > .in-vazio{ padding:20px; color:var(--text-secondary); font-size:14px }
+.in-lista strong{ font-size:15px; font-weight:600 }
+.in-card h2{ margin:0 0 4px; font-size:18px; line-height:26px; font-weight:600 }
 .in-sub{ margin:0 0 14px; color:var(--p-muted); font-size:14px; line-height:1.5 }
 .in-chips{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px }
 .in-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:6px; padding:6px 13px; font:inherit; font-size:13px; font-weight:600; cursor:pointer }
@@ -293,8 +299,8 @@ export function AdminIndicacoes() {
           {([...ETAPAS.map((e) => e.id), "nao_avancou"] as Status[]).map((s) => <button key={s} className={`in-chip${filtro === s ? " on" : ""}`} onClick={() => setFiltro(s)}>{ROTULO[s]} ({conta(s)})</button>)}
         </div>
       </section>
-      <section className="in-card">
-        {visiveis.length === 0 && <div style={{ color: "var(--p-muted)", fontSize: 14 }}>Nenhuma indicação aqui.</div>}
+      <section className="in-lista">
+        {visiveis.length === 0 && <div className="in-vazio">Nenhuma indicação aqui.</div>}
         {visiveis.map((i) => (
           <div key={i.id} className="in-item" style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
             <span className="in-av">{iniciais(i.nome)}</span>
@@ -310,11 +316,11 @@ export function AdminIndicacoes() {
               )}
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <select style={{ ...ui.input, width: "auto", padding: "8px 12px", fontSize: 14 }} value={i.status} onChange={(e) => mudar(i, { status: e.target.value as Status })}>
+              <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }} value={i.status} onChange={(e) => mudar(i, { status: e.target.value as Status })}>
                 {([...ETAPAS.map((e) => e.id), "nao_avancou"] as Status[]).map((s) => <option key={s} value={s}>{ROTULO[s]}</option>)}
               </select>
-              <a style={{ ...ui.botaoSecundario, textDecoration: "none" }} href={`https://wa.me/${soNum(i.whatsapp).length <= 11 ? "55" : ""}${soNum(i.whatsapp)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-              <button style={ui.botaoSecundario} onClick={() => setAberta(aberta === i.id ? null : i.id)}>{i.observacao_equipe ? "Anotação ✓" : "Anotar"}</button>
+              <a style={{ ...ui.botaoLinha, textDecoration: "none" }} href={`https://wa.me/${soNum(i.whatsapp).length <= 11 ? "55" : ""}${soNum(i.whatsapp)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <MaisAcoes pequeno itens={[{ t: aberta === i.id ? "Fechar anotação" : i.observacao_equipe ? "Ver anotação" : "Anotar", f: () => setAberta(aberta === i.id ? null : i.id) }]} />
             </div>
           </div>
         ))}

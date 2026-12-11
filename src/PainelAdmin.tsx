@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
+import { Etiqueta } from "./Cabecalho";
 import { Barra3D, Cartao3D, Indicador, GRADE_MC, Rosca3D } from "./VisaoGeralAdmin";
 
 type Aba = "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "sistema";
@@ -102,11 +103,11 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
           </div>
           {!itens.length && <div style={{ fontSize: 14.5, color: VERDE, fontWeight: 600 }}>Nada pendente agora.</div>}
           {itens.map((i, k) => (
-            <div key={k} style={{ borderLeft: `4px solid ${COR[i.nivel]}`, background: `color-mix(in srgb, ${COR[i.nivel]} 7%, transparent)`, borderRadius: 10, padding: "10px 12px", marginBottom: 8, boxShadow: "none" }}>
+            <div key={k} style={{ border: "1px solid var(--border)", background: "var(--surface-card)", borderRadius: "var(--radius-md)", padding: "12px 16px", marginBottom: 8 }}>
               <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
                   <div style={{ fontWeight: 650, fontSize: 14 }}>
-                    <span style={{ color: COR[i.nivel], fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", marginRight: 6 }}>{ROTULO[i.nivel]}</span>
+                    <span style={{ marginRight: 8, verticalAlign: "middle" }}><Etiqueta cor={COR[i.nivel]}>{ROTULO[i.nivel]}</Etiqueta></span>
                     {i.titulo}{i.quem ? ` · ${i.quem}` : ""}
                   </div>
                   {i.detalhe && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 2, wordBreak: "break-word" }}>{i.detalhe}</div>}

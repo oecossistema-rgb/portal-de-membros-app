@@ -481,20 +481,19 @@ function CampoEntrada({ id, rotulo, icone, dica, erro, children, primeiro }: { i
   );
 }
 const CSS_ENTRADA = `
-  .campo-icone { width: 30px; height: 30px; border-radius:10px; display: inline-flex; align-items: center; justify-content: center; color: var(--on-media); flex: none;
-    background: var(--success);
-    box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--success) 35%, transparent); }
-  .campo-entrada input { width: 100%; height: 52px; padding: 0 16px; border-radius:10px; font-size: 16px; box-sizing: border-box; outline: none; font-family: inherit;
-    background: var(--p-field); color: var(--p-text); border: 1.5px solid var(--p-line2); box-shadow: 0 1px 2px rgba(0,0,0,.04) inset; transition: border-color .15s, box-shadow .15s; }
+  .campo-icone { width: 28px; height: 28px; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); flex: none;
+    background: var(--surface-raised); border: 1px solid var(--border); box-shadow: none; }
+  .campo-entrada input { width: 100%; height: var(--control-md); padding: 0 12px; border-radius: var(--radius-sm); font-size: 16px; box-sizing: border-box; outline: none; font-family: inherit;
+    background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border-strong); box-shadow: none; transition: border-color .15s, box-shadow .15s; }
   .campo-senha { position: relative; }
-  .campo-entrada .campo-senha input { padding-right: 52px; }
-  .olho-senha { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius:10px; background: transparent;
+  .campo-entrada .campo-senha input { padding-right: 44px; }
+  .olho-senha { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: var(--control-sm); height: var(--control-sm); border: 0; border-radius: var(--radius-sm); background: transparent;
     color: var(--p-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .olho-senha:hover { background: var(--p-hover); color: var(--p-text); }
   .campo-entrada input::placeholder { color: var(--p-faint); }
-  .campo-entrada input:focus { border-color: var(--p-accent) !important; box-shadow: 0 0 0 4px var(--p-accent-bg); }
-  .campo-entrada.com-erro input, .campo-entrada.com-erro input:focus { border-color: var(--p-danger) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-danger) 14%, transparent); }
-  .campo-entrada.com-erro .campo-icone { background: var(--danger); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 -2px 0 rgba(0,0,0,.18) inset, 0 4px 10px color-mix(in srgb, var(--danger) 30%, transparent); }
+  .campo-entrada input:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .campo-entrada.com-erro input, .campo-entrada.com-erro input:focus { border-color: var(--p-danger) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent); }
+  .campo-entrada.com-erro .campo-icone { color: var(--danger); box-shadow: none; }
 `;
 
 // Campo de senha com o "olhinho" para mostrar/esconder o que foi digitado.
@@ -1261,23 +1260,23 @@ const S = {
   },
 
   loginPage: {
-    minHeight: "100vh", background: "radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--p-accent) 14%, transparent) 0%, color-mix(in srgb, var(--p-accent) 0%, transparent) 60%), var(--p-bg)", display: "flex",
+    minHeight: "100vh", background: "var(--bg-page)", display: "flex",
     alignItems: "center", justifyContent: "center", padding: 20,
     fontFamily: "'Inter', system-ui, sans-serif",
   },
   loginCard: {
-    background: "var(--p-card)", border: "1px solid var(--p-line)", borderRadius: 10, padding: "40px 34px", color: "var(--p-text)",
-    maxWidth: 400, width: "100%", boxShadow: "var(--p-shadow-hover)",
+    background: "var(--surface-card)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "32px var(--space-6)", color: "var(--text-primary)",
+    maxWidth: 400, width: "100%", boxShadow: "none", boxSizing: "border-box" as const,
   },
   loginEyebrow: {
     fontSize: 15, letterSpacing: "-0.01em",
     color: "var(--p-text)", fontWeight: 700, marginTop: 18, marginBottom: 6,
   },
-  loginTitulo: { fontSize: 26, fontWeight: 700, margin: "0 0 6px", color: "var(--p-text)" },
-  loginSub: { fontSize: 14, color: "var(--p-muted)", margin: "0 0 26px" },
+  loginTitulo: { fontSize: 24, lineHeight: "32px", fontWeight: 600, margin: "0 0 4px", color: "var(--text-primary)" },
+  loginSub: { fontSize: 13, lineHeight: "20px", color: "var(--text-secondary)", margin: "0 0 24px" },
   linkBtn: {
     display: "block", width: "100%", marginTop: 16, background: "none",
-    border: "none", color: "var(--p-accent)", fontSize: 13, fontWeight: 600,
+    border: "none", color: "var(--accent-text)", fontSize: 13, fontWeight: 500,
     cursor: "pointer", textAlign: "center", padding: 4,
   },
 
@@ -1324,9 +1323,9 @@ const S = {
   cardDia: { color: "var(--text-secondary)" },
   cardAcao: { flexShrink: 0 },
   ctaBtn: {
-    background: "var(--p-accent)", color: "var(--p-on-accent)", border: "none", borderRadius: 10,
-    padding: "11px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer",
-    transition: "background .15s",
+    background: "var(--accent)", color: "var(--text-on-accent)", border: "1px solid var(--accent)", borderRadius: "var(--radius-sm)",
+    minHeight: "var(--control-md)", padding: "0 16px", fontSize: 14, fontWeight: 500, cursor: "pointer",
+    transition: "background .15s", boxSizing: "border-box" as const,
   },
   confirmadoBox: { display: "flex", alignItems: "center", gap: 10 },
   confirmadoCheck: {
@@ -1370,7 +1369,7 @@ const S = {
     outline: "none", fontFamily: "inherit", background: "var(--p-field)", color: "var(--p-text)",
   },
   modalErro: { color: "var(--danger)", fontSize: 13, marginTop: 10, fontWeight: 500 },
-  modalBtn: { width: "100%", marginTop: 18, padding: "14px", fontSize: 15 },
+  modalBtn: { width: "100%", marginTop: 18 },
   modalDemo: {
     marginTop: 14, fontSize: 12, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.5,
   },
@@ -1378,7 +1377,7 @@ const S = {
 
 const CSS = `
   .filtro-btn:hover { border-color: var(--accent); }
-  .cta-btn:hover { filter: brightness(1.06); }
+  .cta-btn:hover { background: var(--accent-hover) !important; border-color: var(--accent-hover) !important; filter: none; }
   .sair-btn:hover { border-color: var(--accent); color: color-mix(in srgb, var(--accent) 45%, transparent); }
   .evento-card:hover { box-shadow: none; transform: translateY(-1px); }
   input:focus, textarea:focus, select:focus { border-color: var(--p-accent) !important; }

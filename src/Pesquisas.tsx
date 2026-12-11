@@ -1,7 +1,8 @@
 // Pesquisas integradas (Fase 2 · Etapa 8 — 29/11/2026).
 // Equipe (Administração › Pesquisas): criar (modelos prontos), escolher o público, publicar, ver resultados, exportar.
 // Membro (Conteúdo › Pesquisas): responde uma pergunta por tela, pensado para o celular.
-import { Cabecalho } from "./Cabecalho";
+import { AcaoTopo, Cabecalho, Etiqueta, MaisAcoes } from "./Cabecalho";
+import { confirmar } from "./confirmar";
 import { useEffect, useMemo, useState } from "react";
 import { pegarPedido } from "./Sino";
 import { supabase } from "./supabase";
@@ -36,7 +37,7 @@ const CSS = `
 .ps h1{ margin:0 0 6px; font-size:30px; line-height:1.15; font-weight:600; letter-spacing:-.022em; color:var(--p-text) }
 .ps-topo{ display:flex; gap:16px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap }
 .ps-topo p{ margin:0; color:var(--p-muted); font-size:16px; max-width:640px; line-height:1.5 }
-.ps-card{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; box-shadow:var(--p-shadow); padding:20px; color:var(--p-text) }
+.ps-card{ background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-md); padding:var(--card-pad); color:var(--text-primary) }
 .ps-card h2{ margin:0 0 4px; font-size:18px; font-weight:700 }
 .ps-lista{ display:flex; flex-direction:column; gap:12px; margin-top:16px }
 .ps-linha{ display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap }
@@ -70,7 +71,7 @@ export function AdminPesquisas() {
   const [eventos, setEventos] = useState<{ id: string; titulo: string }[]>([]);
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState("");
-  const [confirma, setConfirma] = useState<string | null>(null);
+  const setConfirma = (_: null) => {};
   const [salvando, setSalvando] = useState(false);
 
   async function carregar() {
@@ -153,7 +154,7 @@ export function AdminPesquisas() {
             <h2>Pesquisas</h2>
             <div className="ps-mini">Crie, escolha o público e publique. Só quem recebe a pesquisa vê a aba Pesquisas no portal.</div>
           </div>
-          <button style={ui.botao} onClick={() => nova()}>Nova pesquisa</button>
+          <AcaoTopo><button style={ui.botao} onClick={() => nova()}>Nova pesquisa</button></AcaoTopo>
         </div>
         <div style={{ marginTop: 14 }}>
           <div className="ps-mini" style={{ fontWeight: 600, marginBottom: 6 }}>Começar de um modelo pronto</div>
@@ -162,42 +163,33 @@ export function AdminPesquisas() {
       </section>
       {ok && <div style={{ ...ui.ok, marginTop: 14 }}>{ok}</div>}
       {msg && <div style={{ ...ui.erro, marginTop: 14 }}>{msg}</div>}
-      <div className="ps-lista">
-        {lista.length === 0 && <div style={ui.aviso}>Nenhuma pesquisa ainda.</div>}
+      {lista.length === 0 ? <div style={{ ...ui.aviso, marginTop: 16 }}>Nenhuma pesquisa ainda.</div> : (
+      <div className="dl" style={{ marginTop: 16, ["--dl-cols" as string]: "minmax(0,1fr) 200px 180px 170px" }}>
+        <div className="dl-cab"><span>Pesquisa</span><span>Respostas</span><span>Situação</span><span /></div>
         {lista.map((p) => {
           const pct = p.total ? Math.round((p.responderam / p.total) * 100) : 0;
+          const st = p.status === "rascunho" ? ["Rascunho", "var(--text-secondary)"] : p.status === "publicada" ? ["Recebendo respostas", "var(--warning)"] : ["Encerrada", "var(--success)"];
+          const pedir = async (texto: string, ok: string, f: () => void, perigo?: boolean) => { if (await confirmar(texto, { ok, perigo })) f(); };
           return (
-            <section key={p.id} className="ps-card">
-              <div className="ps-linha">
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ fontSize: 16 }}>{p.titulo.replace(/^Exemplo · /, "")}</strong>{p.exemplo && <span className="ps-ex">Exemplo</span>}
-                  <div className="ps-mini" style={{ marginTop: 3 }}>{[pub(p.publico), p.anonima ? "anônima" : "identificada", p.prazo ? `prazo ${data(p.prazo)}` : null, p.publicada_em ? `publicada em ${data(p.publicada_em)}` : null].filter(Boolean).join(" · ")}</div>
-                </div>
-                <span className={`ps-tag ${p.status}`}>{p.status === "rascunho" ? "Rascunho" : p.status === "publicada" ? "Recebendo respostas" : "Encerrada"}</span>
+            <div key={p.id} className="dl-l">
+              <div className="dl-c1">
+                <div className="dl-nome">{p.titulo.replace(/^Exemplo · /, "")}{p.exemplo ? " (exemplo)" : ""}</div>
+                <div className="dl-meta">{[pub(p.publico), p.anonima ? "anônima" : "identificada", p.prazo ? `prazo ${data(p.prazo)}` : null, p.publicada_em ? `publicada em ${data(p.publicada_em)}` : null].filter(Boolean).join(" · ")}</div>
               </div>
-              {p.status !== "rascunho" && (
-                <div style={{ marginTop: 12 }}>
-                  <div className="ps-mini" style={{ marginBottom: 6 }}>{p.total ? `${p.responderam} de ${p.total} responderam (${pct}%)` : `${p.respostas} respostas`}</div>
-                  <div className="ps-barra"><span style={{ width: `${p.total ? pct : 100}%` }} /></div>
-                </div>
-              )}
-              <div className="ps-acoes" style={{ marginTop: 14 }}>
-                {p.status === "rascunho" && <button style={ui.botaoSecundario} onClick={() => editar(p)}>Editar</button>}
-                {p.status !== "rascunho" && <button style={ui.botaoSecundario} onClick={() => setVendo(p)}>Ver resultados</button>}
-                {p.status === "rascunho" && (confirma === p.id + "p"
-                  ? <><button style={ui.botao} onClick={() => acao(p, "publicar")}>Confirmar publicação</button><button style={ui.botaoSecundario} onClick={() => setConfirma(null)}>Cancelar</button></>
-                  : <button style={ui.botaoSecundario} onClick={() => setConfirma(p.id + "p")}>Publicar</button>)}
-                {p.status === "publicada" && (confirma === p.id + "e"
-                  ? <><button style={ui.botao} onClick={() => acao(p, "encerrar")}>Confirmar encerramento</button><button style={ui.botaoSecundario} onClick={() => setConfirma(null)}>Cancelar</button></>
-                  : <button style={ui.botaoSecundario} onClick={() => setConfirma(p.id + "e")}>Encerrar</button>)}
-                {p.status === "rascunho" && (confirma === p.id + "a"
-                  ? <><button style={ui.botaoPerigo} onClick={() => acao(p, "apagar")}>Confirmar: apagar</button><button style={ui.botaoSecundario} onClick={() => setConfirma(null)}>Cancelar</button></>
-                  : <button style={ui.botaoPerigo} onClick={() => setConfirma(p.id + "a")}>Apagar</button>)}
+              <div className="dl-sec dl-txt">{p.status === "rascunho" ? "—" : p.total ? `${p.responderam} de ${p.total} (${pct}%)` : `${p.respostas} respostas`}</div>
+              <div className="dl-st"><Etiqueta cor={st[1]}>{st[0]}</Etiqueta></div>
+              <div className="dl-acoes">
+                {p.status === "rascunho" ? <button style={ui.botaoLinha} onClick={() => editar(p)}>Editar</button> : <button style={ui.botaoLinha} onClick={() => setVendo(p)}>Ver resultados</button>}
+                <MaisAcoes pequeno itens={[
+                  ...(p.status === "rascunho" ? [{ t: "Publicar", f: () => pedir(`Publicar "${p.titulo}"? Os membros passam a ver e responder.`, "Publicar", () => acao(p, "publicar")) }] : []),
+                  ...(p.status === "publicada" ? [{ t: "Encerrar", f: () => pedir(`Encerrar "${p.titulo}"? Ninguém mais consegue responder.`, "Encerrar", () => acao(p, "encerrar")) }] : []),
+                  ...(p.status === "rascunho" ? [{ t: "Apagar", f: () => pedir(`Apagar "${p.titulo}"? Essa ação não pode ser desfeita.`, "Apagar", () => acao(p, "apagar"), true), perigo: true }] : []),
+                ]} />
               </div>
-            </section>
+            </div>
           );
         })}
-      </div>
+      </div>)}
     </div>
   );
 }

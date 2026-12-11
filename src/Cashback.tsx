@@ -3,7 +3,7 @@
 // Equipe (Financeiro/Diretoria): AdminCashback — saldos, pagamentos da Greenn a conferir, lançar abatimento, regras.
 import { useEffect, useMemo, useState } from "react";
 import { useLembrar } from "./lembrar";
-import { Abas } from "./Cabecalho";
+import { Abas, MaisAcoes } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -146,41 +146,43 @@ export function AdminCashback() {
       </section>
       {ok && <div style={{ ...ui.ok, marginTop: 10 }}>{ok}</div>}
 
-      {aba === "saldos" && <section className="in-card" style={{ marginTop: 12 }}>
-        {saldos.length === 0 && <div style={{ color: "var(--p-muted)", fontSize: 14 }}>Ainda não há crédito. Ele nasce quando um indicado pelo portal paga a adesão ou uma mensalidade.</div>}
+      {aba === "saldos" && <section className="in-lista" style={{ marginTop: 12 }}>
+        {saldos.length === 0 && <div className="in-vazio">Ainda não há crédito. Ele nasce quando um indicado pelo portal paga a adesão ou uma mensalidade.</div>}
         {saldos.map((s) => <div key={s.id} className="in-item" style={{ flexWrap: "wrap" }}>
           <div style={{ flex: "1 1 220px" }}><strong>{s.nome}</strong>{s.exemplo && <span className="in-ex">Exemplo</span>}</div>
           <div style={{ fontSize: 13.5, minWidth: 180 }}>Abater nas parcelas: <b>{brl(s.adesao_disponivel)}</b><br />Para a renovação: <b>{brl(s.renovacao_acumulado)}</b></div>
-          {!s.exemplo && <span style={{ display: "flex", gap: 6 }}>
-            <button style={ui.botaoSecundario} disabled={s.adesao_disponivel <= 0} onClick={() => setAbater({ s, tipo: "adesao", valor: String(s.adesao_disponivel).replace(".", ","), ref: "" })}>Lançar na parcela</button>
-            <button style={ui.botaoSecundario} disabled={s.renovacao_acumulado <= 0} onClick={() => setAbater({ s, tipo: "renovacao", valor: String(s.renovacao_acumulado).replace(".", ","), ref: "Renovação " })}>Lançar na renovação</button>
+          {!s.exemplo && <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button style={ui.botaoLinha} disabled={s.adesao_disponivel <= 0} onClick={() => setAbater({ s, tipo: "adesao", valor: String(s.adesao_disponivel).replace(".", ","), ref: "" })}>Lançar na parcela</button>
+            <MaisAcoes pequeno itens={[{ t: "Lançar na renovação", desligado: s.renovacao_acumulado <= 0, f: () => setAbater({ s, tipo: "renovacao", valor: String(s.renovacao_acumulado).replace(".", ","), ref: "Renovação " }) }]} />
           </span>}
         </div>)}
       </section>}
 
-      {aba === "pagamentos" && <section className="in-card" style={{ marginTop: 12 }}>
+      {aba === "pagamentos" && <div style={{ marginTop: 12 }}>
         <p className="in-sub">O tipo é definido sozinho pelo nome da oferta e pelo valor. Mude quando estiver errado; o crédito é refeito na hora. Só pagamentos de quem veio por indicação geram crédito.</p>
         <div className="in-chips" style={{ marginTop: 0 }}>
           <button className={`in-chip${filtro === "conferir" ? " on" : ""}`} onClick={() => setFiltro("conferir")}>A conferir ({pagos.filter((p) => p.tipo === "conferir").length})</button>
           <button className={`in-chip${filtro === "sem_membro" ? " on" : ""}`} onClick={() => setFiltro("sem_membro")}>Sem membro ligado ({pagos.filter((p) => !p.membro_id).length})</button>
           <button className={`in-chip${filtro === "todos" ? " on" : ""}`} onClick={() => setFiltro("todos")}>Todos ({pagos.length})</button>
         </div>
+        <section className="in-lista">
         {vis.map((p) => <div key={p.id} className="in-item" style={{ flexWrap: "wrap", alignItems: "center" }}>
           <div style={{ flex: "1 1 260px", minWidth: 0 }}>
             <strong>{brl(p.valor)}</strong> · <span style={{ fontSize: 13.5 }}>{p.cliente || "—"}</span>{p.exemplo && <span className="in-ex">Exemplo</span>}
             <div style={{ fontSize: 12.5, color: "var(--p-muted)" }}>{dia(p.pago_em)} · {p.oferta || p.produto || "sem oferta"}{p.membro_id ? ` · ligado a ${nome[p.membro_id] || "membro"} (${p.ligacao})` : ""}</div>
           </div>
           {!p.exemplo && <>
-            <select style={{ ...ui.input, width: "auto", padding: "7px 10px", fontSize: 13.5 }} value={p.tipo} onChange={(e) => mudarTipo(p, e.target.value as Pag["tipo"])}>
+            <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }} value={p.tipo} onChange={(e) => mudarTipo(p, e.target.value as Pag["tipo"])}>
               {(Object.keys(TIPO) as Pag["tipo"][]).map((t) => <option key={t} value={t}>{TIPO[t]}</option>)}
             </select>
-            <select style={{ ...ui.input, width: 200, padding: "7px 10px", fontSize: 13.5 }} value={p.membro_id || ""} onChange={(e) => ligar(p, e.target.value)}>
+            <select style={{ ...ui.input, width: 200, minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }} value={p.membro_id || ""} onChange={(e) => ligar(p, e.target.value)}>
               <option value="">Ligar a um membro…</option>{membros.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
             </select>
           </>}
         </div>)}
-        {!vis.length && <div style={{ color: "var(--p-muted)", fontSize: 14 }}>Nada neste filtro.</div>}
-      </section>}
+        {!vis.length && <div className="in-vazio">Nada neste filtro.</div>}
+        </section>
+      </div>}
 
       {aba === "regras" && <section className="in-card" style={{ marginTop: 12 }}>
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14.5, lineHeight: 1.6 }}>{REGRAS_RESUMO.map((r) => <li key={r}>{r}</li>)}</ul>

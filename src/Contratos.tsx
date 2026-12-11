@@ -59,6 +59,8 @@ const dataBR = (iso: string | null, hora = false) => (iso && /^\d{4}-\d{2}-\d{2}
 // Vigência: 12 meses contados da assinatura do MEMBRO (o banco grava início/fim quando ele assina). Antes disso, previsão se assinar hoje.
 const MESES_VIGENCIA = 12;
 const VERDE = "var(--success)";
+// Cor do selo de cada situação do contrato (StatusBadge): pendente em amarelo, assinado em verde, o resto neutro.
+const COR_ST: Record<string, string> = { revisao: "var(--warning)", enviado: "var(--warning)", aguardando_formulario: "var(--warning)", assinado: "var(--success)", cancelado: "var(--text-secondary)", rascunho: "var(--text-secondary)" };
 const diaLocal = (s: string) => { const [a, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(a, m - 1, d); };
 const maisMeses = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
 const fmt = (d: Date) => d.toLocaleDateString("pt-BR");
@@ -273,6 +275,7 @@ export function AdminContratos() {
               : c.status === "aguardando_formulario" ? [ocupado === c.id ? "Enviando…" : c.formulario_enviado_em ? "Reenviar link" : "Enviar link", () => acao(c, { acao: "reenviar_link", id: c.id }, `Link enviado para ${m?.nome}.`)]
               : ["Abrir", () => setAberto(c.id)];
             const extras = [
+              ...(podeRenovar && !renovarAgora ? [{ t: ocupado === c.id ? "Lendo o contrato…" : "Renovar", f: renovar, desligado: ocupado === c.id }] : []),
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
               ...(principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path ? [{ t: c.status === "assinado" ? "PDF assinado" : "PDF do contrato", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
@@ -290,13 +293,12 @@ export function AdminContratos() {
                 <div className="ct-quem">
                   {m?.foto_url ? <img src={m.foto_url} alt="" /> : <span className="ct-ini">{(m?.nome || "?")[0]}</span>}
                   <div style={{ minWidth: 0 }}>
-                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}{c.renovacao_de && <span className="ct-tag">Renovação</span>}{c.origem === "adesao" && <span className="ct-tag">Nova adesão</span>}</div>
-                    <div className="ct-sub">{m?.empresa || ""}</div>
+                    <div className="ct-nome">{m?.nome || "Membro"}{c.socio ? " + sócio" : ""}</div>
+                    <div className="ct-sub">{[c.renovacao_de ? "Renovação" : "", c.origem === "adesao" ? "Nova adesão" : "", m?.empresa || ""].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
                 <div className="ct-sit">
-                  <span className={`ct-dot st-${c.status}`} aria-hidden="true" />
-                  <div style={{ minWidth: 0 }}><div>{situacao}</div>{detalhe && <div className="ct-sub">{detalhe}</div>}</div>
+                  <div style={{ minWidth: 0 }}><Etiqueta cor={COR_ST[c.status] || "var(--text-secondary)"}>{situacao}</Etiqueta>{detalhe && <div className="ct-sub" style={{ marginTop: 2 }}>{detalhe}</div>}</div>
                 </div>
                 <div className="ct-vig" title={v ? `Início ${v.inicio} · fim ${v.fim}${c.documento_lido?.corrigido_em ? " · datas pelo que está escrito no contrato" : ""}${c.assinado_em ? ` · assinatura eletrônica em ${dataBR(c.assinado_em)}` : ""}` : undefined}>
                   {v ? <>
@@ -306,7 +308,6 @@ export function AdminContratos() {
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
                 </div>
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
-                  {podeRenovar && !renovarAgora && <button className="ct-btn" disabled={ocupado === c.id} onClick={renovar}>{ocupado === c.id ? "Lendo o contrato…" : "Renovar"}</button>}
                   {principal && <button className={`ct-btn${renovarAgora || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
                   <MaisAcoes itens={extras} pequeno />
                 </div>
@@ -671,17 +672,17 @@ const CSS_LISTA = `
 .ct-pend-tit{font-size:12px;font-weight:500;color:var(--p-faint);padding:6px 0 4px}
 .ct-pend-tit span{margin-left:4px;color:var(--p-muted)}
 .ct-pend-item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--p-line);font-size:13px}
-.ct-lista{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;overflow:visible}
-.ct-cab,.ct-linha{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,.95fr) 240px;gap:16px;align-items:center;padding:0 16px}
-.ct-cab{height:38px;font-size:12.5px;font-weight:500;color:var(--p-faint);border-bottom:1px solid var(--p-line)}
-.ct-linha{min-height:64px;padding-top:10px;padding-bottom:10px;border-bottom:1px solid var(--p-line);font-size:14px;color:var(--p-text);transition:background .12s}
+.ct-lista{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);overflow:visible}
+.ct-cab,.ct-linha{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,.95fr) 240px;gap:16px;align-items:center;padding:0 20px}
+.ct-cab{height:40px;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);border-bottom:1px solid var(--border)}
+.ct-linha{min-height:var(--row-height);padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--border);font-size:14px;color:var(--text-primary);transition:background .12s}
 .ct-linha:last-child{border-bottom:0}
-.ct-linha.clicavel{cursor:pointer} .ct-linha:hover{background:var(--p-hover)}
+.ct-linha.clicavel{cursor:pointer} .ct-linha:hover{background:var(--surface-raised)}
 .ct-quem{display:flex;align-items:center;gap:10px;min-width:0}
 .ct-quem img,.ct-ini{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
 .ct-ini{display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--p-text) 8%,transparent);color:var(--p-text2);font-size:12px;font-weight:600}
-.ct-nome{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}
-.ct-sub{font-size:12px;color:var(--p-muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-nome{font-size:15px;line-height:22px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px}
+.ct-sub{font-size:13px;line-height:20px;color:var(--text-secondary);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ct-tag{font-size:11px;font-weight:500;color:var(--p-muted);border:1px solid var(--p-line2);border-radius:5px;padding:0 6px;line-height:17px}
 .ct-sit{display:flex;align-items:flex-start;gap:9px;min-width:0}
 .ct-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}
@@ -693,7 +694,7 @@ const CSS_LISTA = `
 .ct-btn{height:var(--control-sm);box-sizing:border-box;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:transparent;color:var(--text-primary);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 .ct-btn:hover{border-color:var(--text-secondary);filter:none}
 .ct-btn.forte{}
-@media (max-width:860px){.ct-cab{display:none}.ct-linha{grid-template-columns:1fr auto;row-gap:6px}.ct-sit,.ct-vig{grid-column:1 / 2}.ct-acoes{grid-column:2;grid-row:1}}
+@media (max-width:860px){.ct-cab{display:none}.ct-linha{grid-template-columns:1fr auto;row-gap:6px;padding:12px 16px}.ct-sit{grid-column:1 / -1}.ct-vig{display:none}.ct-acoes{grid-column:2;grid-row:1}}
 `;
 const CSS_TC = `
 .tc-barra{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);border-bottom:1px solid var(--p-line);background:var(--p-card);box-shadow:none;flex-wrap:wrap}

@@ -86,29 +86,33 @@ function EquipeSetores() {
   return (
     <>
       {msg && <div style={{ ...ui.ok, marginBottom: 12 }}>{msg}</div>}
-      <section style={ui.cartao}>
-        <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>Pessoas da equipe</div>
-        <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 14 }}>Cada pessoa tem um setor. Administrador vê tudo, independente do setor.</div>
+      <div style={{ fontSize: 18, lineHeight: "26px", fontWeight: 600 }}>Pessoas da equipe</div>
+      <div style={{ fontSize: 13, color: "var(--text-secondary)", margin: "2px 0 12px" }}>Cada pessoa tem um setor. Administrador vê tudo, independente do setor.</div>
+      <div className="dl" style={{ ["--dl-cols" as string]: "36px minmax(0,1fr) 240px" }}>
+        <div className="dl-cab"><span /><span>Pessoa</span><span>Setor</span></div>
+        {!equipe.length && <div className="dl-vazio">Ninguém na equipe ainda.</div>}
         {equipe.map((p) => (
-          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--p-line)", flexWrap: "wrap" }}>
-            <div style={{ width: 36, height: 36, borderRadius: "50%", background: p.foto_url ? `center/cover url(${p.foto_url})` : "var(--p-accent-bg)", flex: "none" }} />
-            <div style={{ flex: 1, minWidth: 160 }}>
-              <div style={{ fontWeight: 600 }}>{p.nome}</div>
-              <div style={{ fontSize: 12, color: "var(--p-muted)" }}>{p.is_admin ? "Administrador · vê tudo" : "Acesso pelo setor"}</div>
+          <div key={p.id} className="dl-l">
+            <div className="dl-sec" style={{ width: 32, height: 32, borderRadius: "50%", background: p.foto_url ? `center/cover url(${p.foto_url})` : "var(--surface-raised)", flex: "none" }} />
+            <div className="dl-c1">
+              <div className="dl-nome">{p.nome}</div>
+              <div className="dl-meta">{p.is_admin ? "Administrador · vê tudo" : "Acesso pelo setor"}</div>
             </div>
-            <select value={p.setor || ""} onChange={(e) => mudarSetor(p, e.target.value || null)} style={{ ...ui.input, width: 230 }} aria-label={`Setor de ${p.nome}`}>
+            <select className="dl-acoes" value={p.setor || ""} onChange={(e) => mudarSetor(p, e.target.value || null)} style={{ ...ui.input, width: 240, minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }} aria-label={`Setor de ${p.nome}`}>
               {!p.is_admin && <option value="">Sem setor (sai da equipe)</option>}
               {setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
             </select>
           </div>
         ))}
-        <div style={{ borderTop: "1px solid var(--p-line)", paddingTop: 14, marginTop: 4 }}>
+      </div>
+      <section style={ui.cartao}>
+        <div>
           <label style={ui.label}>Adicionar pessoa à equipe (precisa ter cadastro no portal)</label>
           <input style={ui.input} placeholder="Digite o nome…" value={busca} onChange={(e) => setBusca(e.target.value)} />
           {candidatos.map((p) => (
             <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0" }}>
               <span style={{ flex: 1 }}>{p.nome}{p.empresa ? <span style={{ color: "var(--p-muted)" }}> · {p.empresa}</span> : null}</span>
-              <select defaultValue="" onChange={(e) => e.target.value && mudarSetor(p, e.target.value)} style={{ ...ui.input, width: 200 }}>
+              <select defaultValue="" onChange={(e) => e.target.value && mudarSetor(p, e.target.value)} style={{ ...ui.input, width: 200, minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 10px", fontSize: 13 }}>
                 <option value="">Escolher setor…</option>
                 {setores.filter((s) => s.id !== "diretoria").map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
               </select>
@@ -120,9 +124,9 @@ function EquipeSetores() {
       <section style={ui.cartao}>
         <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>O que cada setor pode fazer</div>
         <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>Escolha o setor e defina, para cada área, se ele não vê, só vê ou vê e edita. Os dados sensíveis (valores, contratos, onboarding) seguem estas regras também no banco.</div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+        <div className="abas" style={{ marginBottom: 12 }}>
           {setores.map((s) => (
-            <button key={s.id} onClick={() => setSetorAberto(s.id)} style={{ ...ui.botaoSecundario, padding: "6px 12px", ...(setorAberto === s.id ? { background: "var(--p-accent)", color: "var(--p-on-accent)", borderColor: "transparent" } : {}) }}>{s.nome}</button>
+            <button key={s.id} onClick={() => setSetorAberto(s.id)} className={`aba${setorAberto === s.id ? " on" : ""}`}>{s.nome}</button>
           ))}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))", gap: 8 }}>
@@ -130,10 +134,10 @@ function EquipeSetores() {
             const n = nivel(setorAberto, a.id);
             const travado = setorAberto === "diretoria";
             return (
-              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid var(--p-line)", borderRadius: 10, padding: "8px 10px" }}>
+              <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "8px 12px" }}>
                 <span style={{ flex: 1, fontSize: 14 }}>{a.nome}</span>
                 <select value={n} disabled={travado} onChange={(e) => mudarNivel(setorAberto, a.id, e.target.value as Perm["nivel"])}
-                  style={{ ...ui.input, width: 120, padding: "6px 8px", fontSize: 13, color: NIVEL_COR[n], fontWeight: 600 }} aria-label={`${a.nome}: nível`}>
+                  style={{ ...ui.input, width: 120, minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 8px", fontSize: 13, color: NIVEL_COR[n], fontWeight: 500 }} aria-label={`${a.nome}: nível`}>
                   {(["nenhum", "ver", "editar"] as const).map((x) => <option key={x} value={x}>{NIVEL_ROT[x]}</option>)}
                 </select>
               </div>
@@ -175,8 +179,9 @@ function RegistroAtividades() {
         </select>
       </div>
       {itens.length === 0 && <div style={{ color: "var(--p-muted)", fontSize: 14, padding: "12px 0" }}>Nenhuma atividade registrada ainda.</div>}
+      {itens.length > 0 && <div className="dl" style={{ marginBottom: 0 }}>
       {itens.map((r) => (
-        <div key={r.id} style={{ borderTop: "1px solid var(--p-line)", padding: "10px 0" }}>
+        <div key={r.id} className="dl-l" style={{ display: "block", paddingTop: 12, paddingBottom: 12 }}>
           <button onClick={() => setAberto(aberto === r.id ? null : r.id)} style={{ all: "unset", cursor: "pointer", display: "flex", gap: 10, width: "100%", alignItems: "baseline", flexWrap: "wrap" }}>
             <span style={{ fontSize: 12, color: "var(--p-muted)", width: 86, flex: "none" }}>{quando(r.quando)}</span>
             <span style={{ flex: 1, minWidth: 200, fontSize: 14 }}>
@@ -199,6 +204,7 @@ function RegistroAtividades() {
           )}
         </div>
       ))}
+      </div>}
       {itens.length >= limite && <button style={{ ...ui.botaoSecundario, marginTop: 10 }} onClick={() => setLimite(limite + 50)}>Ver mais</button>}
     </section>
   );

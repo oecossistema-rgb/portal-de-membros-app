@@ -87,11 +87,11 @@ function falta(d: Date | null): { txt: string; cls: string } {
 const CSS = `
 /* blocos do fluxo (11/12/2026): 1 cronologia, 2 por ação do membro, 3 conforme as vagas */
 .pb{border:1px solid var(--p-line);border-radius:10px;margin:14px 0;overflow:hidden;background:var(--p-card)}
-.pb-cab{display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--p-accent-bg);border-bottom:1px solid var(--p-line)}
-.pb-cab .pb-n{width:24px;height:24px;border-radius:7px;background:var(--p-accent);color:var(--p-on-accent);font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
-.pb-cab b{font-size:14.5px;font-weight:700;color:var(--p-accent-text)}
-.pb-cab span{font-size:12.5px;color:var(--p-text2)}
-.pb-cab em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--p-accent-text);background:var(--p-card);border:1px solid var(--p-line);border-radius:999px;padding:2px 9px}
+.pb-cab{display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--surface-raised);border-bottom:1px solid var(--border)}
+.pb-cab .pb-n{width:24px;height:24px;border-radius:var(--radius-sm);background:var(--surface-card);border:1px solid var(--border);color:var(--text-secondary);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.pb-cab b{font-size:15px;font-weight:600;color:var(--text-primary)}
+.pb-cab span{font-size:13px;color:var(--text-secondary)}
+.pb-cab em{margin-left:auto;font-style:normal;font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
 .pb-vazio{padding:12px 16px;font-size:12.5px;color:var(--p-muted)}
 .pb-it{display:grid;grid-template-columns:150px 22px minmax(0,1fr) 160px 470px;gap:12px;align-items:center;padding:12px 16px;position:relative}
 .pb-it + .pb-it{border-top:1px solid var(--p-line)}
@@ -104,14 +104,14 @@ const CSS = `
 .pb-trilho:before{content:"";position:absolute;top:-12px;bottom:-12px;width:2px;background:var(--p-line)}
 .pb-it:first-of-type .pb-trilho:before{top:50%}.pb-it:last-of-type .pb-trilho:before{bottom:50%}
 .pb-it:only-of-type .pb-trilho:before{display:none}
-.pb-dot{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;background:var(--p-card);position:relative;z-index:1}
-.pb-dot.ok{color:var(--p-accent);background:var(--p-accent)}.pb-dot.aguarda{color:var(--warning)}.pb-dot.feita,.pb-dot.pausa{color:var(--p-muted);background:var(--p-muted)}.pb-dot.erro{color:var(--p-danger);background:var(--p-danger)}
-.pb-fase{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-accent-text);margin-bottom:2px}
+.pb-dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--text-secondary);background:var(--surface-card);position:relative;z-index:1}
+.pb-dot.feita,.pb-dot.ok{background:var(--text-secondary)}
+.pb-fase{display:inline-block;font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:2px}
 .pg-grupo{display:flex;align-items:baseline;gap:10px;padding:14px 0 4px 48px;border-top:1px dashed var(--p-line)}
 .pg-grupo:first-of-type{border-top:0}
-.pg-grupo b{font-size:13px;color:var(--p-accent-text);text-transform:uppercase;letter-spacing:.05em}
+.pg-grupo b{font-size:13px;color:var(--text-secondary);font-weight:500}
 .pg-grupo span{font-size:12.5px;color:var(--p-muted)}
-.pg-noar{font-size:12.5px;font-weight:600;color:var(--warning);white-space:nowrap}.pg-noar.on{color:var(--p-accent-text)}
+.pg-noar{font-size:13px;font-weight:500;color:var(--warning);white-space:nowrap}.pg-noar.on{color:var(--success)}
 .rv-fundo{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;z-index:40}
 .rv{width:min(1080px,96vw);max-height:94vh;overflow:auto;background:var(--p-card);border-radius:14px;padding:20px 22px}
 .rv-cab{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;border-bottom:1px solid var(--p-line);padding-bottom:12px}
@@ -170,9 +170,10 @@ const CSS = `
 /* fluxo por evento */
 .pg-ev{background:var(--p-card);border:1px solid var(--p-line);border-radius:10px;margin-bottom:16px;overflow:hidden}
 .pg-ev-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--p-line);cursor:pointer}
-.pg-ev-cab h3{margin:2px 0 0;font-size:17px;font-weight:600}
-.pg-ev-cab small{display:block;color:var(--p-muted);font-size:12.5px;margin-top:2px}
-.pg-tipo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--p-accent-text)}
+.pg-ev-cab h3{margin:2px 0 0;font-size:18px;line-height:26px;font-weight:600}
+.pg-ev-cab small{display:block;color:var(--text-secondary);font-size:13px;margin-top:2px}
+@media (max-width:767px){.pb-cab{flex-wrap:wrap;row-gap:4px}.pb-cab > span:not(.pb-n){flex:1 1 100%;order:3}.pb-cab em{margin-left:auto}.pg-ev-cab{flex-direction:column;align-items:stretch;padding:16px}.pg-ev-cab > *{min-width:0;width:100%}.pg-ev-cab > div:last-child{justify-content:space-between;flex-wrap:wrap}}
+.pg-tipo{font-size:12px;font-weight:500;color:var(--text-secondary)}
 .pg-fluxo{padding:8px 20px 12px}
 .pg-etapa{display:grid;grid-template-columns:34px minmax(0,1fr) 160px 470px;gap:14px;align-items:center;position:relative;padding:12px 0}
 .pg-etapa + .pg-etapa{border-top:1px solid var(--p-line)}
@@ -186,7 +187,7 @@ const CSS = `
 .pg-tab{border:1px solid var(--p-line);border-radius:10px;background:var(--p-card);overflow:hidden}
 .pg-tl{display:grid;grid-template-columns:70px minmax(0,1.6fr) minmax(0,1.1fr) 160px 470px;gap:14px;align-items:center;padding:11px 16px;font-size:13.5px}
 .pg-tl + .pg-tl{border-top:1px solid var(--p-line)}
-.pg-cab{background:var(--p-accent-bg);color:var(--p-accent-text);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:9px}
+.pg-cab{background:transparent;color:var(--text-secondary);font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;border-bottom:1px solid var(--border);padding-top:9px;padding-bottom:9px}
 .pg-dia{background:var(--p-hover);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--p-text2);padding:7px 16px;border-top:1px solid var(--p-line)}
 .pg-hora{font-variant-numeric:tabular-nums;font-weight:600}
 .pg-um{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -407,16 +408,23 @@ export function Programadas() {
       {st.cls === "feita" && st.detalhe && <div className="pg-m pg-um" title={st.detalhe}>{st.detalhe}</div>}
       {passou && <div className="pg-m" title="Sai na próxima rodada se ainda fizer sentido (por exemplo, vagas ainda abertas); se a fase já passou, é pulada.">hora já passou</div>}</div>
   );
-  const Acoes = ({ e, m, i }: { e: Evento; m: Modelo; i: ReturnType<typeof info> }) => (
-    <div className="pg-b">
-      <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
-      {i.st.cls === "ok" && <button className="pg-btn" onClick={() => pausar(e, m)}>Pausar</button>}
-      {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou) && <button className="pg-btn" disabled={i.falta.length > 0 || enviandoAgora === e.id + m.chave} title={i.falta.length ? `Falta: ${i.falta.join(", ")}` : ""} onClick={() => enviarAgora(e, m, i)}>
-        {enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar agora" : "Enviar agora"}</button>}
-      {(i.st.cls === "feita" || i.st.cls === "erro" || i.passou || !!i.a?.reprogramado_para) && <button className="pg-btn" disabled={i.falta.length > 0} onClick={() => abrirProgramar(e, m, i)}>{i.a?.reprogramado_para && new Date(i.a.reprogramado_para) > new Date() ? "Mudar horário" : "Programar"}</button>}
-      {!i.a?.enviado_em && <MaisAcoes pequeno itens={[{ t: "Excluir do fluxo deste evento", f: () => excluir(e, m), perigo: true }]} />}
-    </div>
-  );
+  // Uma ação visível por mensagem ("Ver e editar"); o resto fica no menu "⋯" (DataList do Design System).
+  const Acoes = ({ e, m, i }: { e: Evento; m: Modelo; i: ReturnType<typeof info> }) => {
+    const podeEnviar = i.st.cls === "feita" || i.st.cls === "erro" || i.passou;
+    const futura = !!i.a?.reprogramado_para && new Date(i.a.reprogramado_para) > new Date();
+    const itens = [
+      ...(i.st.cls === "ok" ? [{ t: "Pausar", f: () => pausar(e, m) }] : []),
+      ...(podeEnviar ? [{ t: enviandoAgora === e.id + m.chave ? "Enviando…" : i.a?.enviado_em ? "Reenviar agora" : "Enviar agora", f: () => enviarAgora(e, m, i), desligado: i.falta.length > 0 || enviandoAgora === e.id + m.chave }] : []),
+      ...(podeEnviar || !!i.a?.reprogramado_para ? [{ t: futura ? "Mudar horário" : "Programar", f: () => abrirProgramar(e, m, i), desligado: i.falta.length > 0 }] : []),
+      ...(!i.a?.enviado_em ? [{ t: "Excluir do fluxo deste evento", f: () => excluir(e, m), perigo: true }] : []),
+    ];
+    return (
+      <div className="pg-b">
+        <button className="pg-btn" onClick={() => abrir(e, m, i.texto, i.midia)}>Ver e editar</button>
+        <MaisAcoes pequeno itens={itens} />
+      </div>
+    );
+  };
   const Detalhes = ({ m, i }: { m: Modelo; i: ReturnType<typeof info> }) => (
     <div>
       {i.midia && <span className="pg-etq arte">{i.midia.tipo.startsWith("image/") ? "com imagem" : "com arquivo"}{!i.a?.midia_url && m.usa_arte ? " (arte do evento)" : ""}</span>}

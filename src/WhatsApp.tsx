@@ -496,6 +496,19 @@ const WAW = `
 .waw-env{ width:44px; height:44px; border-radius:50%; border:0; background:#00a884; color:#111b21; display:grid; place-items:center; cursor:pointer; flex:none }
 .waw-env:disabled{ background:#2a3942; color:#8696a0; cursor:default }
 .waw-env svg{ width:20px; height:20px }
+.waw-clip{ width:44px; height:44px; border-radius:50%; border:0; background:transparent; color:#aebac1; display:grid; place-items:center; cursor:pointer; flex:none }
+.waw-clip:hover{ background:#2a3942 } .waw-clip:disabled{ opacity:.4; cursor:default }
+.waw-clip svg{ width:23px; height:23px }
+.waw-menu{ position:absolute; bottom:54px; left:0; background:#233138; border-radius:12px; padding:8px; box-shadow:0 8px 24px rgba(0,0,0,.4); z-index:5; min-width:190px }
+.waw-menu button{ display:flex; align-items:center; gap:12px; width:100%; border:0; background:transparent; color:#e9edef; padding:9px 10px; border-radius:8px; font:inherit; font-size:15px; cursor:pointer; text-align:left }
+.waw-menu button:hover{ background:#182229 }
+.waw-menu i{ font-style:normal; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:15px }
+.waw-anexo{ display:flex; align-items:center; gap:12px; margin:0 16px 8px; padding:8px 10px; border-radius:10px; background:#202c33; color:#e9edef }
+.waw-anexo img{ width:52px; height:52px; object-fit:cover; border-radius:6px }
+.waw-anexo span{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.waw-anexo small{ display:block; color:#8696a0; font-size:12.5px }
+.waw-anexo button{ border:0; background:none; color:#aebac1; font-size:18px; cursor:pointer; padding:4px 8px }
+.waw-doc{ width:42px; height:52px; border-radius:6px; background:#e94b3c; color:#fff; display:grid; place-items:center; font-size:11px; font-weight:700; flex:none !important }
 .waw-aviso{ margin:0 16px 8px; padding:8px 12px; border-radius:8px; background:#3b2a1a; color:#ffd8a8; font-size:13px }
 .waw-vazio{ margin:auto; text-align:center; color:#8696a0; padding:40px; max-width:440px; line-height:1.5 }
 .waw-vazio b{ display:block; color:#e9edef; font-size:22px; font-weight:400; margin-bottom:8px }
@@ -528,6 +541,23 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
+  // Anexo (11/12/2026): foto ou documento, como no clipe do WhatsApp.
+  const [anexo, setAnexo] = useState<{ url: string; tipo: "imagem" | "documento"; nome: string } | null>(null);
+  const [menuAnexo, setMenuAnexo] = useState(false);
+  const [subindo, setSubindo] = useState(false);
+  const inFoto = useRef<HTMLInputElement>(null), inDoc = useRef<HTMLInputElement>(null);
+  async function anexar(e: ChangeEvent<HTMLInputElement>) {
+    const arq = e.target.files?.[0]; e.target.value = ""; setMenuAnexo(false);
+    if (!arq) return;
+    if (arq.size > 15 * 1024 * 1024) { setErro("Arquivo grande demais (máx. 15 MB)."); return; }
+    setSubindo(true); setErro("");
+    const nome = arq.name.normalize("NFD").replace(/[^\w.-]+/g, "-");
+    const caminho = `whatsapp/${Date.now()}-${nome}`;
+    const { error } = await supabase.storage.from("portal-midia").upload(caminho, arq, { contentType: arq.type });
+    setSubindo(false);
+    if (error) { setErro("Não foi possível enviar o arquivo."); return; }
+    setAnexo({ url: supabase.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl, tipo: /^image\/(jpeg|png|webp)$/.test(arq.type) ? "imagem" : "documento", nome: arq.name });
+  }
   const caixa = useRef<HTMLDivElement>(null);
   const tela = useRef<HTMLDivElement>(null);
   // Ao abrir, a tela de conversas ocupa a janela inteira (como o WhatsApp Web); o resto da página fica acima.
@@ -579,12 +609,12 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
   }, [sel, conversa.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function enviar() {
-    if (!sel || !texto.trim()) return;
+    if (!sel || (!texto.trim() && !anexo)) return;
     setEnviando(true); setErro("");
-    const r = await chamar({ acao: "responder", membro_id: sel, texto });
+    const r = await chamar({ acao: "responder", membro_id: sel, texto, ...(anexo ? { midia_url: anexo.url, midia_tipo: anexo.tipo, midia_nome: anexo.nome } : {}) });
     setEnviando(false);
     if (r.erro) { setErro(r.erro); return; }
-    setTexto(""); carregar();
+    setTexto(""); setAnexo(null); carregar();
   }
   const abrir = (id: string) => { setSel(id); setAberta(true); };
   const Av = ({ m }: { m: MembroMin }) => m.foto_url ? <img className="waw-av" src={m.foto_url} alt="" /> : <span className="waw-av">{iniciais(m.nome)}</span>;
@@ -651,11 +681,25 @@ function Conversas({ onVerPerfil }: { onVerPerfil?: (id: string) => void }) {
             </div>
             {erro && <div className="waw-aviso">{erro}</div>}
             {!atual.telefone_whatsapp && <div className="waw-aviso">{primeiro(atual.nome)} não tem WhatsApp no cadastro. Coloque o número em Gestão de membros para conseguir responder.</div>}
+            {anexo && <div className="waw-anexo">
+              {anexo.tipo === "imagem" ? <img src={anexo.url} alt="" /> : <span className="waw-doc">{(anexo.nome.split(".").pop() || "ARQ").toUpperCase().slice(0, 4)}</span>}
+              <span>{anexo.nome}<small>{anexo.tipo === "imagem" ? "Foto · escreva uma legenda se quiser" : "Documento"}</small></span>
+              <button aria-label="Tirar anexo" onClick={() => setAnexo(null)}>✕</button></div>}
             <div className="waw-envio">
-              <textarea rows={1} placeholder="Digite uma mensagem" value={texto}
+              <div style={{ position: "relative" }}>
+                <button className="waw-clip" aria-label="Anexar" title="Anexar foto ou documento" disabled={!atual.telefone_whatsapp || subindo} onClick={() => setMenuAnexo(!menuAnexo)}>
+                  {subindo ? <span style={{ fontSize: 12 }}>…</span> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" /></svg>}</button>
+                {menuAnexo && <div className="waw-menu">
+                  <button onClick={() => inDoc.current?.click()}><i style={{ background: "#7f66ff" }}>📄</i>Documento</button>
+                  <button onClick={() => inFoto.current?.click()}><i style={{ background: "#007bfc" }}>🖼</i>Fotos</button>
+                </div>}
+                <input ref={inFoto} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={anexar} />
+                <input ref={inDoc} type="file" hidden onChange={anexar} />
+              </div>
+              <textarea rows={1} placeholder={anexo ? "Legenda (opcional)" : "Digite uma mensagem"} value={texto}
                 onChange={(e) => { setTexto(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; }}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }} />
-              <button className="waw-env" aria-label="Enviar" disabled={enviando || !texto.trim() || !atual.telefone_whatsapp} onClick={enviar}>
+              <button className="waw-env" aria-label="Enviar" disabled={enviando || subindo || (!texto.trim() && !anexo) || !atual.telefone_whatsapp} onClick={enviar}>
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z" /></svg></button>
             </div>
           </>

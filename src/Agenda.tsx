@@ -27,11 +27,11 @@ const CSS = `
 .ag-prox{ background:var(--p-card); border:1px solid var(--p-line); border-radius:10px; padding:16px 18px; min-width:260px; box-shadow:none }
 .ag-barra{ background:var(--p-card); border-bottom:1px solid ${C.borda}; position:sticky; top:60px; z-index:5; border:0; background:var(--p-bg); margin-top:8px }
 .ag-barra-in{ padding:10px 0; display:flex; gap:6px; overflow-x:auto }
-.ag-filtro{ border:1px solid transparent; background:transparent; border-radius:6px; padding:8px 14px; font:inherit; font-size:14px; font-weight:700; color:${C.texto}; cursor:pointer; white-space:nowrap; display:flex; gap:7px; align-items:center }
+.ag-filtro{ border:1px solid transparent; background:transparent; border-radius:6px; padding:8px 14px; font:inherit; font-size:14px; font-weight:600; color:${C.texto}; cursor:pointer; white-space:nowrap; display:flex; gap:7px; align-items:center }
 .ag-filtro:hover{ background:${C.fundo} }
 .ag-filtro.on{ background:var(--p-accent); color:var(--p-on-accent) }
 .ag-lista{ padding:16px 0 24px }
-.ag-mes{ display:flex; align-items:center; gap:12px; margin:26px 0 12px; font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:${C.suave} }
+.ag-mes{ display:flex; align-items:center; gap:12px; margin:26px 0 12px; font-size:12px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:${C.suave} }
 .ag-mes:first-child{ margin-top:0 }
 .ag-mes::after{ content:""; flex:1; height:1px; background:${C.borda} }
 .ag-ev{ display:grid; grid-template-columns:76px 1fr auto; gap:18px; align-items:center; background:var(--p-card); border:1px solid ${C.borda}; border-radius:10px; box-shadow:var(--p-shadow); padding:14px 18px 14px 14px; margin-bottom:10px; transition:box-shadow .18s ease, transform .18s ease, border-color .18s ease }
@@ -39,10 +39,10 @@ const CSS = `
 .ag-ev.prox{ border-color:${C.oliva}; box-shadow:0 0 0 3px var(--p-accent-bg) }
 .ag-ev.passado .ag-data{ opacity:.7 }
 .ag-ev.com-arte{ grid-template-columns:76px 76px 1fr auto }
-.ag-arte{ width:76px; height:76px; border-radius:10px; overflow:hidden; background:var(--p-hover); display:flex; align-items:center; justify-content:center }
+.ag-arte{ width:76px; height:76px; border-radius:var(--radius-md); overflow:hidden; background:var(--surface-raised); border:1px solid var(--border); box-sizing:border-box; display:flex; align-items:center; justify-content:center }
 .ag-arte img{ max-width:100%; max-height:100%; object-fit:contain; display:block }
 .ag-secao{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:34px 0 4px }
-.ag-secao h2{ margin:0; font-size:22px; font-weight:700; letter-spacing:-0.02em; color:var(--p-text) }
+.ag-secao h2{ margin:0; font-size:22px; font-weight:600; letter-spacing:-0.02em; color:var(--p-text) }
 .ag-btn2{ display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); border-radius:6px; padding:9px 16px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap }
 .ag-btn2:hover{ background:var(--p-hover) }
 .gal-fundo{ position:fixed; inset:0; background:var(--overlay); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px }
@@ -66,7 +66,7 @@ const CSS = `
 .ev-tela video, .ev-tela iframe{ width:100%; height:100%; max-height:100vh; border:0; background:var(--media-bg) }
 .ev-tela-x{ position:absolute; top:14px; right:14px; z-index:2; border:0; width:44px; height:44px; border-radius:50%; background:color-mix(in srgb, var(--on-media) 16%, transparent); color:var(--on-media); font-size:24px; cursor:pointer }
 .gal-tipos{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--p-hover); border-radius:10px; padding:4px; max-width:420px }
-.gal-tipos button{ display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:transparent; color:var(--p-text2); border-radius:10px; padding:10px 12px; font:inherit; font-size:15px; font-weight:650; cursor:pointer }
+.gal-tipos button{ display:flex; align-items:center; justify-content:center; gap:8px; border:0; background:transparent; color:var(--p-text2); border-radius:10px; padding:10px 12px; font:inherit; font-size:15px; font-weight:600; cursor:pointer }
 .gal-tipos button span{ font-size:12.5px; font-weight:600; opacity:.6 }
 .gal-tipos button.on{ background:var(--p-accent); color:var(--p-on-accent); box-shadow:none }
 .gal-tipos button.on span{ opacity:.85 }
@@ -77,7 +77,7 @@ const CSS = `
 .gal-dias button.on{ border-color:var(--p-text); background:var(--p-text); color:var(--p-card) }
 .gal-dias button.on span{ color:var(--p-card); opacity:.75 }
 .gal-olho{ font-size:12.5px; font-weight:600; color:var(--p-accent-text); letter-spacing:.01em }
-.gal-titulo{ font-size:24px; line-height:1.15; font-weight:750; letter-spacing:-0.025em; margin-top:3px; color:var(--p-text) }
+.gal-titulo{ font-size:24px; line-height:1.15; font-weight:600; letter-spacing:-0.025em; margin-top:3px; color:var(--p-text) }
 .gal-corpo.grade{ background:var(--p-bg); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:14px }
 .gal-grade{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px }
 .gal-item{ position:relative; aspect-ratio:1/1; border:0; padding:0; border-radius:10px; overflow:hidden; background:var(--p-hover); cursor:pointer; display:block }
@@ -182,20 +182,20 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
     return (
       <article key={e.id} className={`ag-ev${ehProx ? " prox" : ""}${passado ? " passado" : ""}${e.arte ? " com-arte" : ""}`}>
         <div className="ag-data" style={{ borderTop: `3px solid ${t.cor}` }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, color: C.suave }}>{d ? SEMANA[d.getDay()] : ""}</div>
-          <div style={{ fontSize: 26, fontWeight: 700, color: C.tinta, lineHeight: 1.1 }}>{d ? d.getDate() : "–"}</div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.suave, textTransform: "uppercase" }}>{d ? MESES[d.getMonth()].slice(0, 3) : ""}</div>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1.2, color: C.suave }}>{d ? SEMANA[d.getDay()] : ""}</div>
+          <div style={{ fontSize: 26, fontWeight: 600, color: C.tinta, lineHeight: 1.1 }}>{d ? d.getDate() : "–"}</div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: C.suave, textTransform: "uppercase" }}>{d ? MESES[d.getMonth()].slice(0, 3) : ""}</div>
         </div>
         {/* Miniatura da arte do evento, inteira (sem corte e sem nada por cima). */}
         {e.arte && <div className="ag-arte"><img src={e.arte} alt={`Arte do evento ${e.titulo}`} loading="lazy" /></div>}
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: C.suave }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 600, letterSpacing: 0.8, textTransform: "uppercase", color: C.suave }}>
             <Ponto cor={t.cor} />{t.rotulo}
             {ehProx && <span style={{ marginLeft: 4, background: C.olivaClaro, color: C.olivaEsc, borderRadius: 6, padding: "2px 8px", letterSpacing: 0.5 }}>Próximo</span>}
             {passado && <span style={{ marginLeft: 4, background: "var(--p-accent-bg)", color: "var(--p-accent-text)", borderRadius: 6, padding: "2px 8px", letterSpacing: 0.5 }}>Realizado</span>}
           </div>
           {passado && (e.videoUrl || e.videoPrevia) ? <VideoEvento e={e} onAbrir={() => setVideoDe(e)} /> : (<>
-          <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 700, color: passado ? "var(--p-warn)" : "var(--p-accent-text)", letterSpacing: -0.2 }}>{e.titulo}</h3>
+          <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 600, color: passado ? "var(--p-warn)" : "var(--p-accent-text)", letterSpacing: -0.2 }}>{e.titulo}</h3>
           <div style={{ fontSize: 14, color: C.suave }}>{[e.quando, e.diaSemana, horario(e)].filter(Boolean).join(" · ")}</div>
           {/* Endereço fora do título (auditoria de 09/12/2026). */}
           {e.local && <div style={{ fontSize: 13.5, color: C.suave, marginTop: 2 }}>{e.local}</div>}</>)}
@@ -228,7 +228,7 @@ export function Agenda({ eventos, carregando, filtro, setFiltro, confirmacoes, o
             return (
               <div className="ag-prox">
                 <div style={{ fontSize: 13, letterSpacing: 0, fontWeight: 600, color: C.oliva }}>Próximo encontro · {quandoTexto(diasAte(proximo))}</div>
-                <div style={{ fontSize: 17, fontWeight: 700, margin: "8px 0 4px" }}>{proximo.titulo}</div>
+                <div style={{ fontSize: 17, fontWeight: 600, margin: "8px 0 4px" }}>{proximo.titulo}</div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", color: "var(--p-muted)", fontSize: 13.5 }}><Ponto cor={t.cor === C.tinta ? "var(--on-media)" : t.cor} />{t.rotulo} · {proximo.quando}{horario(proximo) ? ` · ${horario(proximo)}` : ""}</div>
               </div>
             );

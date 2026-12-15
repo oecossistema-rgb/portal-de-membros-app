@@ -107,7 +107,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
             <div key={k} style={{ border: "1px solid var(--border)", background: "var(--surface-card)", borderRadius: "var(--radius-md)", padding: "12px 16px", marginBottom: 8 }}>
               <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                  <div style={{ fontWeight: 650, fontSize: 14 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>
                     <span style={{ marginRight: 8, verticalAlign: "middle" }}><Etiqueta cor={COR[i.nivel]}>{ROTULO[i.nivel]}</Etiqueta></span>
                     {i.titulo}{i.quem ? ` · ${i.quem}` : ""}
                   </div>
@@ -180,7 +180,7 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
                 return <>
                   {ia?.sonda?.sem_credito && <div style={{ ...ui.erro, marginBottom: 8 }}>A IA está parada: a Anthropic recusou por falta de crédito.</div>}
                   {linha("IA: saldo estimado de créditos", saldo == null ? "sem dados" : usd(saldo), cor)}
-                  {saldo != null && <Barra3D pct={Math.min(100, (saldo / 50) * 100)} cor={cor || VERDE} />}
+                  {saldo != null && <Barra3D pct={Math.min(100, (saldo / 50) * 100)} cor={cor || "var(--chart-success)"} />}
                   {ia?.dias_restantes != null && linha("IA: dura no ritmo atual", `cerca de ${ia.dias_restantes} dia${ia.dias_restantes === 1 ? "" : "s"} (${usd(ia.media_dia)}/dia)`)}
                   {linha("IA: gasto hoje", usd(ia?.hoje ?? c?.hoje.custo_usd))}
                   {linha("IA: usos do portal no mês (tokens)", `${c?.mes.chamadas ?? 0} (${mil((c?.mes.entrada ?? 0) + (c?.mes.saida ?? 0))})`)}

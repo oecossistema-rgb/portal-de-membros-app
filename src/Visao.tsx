@@ -20,7 +20,7 @@ export const CSS_V = `
   font-family:"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; width:100%; box-sizing:border-box;
   -webkit-font-smoothing:antialiased }
 .pv *{ box-sizing:border-box } .pv h1,.pv h2,.pv h3,.pv p{ line-height:1.15 } .pv svg{ flex:0 0 auto }
-.pv h1{ font-weight:700 !important; letter-spacing:-0.025em !important }
+.pv h1{ font-weight:600 !important; letter-spacing:-0.025em !important }
 .pv-side{ background:var(--p-side); border-right:1px solid var(--p-line); padding:18px 14px; display:flex; flex-direction:column; gap:2px; position:sticky; top:0; height:100vh; overflow-y:auto }
 /* Acabamento (02/12/2026): itens compactos, ícone fino e apagado, ativo só com fundo sutil (sem cor), contadores discretos */
 .pv-item{ display:flex; align-items:center; gap:12px; height:40px; padding:0 12px; border-radius:10px; color:var(--p-text2); font:inherit; font-size:14.5px; white-space:nowrap; font-weight:500; letter-spacing:-.005em; border:0; background:transparent; cursor:pointer; width:100%; text-align:left; transition:background .12s, color .12s }
@@ -71,16 +71,16 @@ export const CSS_V = `
 .pv-destaque{ position:relative; overflow:hidden; padding:var(--card-pad); display:flex; flex-direction:column; justify-content:center }
 .pv-destaque-fundo{ display:none }
 .pv-destaque-corpo{ position:relative; display:flex; gap:24px; align-items:center; flex-wrap:wrap }
-.pv-destaque-olho{ font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--p-accent-text) }
+.pv-destaque-olho{ font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--p-accent-text) }
 .pv-destaque-cta{ }
-.pv-destaque-ok{ display:inline-flex; align-items:center; gap:8px; height:var(--control-md); padding:0 18px; border-radius:6px; background:var(--p-accent-bg); color:var(--p-accent-text); font-weight:650; font-size:14.5px }
+.pv-destaque-ok{ display:inline-flex; align-items:center; gap:8px; height:var(--control-md); padding:0 18px; border-radius:6px; background:var(--p-accent-bg); color:var(--p-accent-text); font-weight:600; font-size:14px }
 .pv-destaque-data{ flex:0 0 auto; width:150px; text-align:center; padding:18px 10px 16px; border-radius:var(--radius-md); background:var(--surface-raised); border:1px solid var(--border) }
 .pv-destaque-dia{ font-size:54px; font-weight:600; line-height:1; letter-spacing:-2px; color:var(--p-text) }
-.pv-destaque-mes{ font-size:14px; font-weight:700; letter-spacing:.2em; color:var(--p-accent-text); margin-top:4px }
+.pv-destaque-mes{ font-size:14px; font-weight:600; letter-spacing:.2em; color:var(--p-accent-text); margin-top:4px }
 .pv-destaque-falta{ margin-top:12px; font-size:13px; color:var(--p-text2); padding-top:10px; border-top:1px solid var(--p-line) }
 .pv-destaque-falta strong{ color:var(--p-text); font-size:15px }
 .pv-destaque-arte{ flex:0 0 auto; width:300px; display:flex; flex-direction:column; gap:10px }
-.pv-destaque-arte img{ display:block; width:100%; max-height:300px; object-fit:contain; border-radius:10px; background:var(--p-hover) }
+.pv-destaque-arte img{ display:block; width:100%; max-height:300px; object-fit:contain; border-radius:var(--radius-md); background:var(--surface-raised); border:1px solid var(--border); box-sizing:border-box }
 .pv-destaque-arte-data{ display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:var(--p-text2) }
 .pv-destaque-arte-data b{ font-size:15px; color:var(--p-text); letter-spacing:.04em }
 @media (max-width:640px){ .pv-destaque-arte{ width:100% } }
@@ -102,7 +102,7 @@ export const CSS_V = `
 @media (prefers-reduced-motion: reduce){ .pv-logo-led{ animation:none } }
 .pv-marca{ display:inline-block; text-transform:uppercase; color:var(--p-text) }
 .pv-marca1{ font-size:12.5px; font-weight:600; letter-spacing:.42em; margin-right:-.42em; line-height:1.3 }
-.pv-marca2{ font-size:17px; font-weight:700; letter-spacing:.04em; line-height:1.15 }
+.pv-marca2{ font-size:17px; font-weight:600; letter-spacing:.04em; line-height:1.15 }
 .pv-tema{ width:36px; height:36px; border-radius:50%; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer }
 .pv-tema:hover{ background:var(--p-hover) }
 @media (max-width:1180px){ .pv-meio{ grid-template-columns:1fr } .pv-ops{ grid-template-columns:repeat(2,1fr) } }
@@ -254,8 +254,8 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
           <div className="pv-quem" style={{ position: "relative" }}>
             <button onClick={() => setMenuUser(!menuUser)} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, color: V.texto, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
               {foto ? <img src={foto} alt="" style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", border: `2px solid ${V.borda2}` }} />
-                : <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--p-accent-bg)", color: "var(--p-accent-text)", border: `2px solid ${V.borda2}`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{(nome || "?").charAt(0)}</span>}
-              <span className="pv-quem-txt" style={{ textAlign: "left" }}><span style={{ display: "block", fontWeight: 700, fontSize: 14 }}>{nome}</span><span style={{ display: "block", fontSize: 11.5, color: V.suave }}>{papel}</span></span>
+                : <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--p-accent-bg)", color: "var(--p-accent-text)", border: `2px solid ${V.borda2}`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600 }}>{(nome || "?").charAt(0)}</span>}
+              <span className="pv-quem-txt" style={{ textAlign: "left" }}><span style={{ display: "block", fontWeight: 600, fontSize: 14 }}>{nome}</span><span style={{ display: "block", fontSize: 11.5, color: V.suave }}>{papel}</span></span>
               <Ic n="seta-baixo" t={16} />
             </button>
             {menuUser && (
@@ -308,7 +308,7 @@ function EventoDestaque({ evento, confirmado, acoes, onIr, olho = "Próximo enco
   if (!evento) return (
     <section className="pv-card pv-destaque" style={{ padding: 26 }}>
       <div className="pv-destaque-olho">Próximo encontro</div>
-      <div style={{ fontSize: 22, fontWeight: 700, marginTop: 8 }}>Novos encontros em breve</div>
+      <div style={{ fontSize: 22, fontWeight: 600, marginTop: 8 }}>Novos encontros em breve</div>
       <div style={{ fontSize: 14, color: "var(--p-text2)", marginTop: 6 }}>Assim que a agenda for publicada, ele aparece aqui.</div>
     </section>
   );
@@ -329,7 +329,7 @@ function EventoDestaque({ evento, confirmado, acoes, onIr, olho = "Próximo enco
             <span className="pv-destaque-olho">{olho}</span>
             {TRILHA_ROT[evento.trilha] && <span className="pv-chip">{TRILHA_ROT[evento.trilha]}</span>}
           </div>
-          <h2 style={{ margin: "10px 0 0", fontSize: 30, lineHeight: 1.1, fontWeight: 750, letterSpacing: -0.6, color: "var(--p-text)" }}>{evento.titulo}</h2>
+          <h2 style={{ margin: "10px 0 0", fontSize: 30, lineHeight: 1.1, fontWeight: 600, letterSpacing: -0.6, color: "var(--p-text)" }}>{evento.titulo}</h2>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 12, fontSize: 14.5, color: "var(--p-text2)" }}>
             <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Ic n="cal" t={16} />{[evento.diaSemana, evento.quando, horario(evento)].filter(Boolean).join(" · ")}</span>
             {evento.local && <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Ic n="pino" t={16} />{evento.local}</span>}
@@ -426,7 +426,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
   const titulo = (icone: IconeV, t: string, extra?: ReactNode, sub?: string) => (
     <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 12 }}>
       <span style={{ color: V.verde, marginTop: 1 }}><Ic n={icone} t={20} /></span>
-      <div style={{ flex: 1 }}><div style={{ fontSize: 15.5, fontWeight: 700 }}>{t}</div>{sub && <div style={{ fontSize: 12, color: V.suave, marginTop: 2 }}>{sub}</div>}</div>
+      <div style={{ flex: 1 }}><div style={{ fontSize: 15.5, fontWeight: 600 }}>{t}</div>{sub && <div style={{ fontSize: 12, color: V.suave, marginTop: 2 }}>{sub}</div>}</div>
       {extra}
     </div>
   );
@@ -470,12 +470,12 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
             {doMes.length ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{doMes.map((prox) => { const d = new Date(`${prox.dataOrdenacao}T00:00:00`); return (
               <div key={prox.id} style={{ display: "flex", gap: 12, alignItems: "center", borderRadius: 10, border: `1px solid ${V.borda2}`, padding: 10, background: "var(--p-card2)", position: "relative" }}>
                 <div style={{ textAlign: "center", minWidth: 52, borderRight: `1px solid ${V.borda2}`, paddingRight: 10 }}>
-                  <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1 }}>{String(d.getDate()).padStart(2, "0")}</div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: V.suave, textTransform: "uppercase", marginTop: 3 }}>{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</div>
+                  <div style={{ fontSize: 24, fontWeight: 600, lineHeight: 1 }}>{String(d.getDate()).padStart(2, "0")}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: V.suave, textTransform: "uppercase", marginTop: 3 }}>{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</div>
                 </div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   {confirmacoes[prox.id] && <span className="pv-chip" style={{ marginBottom: 4 }}><Ic n="check" t={11} />Confirmado</span>}
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{prox.titulo}</div>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{prox.titulo}</div>
                   <div style={{ fontSize: 11.5, color: V.suave }}>Ecossistema Master Business</div>
                   <div style={{ fontSize: 11.5, color: "var(--p-text2)", marginTop: 2 }}>{prox.quando}</div>
                 </div>
@@ -485,7 +485,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
           <section className="pv-card pv-glow" style={{ padding: 16, display: "flex", gap: 14, alignItems: "center", background: "var(--surface-card)" }}>
             <span style={{ color: V.verde, filter: `drop-shadow(0 0 8px ${V.verde})` }}><Ic n="foguete" t={34} /></span>
             <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>Expanda suas conexões</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Expanda suas conexões</div>
               <div style={{ fontSize: 11.5, color: V.suave, marginTop: 2 }}>Faça parte de uma rede de negócios com grandes oportunidades.</div>
             </div>
             <button className="pv-btn2 sm" onClick={() => onIr("membros")}>Explorar <Ic n="seta" t={13} /></button>
@@ -511,7 +511,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
                   <Avatar src={o.imagem_url || o.dono?.logo_url || o.dono?.foto_url} nome={o.dono?.empresa || o.dono?.nome || o.titulo} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 2 }}><span className="pv-chip"><Ic n="tag" t={11} />{o.tipo === "produto" ? "Produto" : "Serviço"}</span></div>
-                    <div style={{ fontWeight: 700, fontSize: 14.5, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{o.titulo.replace(/\.$/, "")}</div>
+                    <div style={{ fontWeight: 600, fontSize: 14.5, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{o.titulo.replace(/\.$/, "")}</div>
                     <div style={{ fontSize: 11.5, color: V.suave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 2 }}>{[o.dono?.nome, o.dono?.empresa].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
@@ -536,7 +536,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
                     <Avatar src={img} nome={a.empresa || a.nome || "?"} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 2 }}><span className="pv-chip"><Ic n="escudo" t={11} />Match {pct(o.forca)}%</span></div>
-                      <div style={{ fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.empresa || a.nome}</div>
+                      <div style={{ fontWeight: 600, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.empresa || a.nome}</div>
                       <div style={{ fontSize: 11.5, color: V.suave, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.segmento}</div>
                       {(a.cidade || a.estado) && <div style={{ fontSize: 11.5, color: "var(--p-text2)", display: "flex", gap: 4, alignItems: "center", marginTop: 2 }}><Ic n="pino" t={12} />{[a.cidade, a.estado].filter(Boolean).join(", ")}</div>}
                     </div>
@@ -565,7 +565,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
               <div key={i} style={{ display: "flex", gap: 12, alignItems: "center", padding: "7px 0", position: "relative" }}>
                 <span style={{ position: "absolute", left: -24, width: 12, height: 12, borderRadius: "50%", background: V.verde }} />
                 <span style={{ color: "var(--p-text2)" }}><Ic n={a.icone} t={20} /></span>
-                <div><div style={{ fontSize: 13, fontWeight: 700 }}>{a.titulo}</div><div style={{ fontSize: 11.5, color: V.suave }}>{a.sub}</div></div>
+                <div><div style={{ fontSize: 13, fontWeight: 600 }}>{a.titulo}</div><div style={{ fontSize: 11.5, color: V.suave }}>{a.sub}</div></div>
               </div>
             ))}
           </div>

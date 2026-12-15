@@ -83,7 +83,7 @@ export function BarrasH({ itens, total, cor = "var(--p-accent)" }: { itens: { ro
     <div style={{ display: "grid", gap: 12, paddingTop: 4 }}>
       {itens.map((it) => (
         <div key={it.rotulo} title={`${it.rotulo}: ${it.valor} de ${total}`}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, marginBottom: 4 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
             <span style={{ color: "var(--p-text2)" }}>{it.rotulo}</span>
             <b>{it.valor} <span style={{ color: "var(--p-muted)", fontWeight: 500 }}>({Math.round((it.valor / max) * 100)}%)</span></b>
           </div>
@@ -121,7 +121,7 @@ export function Rosca3D({ fatias }: { fatias: { rotulo: string; valor: number; c
         </>}
         <text x={cx} y={cy + 6} textAnchor="middle" fontSize={26} fontWeight={600} fill="var(--p-text)">{total}</text>
       </svg>
-      <div style={{ display: "grid", gap: 6, fontSize: 13.5, flex: "1 1 150px" }}>
+      <div style={{ display: "grid", gap: 6, fontSize: 13, flex: "1 1 150px" }}>
         {fatias.map((f) => (
           <div key={f.rotulo} style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: f.cor, flex: "none" }} />
@@ -150,9 +150,9 @@ function Colunas3D({ itens }: { itens: { rotulo: string; sub: string; valor: num
             {hv > 0 && <>
               <rect x={x} y={y} width={bw} height={hv} fill={cor} rx={2} />
             </>}
-            <text x={x + bw / 2} y={(hv > 0 ? y : B) - (hv > 0 ? D + 6 : 6)} textAnchor="middle" fontSize={13} fontWeight={700} fill="var(--p-text)">{it.valor}{it.cap ? `/${it.cap}` : ""}</text>
-            <text x={x + bw / 2} y={B + 18} textAnchor="middle" fontSize={11.5} fill="var(--p-text2)">{it.rotulo.length > 14 ? `${it.rotulo.slice(0, 13)}…` : it.rotulo}</text>
-            <text x={x + bw / 2} y={B + 33} textAnchor="middle" fontSize={11} fill="var(--p-muted)">{it.sub}</text>
+            <text x={x + bw / 2} y={(hv > 0 ? y : B) - (hv > 0 ? D + 6 : 6)} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--p-text)">{it.valor}{it.cap ? `/${it.cap}` : ""}</text>
+            <text x={x + bw / 2} y={B + 18} textAnchor="middle" fontSize={12} fill="var(--p-text2)">{it.rotulo.length > 14 ? `${it.rotulo.slice(0, 13)}…` : it.rotulo}</text>
+            <text x={x + bw / 2} y={B + 33} textAnchor="middle" fontSize={12} fill="var(--p-muted)">{it.sub}</text>
           </g>
         );
       })}
@@ -177,7 +177,7 @@ function Area({ pontos }: { pontos: { dia: string; membros: number }[] }) {
       {pontos.map((p, i) => (
         <g key={p.dia}>
           <rect x={x(i) - 9} y={0} width={18} height={B} fill="transparent"><title>{`${dataCurta(p.dia)}: ${p.membros} membro(s)`}</title></rect>
-          {((i % 7 === 0 && i <= pontos.length - 5) || i === pontos.length - 1) && <text x={x(i)} y={B + 18} textAnchor={i === pontos.length - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize={11} fill="var(--p-muted)">{dataCurta(p.dia)}</text>}
+          {((i % 7 === 0 && i <= pontos.length - 5) || i === pontos.length - 1) && <text x={x(i)} y={B + 18} textAnchor={i === pontos.length - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize={12} fill="var(--p-muted)">{dataCurta(p.dia)}</text>}
         </g>
       ))}
     </svg>
@@ -215,7 +215,7 @@ export function VisaoGeralAdmin({ onIr }: { onIr: (a: Aba) => void }) {
           <Rosca3D fatias={[
             { rotulo: "Aguardando formulário", valor: c.aguardando_formulario, cor: "var(--text-secondary)" },
             { rotulo: "Em revisão", valor: c.revisao, cor: "var(--warning)" },
-            { rotulo: "Aguardando assinaturas", valor: c.enviado, cor: "var(--warning)" },
+            { rotulo: "Aguardando assinaturas", valor: c.enviado, cor: "var(--accent)" },
             { rotulo: "Vigentes", valor: c.vigentes, cor: "var(--chart-success)" },
             { rotulo: "Vencidos", valor: c.vencidos, cor: "var(--danger)" },
           ]} />

@@ -114,12 +114,12 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
   if (!grande) return (
     <div style={{ fontSize: 12, fontWeight: 500, color: "var(--p-muted)", marginTop: 4, lineHeight: 1.45 }}>
       {v.previsto ? "Pelo que está escrito no contrato: " : ""}{v.inicio} → {v.fim}
-      <div style={{ color: v.cor, fontWeight: 650 }}>{v.previsto ? "Duração: 12 meses" : `Faltam ${v.falta}`}</div>
+      <div style={{ color: v.cor, fontWeight: 600 }}>{v.previsto ? "Duração: 12 meses" : `Faltam ${v.falta}`}</div>
     </div>
   );
   return (
     <div style={{ ...ui.cartao, padding: "14px 16px", ...(v.previsto ? {} : { border: `1.5px solid ${v.cor}`, background: `color-mix(in srgb, ${v.cor} 8%, var(--p-card))` }) }}>
-      <div style={{ fontWeight: 700, marginBottom: 8, color: v.previsto ? undefined : v.cor }}>Vigência do contrato{v.previsto ? " (previsão)" : ""}</div>
+      <div style={{ fontWeight: 600, marginBottom: 8, color: v.previsto ? undefined : v.cor }}>Vigência do contrato{v.previsto ? " (previsão)" : ""}</div>
       <div style={{ display: "grid", gap: 4, fontSize: 14 }}>
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>Data inicial</span><b>{v.inicio}</b></div>
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>Data final</span><b>{v.fim}</b></div>
@@ -321,7 +321,7 @@ export function AdminContratos() {
       {novo !== null && (
         <div style={{ position: "fixed", inset: 0, background: "var(--overlay)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }} onClick={() => setNovo(null)}>
           <div style={{ background: "var(--p-card)", borderRadius: 10, padding: "26px 22px", maxWidth: 520, width: "100%" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <h2 style={{ fontSize: 21, fontWeight: 700, margin: "0 0 8px", color: "var(--p-text)" }}>Novo contrato</h2>
+            <h2 style={{ fontSize: 21, fontWeight: 600, margin: "0 0 8px", color: "var(--p-text)" }}>Novo contrato</h2>
             <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 14px" }}>
               <b>Gerar contrato</b>: o portal monta o contrato com os dados que já tem do membro e abre em revisão para a equipe completar e enviar.{" "}
               <b>Enviar formulário</b>: o membro recebe o link no WhatsApp e preenche os próprios dados.</p>
@@ -410,12 +410,12 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
   );
   return (
     <div style={{ ...ui.cartao, padding: "18px 16px" }}>
-      <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 4 }}>Dados do contrato{renov ? " · renovação" : ""}</div>
+      <div style={{ fontWeight: 600, fontSize: 17, marginBottom: 4 }}>Dados do contrato{renov ? " · renovação" : ""}</div>
       <div style={{ fontSize: 13, color: "var(--p-muted)", marginBottom: 12 }}>
         {renov ? "Preenchido com o que estava no contrato assinado. Confira, complete o que faltar e clique em Salvar." : "Confira e ajuste os dados e clique em Salvar: o texto do contrato é refeito com eles."}
       </div>
       <div style={{ marginBottom: 14 }}>
-        <div style={{ fontWeight: 700, marginBottom: 6 }}>Observações</div>
+        <div style={{ fontWeight: 600, marginBottom: 6 }}>Observações</div>
         <textarea style={{ ...ui.input, minHeight: 80, fontFamily: "inherit", lineHeight: 1.5 }} value={obs} onChange={(e) => setObs(e.target.value)}
           placeholder="Anotações da equipe sobre este contrato (condição especial, combinado com o membro, pendência). Não aparece no texto do contrato." />
       </div>
@@ -425,7 +425,7 @@ function DadosContrato({ c, onSalvo, setMsg, onSujo }: { c: Contrato; onSalvo: (
       </label>
       {socio && <Pessoa p={p2} onChange={setP2} titulo="2º participante" />}
       <div style={{ ...ui.cartao, padding: "16px 18px" }}>
-        <div style={{ fontWeight: 700, marginBottom: 8 }}>Forma de pagamento</div>
+        <div style={{ fontWeight: 600, marginBottom: 8 }}>Forma de pagamento</div>
         {(renov ? PAG_RENOV : PAG_NOVO).map(([v, t]) => (
           <label key={v} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", cursor: "pointer" }}>
             <input type="radio" name={`pg-${c.id}`} checked={pagamento === v} onChange={() => setPagamento(v)} style={{ width: 18, height: 18 }} /> {t}
@@ -583,14 +583,14 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
           {c.status !== "aguardando_formulario" && <Vigencia c={c} grande />}
           {ass.length > 0 && (
             <div style={{ ...ui.cartao, padding: "14px 16px" }}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>Assinaturas</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>Assinaturas</div>
               {ass.map((a, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderTop: i ? "1px solid var(--p-line)" : "none", flexWrap: "wrap" }}>
                   <div style={{ flex: "1 1 200px" }}>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{a.nome}</div>
                     <div style={{ fontSize: 12, color: "var(--p-muted)" }}>{a.papel}</div>
                   </div>
-                  <div style={{ fontSize: 13, fontWeight: 650, color: a.assinado_em ? "var(--p-accent-text)" : a.recusado_em ? "var(--p-danger)" : "var(--p-warn)" }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: a.assinado_em ? "var(--p-accent-text)" : a.recusado_em ? "var(--p-danger)" : "var(--p-warn)" }}>
                     {a.assinado_em ? `✓ Assinou em ${dataBR(a.assinado_em, true)}` : a.recusado_em ? "Recusou" : a.aviso ? `Aguardando · ${a.aviso}` : a.avisado ? "Aguardando · link enviado (WhatsApp e e-mail)" : a.email ? "Aguardando · link enviado por e-mail" : "Aguardando · sem WhatsApp, copie o link"}
                   </div>
                   {!a.assinado_em && a.link && <button style={ui.botaoSecundario} onClick={() => onCopiar(a.link!)}>Copiar link</button>}
@@ -700,7 +700,7 @@ const CSS_TC = `
 .tc-barra{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);border-bottom:1px solid var(--p-line);background:var(--p-card);box-shadow:none;flex-wrap:wrap}
 .tc-voltar{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:19px;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
 .tc-voltar:hover,.tc-mais:hover{background:var(--p-card2)}
-.tc-nome{font-size:19px;font-weight:750;letter-spacing:-.015em;color:var(--p-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-nome{font-size:19px;font-weight:600;letter-spacing:-.015em;color:var(--p-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tc-empresa{font-size:13px;color:var(--p-muted)}
 .tc-acoes{display:flex;align-items:center;gap:10px;margin-left:auto}
 .tc-mais{width:40px;height:40px;border-radius:50%;border:1px solid var(--p-line2);background:var(--p-card);color:var(--p-text);font-size:20px;line-height:1;cursor:pointer}

@@ -53,3 +53,6 @@ grant select, insert on public.ia_creditos to service_role;
 insert into public.ia_creditos (tipo, valor_usd, momento, obs)
 select 'saldo', 5.68, '2026-12-15T10:41:00Z', 'Saldo do console da Anthropic informado pelo Rodrigo (15/12, 07h41)'
 where not exists (select 1 from public.ia_creditos);
+
+-- O vigia grava o último aviso enviado (upsert precisa de insert).
+grant insert on public.portal_config to service_role;

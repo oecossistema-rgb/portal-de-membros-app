@@ -10,7 +10,8 @@ import { Barra3D, Cartao3D, Indicador, GRADE_MC, Rosca3D } from "./VisaoGeralAdm
 type Aba = "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "sistema";
 type Pendencia = { nivel: "erro" | "atencao" | "acao"; tipo?: string; id?: string; aba?: string; titulo: string; quem?: string; desde?: string; detalhe?: string; como?: string };
 type Alerta = { chave: string; nivel: "erro" | "atencao"; titulo: string; detalhe: string | null; como_resolver: string | null; aba: string | null; primeira_vez: string };
-type Vigia = { verificado_em: string | null; resultado: { whatsapp?: { conectado: boolean }; autentique?: { ok: boolean } } | null };
+type IaSaldo = { saldo?: number; fonte?: "anthropic" | "portal"; base_valor?: number; base_em?: string; recargas?: number; gasto_desde_base?: number; hoje?: number; media_dia?: number; dias_restantes?: number | null; nivel?: string; sonda?: { ok: boolean; sem_credito?: boolean }; erro?: string };
+type Vigia = { verificado_em: string | null; resultado: { whatsapp?: { conectado: boolean }; autentique?: { ok: boolean }; ia_saldo?: IaSaldo } | null };
 type Rotina = { nome: string; agenda: string; ativa: boolean; ultima: string | null; execucoes_24h: number; falhas_24h: number; funcoes: number };
 type Custo = { chamadas: number; entrada: number; saida: number; custo_usd: number };
 type Sistema = { rotinas: Rotina[]; chamadas_6h: { ok: number; erro: number }; ia_mes: { resumos: number; oportunidades: number }; ia_custo?: { mes: Custo; hoje: Custo; desde: string | null; desde_saldo?: Custo; saldo?: { saldo_inicial: number; em: string; gasto_mes_console: number } | null }; autentique_mes: number; alertas_resolvidos_30d: number };
@@ -171,19 +172,24 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
               {(() => {
                 const c = sis.ia_custo;
                 const linha = (r: string, v: string, cor?: string) => <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, marginTop: 6 }}><span style={{ color: "var(--p-text2)" }}>{r}</span><b style={{ color: cor }}>{v}</b></div>;
-                const usd = (n?: number) => `US$ ${(n ?? 0).toFixed(2)}`;
-                const sd = c?.saldo;
-                const gastoDesde = c?.desde_saldo?.custo_usd ?? 0;
-                const saldo = sd ? sd.saldo_inicial - gastoDesde : null;
+                const usd = (n?: number) => `US$ ${(n ?? 0).toFixed(2).replace(".", ",")}`;
+                // Saldo da IA (15/12/2026): calculado pelo vigia a partir do último saldo registrado + recargas − gasto.
+                const ia = vigia?.resultado?.ia_saldo;
+                const saldo = ia?.saldo;
+                const cor = ia?.sonda?.sem_credito ? VERMELHO : saldo == null ? undefined : saldo < 10 ? VERMELHO : saldo < 20 ? LARANJA : VERDE;
                 return <>
-                  {saldo !== null && linha("IA: saldo estimado de créditos", usd(saldo), saldo < 3 ? VERMELHO : saldo < 5 ? LARANJA : VERDE)}
-                  {sd && linha("IA: gasto do portal desde o saldo de partida", usd(gastoDesde))}
-                  {linha("IA: gasto do portal hoje", usd(c?.hoje.custo_usd))}
-                  {linha("IA: usos no mês (tokens)", `${c?.mes.chamadas ?? 0} (${mil((c?.mes.entrada ?? 0) + (c?.mes.saida ?? 0))})`)}
+                  {ia?.sonda?.sem_credito && <div style={{ ...ui.erro, marginBottom: 8 }}>A IA está parada: a Anthropic recusou por falta de crédito.</div>}
+                  {linha("IA: saldo estimado de créditos", saldo == null ? "sem dados" : usd(saldo), cor)}
+                  {saldo != null && <Barra3D pct={Math.min(100, (saldo / 50) * 100)} cor={cor || VERDE} />}
+                  {ia?.dias_restantes != null && linha("IA: dura no ritmo atual", `cerca de ${ia.dias_restantes} dia${ia.dias_restantes === 1 ? "" : "s"} (${usd(ia.media_dia)}/dia)`)}
+                  {linha("IA: gasto hoje", usd(ia?.hoje ?? c?.hoje.custo_usd))}
+                  {linha("IA: usos do portal no mês (tokens)", `${c?.mes.chamadas ?? 0} (${mil((c?.mes.entrada ?? 0) + (c?.mes.saida ?? 0))})`)}
                   <div style={{ fontSize: 12, color: "var(--p-muted)", marginTop: 4 }}>
-                    {sd ? `Em teste: partiu de ${usd(sd.saldo_inicial)} no console em ${dataBR(sd.em)} (com ${usd(sd.gasto_mes_console)} já gastos no mês). ` : ""}
-                    Cada uso é contado pelos tokens que a própria Anthropic devolve, vezes o preço oficial. Só a chave do portal entra (Kommo e Make usam outras chaves); para conferir, compare com o console.
+                    {ia?.base_em ? `Partiu de ${usd(ia.base_valor)} em ${dataBR(ia.base_em)}${ia.recargas ? `, mais ${usd(ia.recargas)} de recargas` : ""}, menos ${usd(ia.gasto_desde_base)} gastos. ` : ""}
+                    {ia?.fonte === "anthropic" ? "Gasto lido direto da Anthropic (toda a conta)." : "Gasto contado só pelo que o portal usa: falta a chave de administrador da Anthropic para incluir o resto da conta."}
+                    {" "}Alertas em US$ 20, 10 e 5, no portal e no WhatsApp dos sócios.
                   </div>
+                  <RegistrarCredito onFeito={carregar} />
                 </>;
               })()}
             </div>
@@ -191,5 +197,35 @@ export function PainelAdmin({ onIr }: { onIr: (a: Aba) => void }) {
         </Cartao3D>
       </div>
     </main>
+  );
+}
+
+// Registrar o saldo que aparece no console da Anthropic ou uma recarga comprada (15/12/2026).
+function RegistrarCredito({ onFeito }: { onFeito: () => Promise<void> }) {
+  const [aberto, setAberto] = useState(false);
+  const [tipo, setTipo] = useState<"recarga" | "saldo">("recarga");
+  const [valor, setValor] = useState("");
+  const [msg, setMsg] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function salvar() {
+    const v = Number(valor.replace(",", "."));
+    if (!(v >= 0)) return setMsg("Informe o valor em dólares.");
+    setSalvando(true); setMsg("");
+    const { error } = await supabase.functions.invoke("vigia", { body: { acao: "ia_registrar", tipo, valor: v } });
+    setSalvando(false);
+    if (error) return setMsg("Não foi possível registrar.");
+    setValor(""); setAberto(false); await onFeito();
+  }
+  if (!aberto) return <button style={{ ...ui.botaoLinha, marginTop: 10 }} onClick={() => setAberto(true)}>Registrar recarga ou saldo</button>;
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+      <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} value={tipo} onChange={(e) => setTipo(e.target.value as "recarga" | "saldo")}>
+        <option value="recarga">Comprei créditos (recarga)</option><option value="saldo">Saldo que aparece no console</option>
+      </select>
+      <input style={{ ...ui.input, width: 120, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} inputMode="decimal" placeholder="US$" value={valor} onChange={(e) => setValor(e.target.value)} />
+      <button style={ui.botao} disabled={salvando} onClick={salvar}>{salvando ? "Salvando…" : "Registrar"}</button>
+      <button style={ui.botaoGhost} onClick={() => setAberto(false)}>Cancelar</button>
+      {msg && <span style={{ fontSize: 12.5, color: "var(--danger)" }}>{msg}</span>}
+    </div>
   );
 }

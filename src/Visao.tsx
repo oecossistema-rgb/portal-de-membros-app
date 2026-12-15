@@ -586,19 +586,21 @@ function PesquisasPendentes({ onIr, membroId }: { onIr: (id: string) => void; me
   if (!lista.length) return null;
   const dia = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
   return (
-    <section className="pv-card" style={{ padding: 0 }}>
-      <div style={{ padding: "12px 20px", borderBottom: "1px solid var(--border)", fontSize: 12, lineHeight: "16px", fontWeight: 500, color: "var(--text-secondary)" }}>
+    // Destaque em verde (Rodrigo, 14/12/2026): é a ação mais importante da página enquanto houver pesquisa aberta.
+    <section className="pv-card" style={{ padding: 0, overflow: "hidden", borderColor: "var(--accent)", borderLeft: "4px solid var(--accent)", background: "color-mix(in srgb, var(--accent) 7%, var(--surface-card))" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 20px", borderBottom: "1px solid color-mix(in srgb, var(--accent) 30%, transparent)", fontSize: 13, lineHeight: "20px", fontWeight: 600, color: "var(--accent-text)" }}>
+        <span style={{ width: 8, height: 8, borderRadius: 4, background: "var(--accent)", flex: "none" }} />
         {lista.length === 1 ? "Pesquisa esperando sua resposta" : `${lista.length} pesquisas esperando sua resposta`}
       </div>
       {lista.map((p, i) => (
-        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", minHeight: "var(--row-height)", padding: "10px 20px", borderTop: i ? "1px solid var(--border)" : 0 }}>
+        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", minHeight: "var(--row-height)", padding: "10px 20px", borderTop: i ? "1px solid color-mix(in srgb, var(--accent) 30%, transparent)" : 0 }}>
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-            <div style={{ fontSize: 15, lineHeight: "22px", fontWeight: 600, color: "var(--text-primary)" }}>{p.titulo}{p.status === "teste" ? " · teste" : ""}</div>
+            <div style={{ fontSize: 16, lineHeight: "24px", fontWeight: 600, color: "var(--text-primary)" }}>{p.titulo}{p.status === "teste" ? " · teste" : ""}</div>
             <div style={{ fontSize: 13, lineHeight: "20px", color: "var(--text-secondary)" }}>
               {[`${p.perguntas} pergunta${p.perguntas === 1 ? "" : "s"}`, p.anonima ? "anônima" : null, p.prazo ? `responda até ${dia(p.prazo)}` : null].filter(Boolean).join(" · ")}
             </div>
           </div>
-          <button className="pv-btn2" disabled={!!membroId} title={membroId ? "Só o membro responde" : undefined} onClick={() => { onIr("pesquisas"); pedirAbrir(`pesquisas/${p.id.slice(0, 8)}`); }}>Responder</button>
+          <button className="pv-btn" disabled={!!membroId} title={membroId ? "Só o membro responde" : undefined} onClick={() => { onIr("pesquisas"); pedirAbrir(`pesquisas/${p.id.slice(0, 8)}`); }}>Responder</button>
         </div>
       ))}
     </section>

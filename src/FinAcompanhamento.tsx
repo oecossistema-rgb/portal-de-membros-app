@@ -10,10 +10,11 @@ type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta
 type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade"; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
 type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null };
 type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
-type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string } | null;
+type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string;
+  condicao_especial?: { existe?: boolean; nome?: string; clausula?: string; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; valor_avista?: number } | null } | null;
 type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
   encerrada_em: string | null; obs: string | null; situacao: Sit; dias_atraso: number; proximo: string | null; total_plano: number; pago: number; em_atraso: number;
-  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[]; contrato?: { status: string; vigencia_inicio: string | null; assinado_em: string | null; plano: Plano } | null };
+  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[]; contrato?: { status: string; vigencia_inicio: string | null; vigencia_fim?: string | null; assinado_em: string | null; plano: Plano } | null; condicao?: "padrao" | "especial" | null };
 type Aberto = { tipo: "recusado" | "aguardando"; metodo: string | null; oferta: string | null; desde: string; ultima: string; tentativas: number };
 type Pend = { sem_membro: { id: number; oferta: string | null; valor: number; pago_em: string; metodo: string | null }[]; sem_dados: { id: string; nome: string; abertas: number }[];
   ligadas_manual: { id: number; oferta: string | null; valor: number; pago_em: string; membro: string | null; nao_membro: boolean }[] };
@@ -54,7 +55,15 @@ const CSS = `
 .fa-mes b{font-size:16px;font-weight:600;min-width:170px;text-align:center}
 .fa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
 .fa-sec-tit{font-size:13px;font-weight:600;color:var(--text-primary);margin:2px 0 -4px}.fa-sec-tit span{font-weight:400;color:var(--text-secondary)}
-.fa-kpis-c{margin-bottom:0;gap:12px}.fa-kpis-c .fa-kpi{padding:12px 16px}.fa-kpis-c .fa-kpi small{margin-bottom:4px}.fa-kpis-c .fa-kpi b{font-size:20px;line-height:28px}.fa-kpis-c .fa-kpi span{margin-top:2px}
+.fa-kpis-c{margin-bottom:0;gap:12px}.fa-kpis-c .fa-kpi{padding:12px 16px}.fa-kpis-c .fa-kpi small{margin-bottom:4px}.fa-kpis-c .fa-kpi b{font-size:20px;line-height:28px}.fa-kpis-c .fa-kpi{min-width:0}.fa-kpis-c .fa-kpi span{margin-top:2px}
+.fa-neg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0}.fa-neg-t{font-size:13px;font-weight:600;color:var(--text-primary);margin-right:4px}.fa-neg-t small{font-weight:400;color:var(--text-secondary);font-size:13px}
+.fa-pill{display:inline-flex;align-items:center;background:var(--accent);color:var(--text-on-accent);border-radius:var(--radius-pill);padding:3px 12px;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fa-ok{margin-left:8px;font-size:12px;font-weight:500;color:var(--accent-text)}
+.fa-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 -4px}.fa-cab .fa-sec-tit{margin:0}
+.fa-seg{display:inline-flex;padding:2px;gap:2px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--bg-page);margin-left:auto}
+.fa-seg button{border:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;font-weight:500;padding:3px 12px;border-radius:var(--radius-pill);cursor:pointer}
+.fa-seg button.on{background:var(--accent);color:var(--text-on-accent)}.fa-seg button:disabled{cursor:default}
+.fa-outro{display:block;font-size:12px;color:var(--accent-text);margin-top:2px;font-variant-numeric:tabular-nums}
 .fa-clic{cursor:pointer;transition:border-color .15s}.fa-clic:hover,.fa-clic:focus-visible{border-color:var(--accent, var(--primary))}
 .fa-kpi{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad, 20px)}
 .fa-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
@@ -225,13 +234,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
-        {(() => { const k = c.contrato; const pc = k?.plano || null; return (<>
-        <div className="fa-sec-tit">Contrato{k ? <span> · {k.status === "assinado" ? `assinado${k.assinado_em ? ` em ${dt(k.assinado_em)}` : ""}` : k.status}{k.vigencia_inicio ? ` · início ${dt(k.vigencia_inicio)}` : ""} · valores lidos do PDF do contrato</span> : <span> · nenhum contrato no portal</span>}</div>
-        <div className="fa-kpis fa-kpis-c">
-          <div className="fa-kpi"><small>Total do contrato</small><b>{totalContrato(pc) ? brl(totalContrato(pc)) : "—"}</b></div>
-          <div className="fa-kpi"><small>Adesão</small><b>{pc?.valor_adesao ? brl(pc.valor_adesao) : "—"}</b>{!!pc?.adesao_parcelas && pc.adesao_parcelas > 1 && <span>em {pc.adesao_parcelas}x</span>}</div>
-          <div className="fa-kpi"><small>Mensalidade</small><b>{pc?.valor_mensalidade ? brl(pc.valor_mensalidade) : "—"}</b>{!!pc?.numero_mensalidades && <span>{pc.numero_mensalidades} mensalidades</span>}</div>
-        </div></>); })()}
+        <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} />
         {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
         <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Greenn e recebimentos"}</div>
         <div className="fa-kpis fa-kpis-c">
@@ -545,4 +548,33 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
       </div>
     </div>
   );
+}
+
+const dtc = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
+function BlocoContrato({ c }: { c: Cob; podeEditar: boolean; onMudou: () => Promise<void> }) {
+  const k = c.contrato; const pc = k?.plano || null; const esp = pc?.condicao_especial?.existe ? pc.condicao_especial : null;
+  const pad = { adesao: Number(pc?.valor_adesao || 0), mens: Number(pc?.valor_mensalidade || 0), n: Number(pc?.numero_mensalidades || 0), total: totalContrato(pc) };
+  const neg = esp ? { adesao: Number(esp.valor_adesao || 0), mens: Number(esp.valor_mensalidade || 0), n: Number(esp.numero_mensalidades || 0), total: 0 } : null;
+  if (neg) neg.total = neg.adesao + neg.mens * neg.n;
+  const mensG = [...c.parcelas].reverse().find((p) => p.tipo === "mensalidade")?.valor;
+  const bate = (m?: number) => !!m && !!mensG && Math.abs(Number(m) - Number(mensG)) < 1;
+  const meses = k?.vigencia_fim ? Math.max(0, Math.round((new Date(k.vigencia_fim).getTime() - Date.now()) / (30.44 * 864e5))) : null;
+  const ok = <span className="fa-ok" title="Mensalidade igual à da Greenn">✓ Greenn</span>;
+  return (<>
+    <div className="fa-sec-tit">Contrato <span>{k ? (k.status === "assinado" ? `assinado ${dtc(k.assinado_em)}` : k.status) : "sem contrato"}</span>{bate(pad.mens) && ok}</div>
+    <div className="fa-kpis fa-kpis-c">
+      <div className="fa-kpi"><small>Total</small><b>{pad.total ? brl(pad.total) : "—"}</b></div>
+      <div className="fa-kpi"><small>Adesão</small><b>{pad.adesao ? brl(pad.adesao) : "—"}</b></div>
+      <div className="fa-kpi"><small>Mensalidade{pad.n ? ` · ${pad.n}x` : ""}</small><b>{pad.mens ? brl(pad.mens) : "—"}</b></div>
+      <div className="fa-kpi"><small>Vigência</small><b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}</span>}</div>
+    </div>
+    {neg && <div className="fa-neg">
+      <span className="fa-neg-t">Negociado{esp?.clausula ? <small> · cláusula {esp.clausula}</small> : null}</span>
+      {!!neg.total && <span className="fa-pill">Total {brl(neg.total)}</span>}
+      {!!neg.adesao && <span className="fa-pill">Adesão {brl(neg.adesao)}</span>}
+      {!!neg.mens && <span className="fa-pill">{neg.n ? `${neg.n}x ` : ""}{brl(neg.mens)}</span>}
+      {!!esp?.valor_avista && <span className="fa-pill">À vista {brl(neg.adesao + Number(esp.valor_avista))}</span>}
+      {bate(neg.mens) && ok}
+    </div>}
+  </>);
 }

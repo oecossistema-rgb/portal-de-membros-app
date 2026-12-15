@@ -197,6 +197,19 @@ export function AdminPesquisas() {
     window.location.hash = `pesquisas/${p.id.slice(0, 8)}`;
     window.location.reload();
   }
+  // Excluir em qualquer situação (14/12/2026): some a pesquisa, as respostas, os arquivos dos membros e os avisos do sino.
+  async function excluir(p: Pesquisa & { respostas?: number }) {
+    const resp = p.status === "rascunho" ? "" : ` As ${p.respostas || 0} resposta(s) e os arquivos enviados também serão apagados.`;
+    if (!(await confirmar(`Excluir "${p.titulo}"?${resp} Essa ação não pode ser desfeita. Se quiser guardar as respostas, use "Baixar respostas" antes.`, { ok: "Excluir", perigo: true }))) return;
+    setMsg(""); setOk("");
+    const { data: arqs } = await supabase.storage.from("pesquisa-arquivos").list(p.id, { limit: 1000 });
+    if (arqs?.length) await supabase.storage.from("pesquisa-arquivos").remove(arqs.map((a) => `${p.id}/${a.name}`));
+    const { data } = await supabase.rpc("excluir_pesquisa", { p_id: p.id });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) setMsg(r?.erro || "Não foi possível excluir a pesquisa.");
+    else setOk("Pesquisa excluída.");
+    carregar();
+  }
   async function apagarTeste(p: Pesquisa) {
     if (!(await confirmar(`Apagar o teste de "${p.titulo}"? As respostas e os arquivos do teste somem e a pesquisa volta a ser rascunho, pronta para editar ou publicar.`, { ok: "Apagar teste" }))) return;
     setMsg(""); setOk("");
@@ -243,7 +256,7 @@ export function AdminPesquisas() {
       {ok && <div style={{ ...ui.ok, marginTop: 14 }}>{ok}</div>}
       {msg && <div style={{ ...ui.erro, marginTop: 14 }}>{msg}</div>}
       {lista.length === 0 ? <div style={{ ...ui.aviso, marginTop: 16 }}>Nenhuma pesquisa ainda.</div> : (
-      <div className="dl" style={{ marginTop: 16, ["--dl-cols" as string]: "minmax(0,1fr) 200px 180px 170px" }}>
+      <div className="dl" style={{ marginTop: 16, ["--dl-cols" as string]: "minmax(0,1fr) 150px 190px 280px" }}>
         <div className="dl-cab"><span>Pesquisa</span><span>Respostas</span><span>Situação</span><span /></div>
         {lista.map((p) => {
           const pct = p.total ? Math.round((p.responderam / p.total) * 100) : 0;
@@ -259,6 +272,7 @@ export function AdminPesquisas() {
               <div className="dl-st"><Etiqueta cor={st[1]}>{st[0]}</Etiqueta></div>
               <div className="dl-acoes">
                 {p.status === "rascunho" ? <button style={ui.botaoLinha} onClick={() => editar(p)}>Editar</button> : p.status === "teste" ? <button style={ui.botaoLinha} onClick={() => responderTeste(p)}>Responder teste</button> : <button style={ui.botaoLinha} onClick={() => setVendo(p)}>Ver resultados</button>}
+                <button style={{ ...ui.botaoLinha, color: "var(--danger)" }} onClick={() => excluir(p)}>Excluir</button>
                 <MaisAcoes pequeno itens={[
                   ...(p.status === "rascunho" ? [{ t: "Testar (só eu recebo)", f: () => testar(p) }] : []),
                   ...(p.status === "teste" ? [{ t: "Ver resultado do teste", f: () => setVendo(p) }, { t: "Apagar teste e voltar a rascunho", f: () => apagarTeste(p) }] : []),
@@ -268,7 +282,6 @@ export function AdminPesquisas() {
                     { t: "Copiar mensagem para o WhatsApp", f: () => copiar(mensagemDe(p), "Mensagem copiada, com o link. É só colar no WhatsApp.") },
                   ] : []),
                   ...(p.status === "publicada" ? [{ t: "Encerrar", f: () => pedir(`Encerrar "${p.titulo}"? Ninguém mais consegue responder.`, "Encerrar", () => acao(p, "encerrar")) }] : []),
-                  ...(p.status === "rascunho" ? [{ t: "Apagar", f: () => pedir(`Apagar "${p.titulo}"? Essa ação não pode ser desfeita.`, "Apagar", () => acao(p, "apagar"), true), perigo: true }] : []),
                 ]} />
               </div>
             </div>

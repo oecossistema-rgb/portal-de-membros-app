@@ -109,9 +109,12 @@ Deno.serve(async (req) => {
       }
       // Detalhe das vendas do Master Business: comprador (só para achar o membro; nada pessoal é guardado),
       // assinatura e número da cobrança. Respeita o limite de 100 chamadas por minuto da Greenn.
-      const pend = await sql`select id from public.greenn_vendas where produto ilike '%master business%'
-        and (detalhado_em is null or (status not in ('paid','paid_externally','refunded') and detalhado_em < now() - interval '20 hours'))
-        order by criado_em desc nulls last limit 120`;
+      // 15/12/2026: as ofertas de cada membro ("ECOSSISTEMA MASTER BUSINESS - Fulano") ficam em produtos que a lista
+      // /products não traz (produto vazio). Por isso a venda também entra pelo nome da oferta.
+      const pend = await sql`select v.id from public.greenn_vendas v left join public.greenn_ofertas o on o.id = v.offer_id
+        where (v.produto ilike '%master business%' or (o.nome ilike '%master business%' and o.nome !~* '(hospedagem|imers|simula)'))
+          and (v.detalhado_em is null or (v.status not in ('paid','paid_externally','refunded') and v.detalhado_em < now() - interval '20 hours'))
+        order by (v.status in ('paid','paid_externally')) desc, v.criado_em desc nulls last limit 150`;
       let nDet = 0, nLig = 0;
       for (const x of pend) {
         if (Date.now() - inicio > 120_000) break;
@@ -125,8 +128,9 @@ Deno.serve(async (req) => {
         nDet++; if (m?.membro) nLig++;
       }
       const [lig] = await sql`select private.ligar_vendas_greenn() as n`;
+      const [esp] = await sql`select private.financeiro_espelhar() as n`;
       const [cob] = await sql`select private.atualizar_cobrancas() as n`;
-      const resumo = { produtos: Object.keys(produtos).length, ofertas: nOf, vendas: nV, paginas, status, vendas_detalhadas: nDet, ligadas_pelo_comprador: nLig, vendas_ligadas_agora: lig.n, cobrancas_recalculadas: cob.n, segundos: Math.round((Date.now() - inicio) / 1000) };
+      const resumo = { produtos: Object.keys(produtos).length, ofertas: nOf, vendas: nV, paginas, status, vendas_detalhadas: nDet, ligadas_pelo_comprador: nLig, vendas_ligadas_agora: lig.n, acompanhamentos_espelhados: esp.n, cobrancas_recalculadas: cob.n, segundos: Math.round((Date.now() - inicio) / 1000) };
       await sql`insert into public.greenn_sincronizacao (acao, resultado) values ('sincronizar', ${sql.json(resumo)})`;
       return json({ ok: true, ...resumo });
     }

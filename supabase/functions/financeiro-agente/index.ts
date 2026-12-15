@@ -22,12 +22,19 @@ Regras de resposta:
 - Ao explicar, diga a regra por trás do número (ex.: juros do cartão não contam; patrocínio quita cobrança manual).
 - Ações: só sugira o que a equipe faz no portal (Registrar recebimento, Editar informações, Cobrança manual, Enviar link de pagamento, ligar venda sem vínculo, revisar contrato). Nunca diga que você enviou mensagem a membro.`;
 
+// Sem raciocínio longo escondido: a resposta tem de caber no limite de tokens (o modelo pensa por padrão).
 async function ia(body: Record<string, unknown>) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const chamar = (extra: Record<string, unknown>) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO, ...body }),
+    body: JSON.stringify({ model: MODELO, ...body, ...extra }),
   });
+  let r = await chamar({ thinking: { type: "disabled" } });
+  if (r.status === 400) {
+    const t = await r.text();
+    if (!/thinking/i.test(t)) throw new Error(`ia_400: ${t.slice(0, 200)}`);
+    r = await chamar({ thinking: { type: "enabled", budget_tokens: 1024 }, max_tokens: Number(body.max_tokens || 4000) + 1024 });
+  }
   if (!r.ok) throw new Error(`ia_${r.status}: ${(await r.text()).slice(0, 200)}`);
   return await r.json() as { content: { type: string; text?: string; input?: unknown }[] };
 }

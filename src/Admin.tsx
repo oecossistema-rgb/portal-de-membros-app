@@ -1,4 +1,5 @@
 import { AdminPesquisas } from "./Pesquisas";
+import Chamados from "./Chamados";
 import { confirmar } from "./confirmar";
 import { useLembrar } from "./lembrar";
 import { AdminIndicacoes } from "./Indicacoes";
@@ -22,7 +23,7 @@ import { AdminAcessos } from "./Acessos";
 import { AdminAcompanhamento } from "./Acompanhamento";
 import { Abas, Cabecalho, MaisAcoes, AcaoTopo, Etiqueta } from "./Cabecalho";
 
-type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda";
+type Aba = "visao" | "membros" | "eventos" | "presencas" | "conteudo" | "contratos" | "indicacoes" | "pesquisas" | "whatsapp" | "sistema" | "acessos" | "acompanhamento" | "financeiro" | "ajuda" | "chamados";
 
 type Membro = {
   id: string;
@@ -99,6 +100,7 @@ export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto
   ] },
   { grupo: "Gestão de membros", icone: "pessoas", itens: [
     { aba: "membros", titulo: "Cadastro de membros", descricao: "Quem tem acesso ao portal, perfis, onboarding e oportunidades de cada membro." },
+    { aba: "chamados", titulo: "Chamados", descricao: "Tudo o que está em aberto com cada membro: quem cuida, até quando e o que já foi feito." },
     { aba: "contratos", titulo: "Contratos", descricao: "Formulário, revisão, assinatura, vigência e renovação dos contratos dos membros." },
     { aba: "acompanhamento", titulo: "Carteiras e reuniões", descricao: "Carteira de cada mentor, reuniões, resumos do Zoom e o termômetro de cada membro." },
   ] },
@@ -131,12 +133,14 @@ export const ABAS_ADMIN = MENU_ADMIN.flatMap((g) => g.itens.map((i) => i.aba));
 export function useContagensAdmin(ativo: boolean, gatilho: unknown) {
   const [problemas, setProblemas] = useState(0);
   const [naoLidas, setNaoLidas] = useState(0);
+  const [chamados, setChamados] = useState(0);
   useEffect(() => {
     if (!ativo) return;
+    supabase.from("chamados").select("id", { count: "exact", head: true }).neq("status", "resolvido").then(({ count }) => setChamados(count || 0));
     supabase.from("portal_alertas").select("chave", { count: "exact", head: true }).is("resolvido_em", null).then(({ count }) => setProblemas(count || 0));
     supabase.from("wa_mensagens").select("id", { count: "exact", head: true }).eq("direcao", "entrada").eq("lida", false).then(({ count }) => setNaoLidas(count || 0));
   }, [ativo, gatilho]);
-  return { problemas, naoLidas };
+  return { problemas, naoLidas, chamados };
 }
 
 export default function Admin({ aba, onAba, onSolicitacoes }: { aba: Aba; onAba: (a: Aba) => void; onSolicitacoes?: () => void }) {
@@ -157,6 +161,7 @@ export default function Admin({ aba, onAba, onSolicitacoes }: { aba: Aba; onAba:
       {aba === "contratos" && <AdminContratos />}
       {aba === "indicacoes" && <AdminIndicacoes />}
       {aba === "pesquisas" && <AdminPesquisas />}
+      {aba === "chamados" && <Chamados />}
       {aba === "whatsapp" && <AdminWhatsApp onVerPerfil={(id) => { pedirAbrir(`membros/${id}`); onAba("membros"); }} />}
       {aba === "acessos" && <AdminAcessos />}
       {aba === "acompanhamento" && <AdminAcompanhamento />}

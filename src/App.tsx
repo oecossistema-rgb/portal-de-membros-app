@@ -1060,7 +1060,7 @@ function PortalConteudo({ membro, onSair }) {
           itens: [
             ...g.itens.map((it) => ({
               id: `admin:${it.aba}`, titulo: it.titulo, icone: g.icone,
-              ...(it.aba === "visao" ? { badge: solicitacoesAbertas } : it.aba === "whatsapp" ? { badge: contagens.naoLidas, badgeCor: "var(--success)" } : it.aba === "sistema" ? { badge: contagens.problemas, badgeCor: "var(--p-danger)" } : {}),
+              ...(it.aba === "visao" ? { badge: solicitacoesAbertas } : it.aba === "whatsapp" ? { badge: contagens.naoLidas, badgeCor: "var(--success)" } : it.aba === "chamados" ? { badge: contagens.chamados } : it.aba === "sistema" ? { badge: contagens.problemas, badgeCor: "var(--p-danger)" } : {}),
             })),
             ...(g.grupo === "Configurações" ? [{ id: "vercomo", titulo: "Ver como membro", icone: "olho" as const }] : []),
           ],

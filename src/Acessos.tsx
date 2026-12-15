@@ -19,7 +19,7 @@ export const AREAS: { id: string; nome: string }[] = [
   { id: "conversas", nome: "Conversas (WhatsApp)" }, { id: "disparos", nome: "Disparos" }, { id: "indicacoes", nome: "Indicações" },
   { id: "cashback_valores", nome: "Cashback (valores)" }, { id: "financeiro", nome: "Financeiro (cobranças)" }, { id: "ofertas", nome: "Ofertas" }, { id: "pesquisas", nome: "Pesquisas" },
   { id: "pedidos_ajuda", nome: "Pedidos de ajuda" }, { id: "eventos", nome: "Eventos e presenças" }, { id: "conteudo", nome: "Conteúdo" },
-  { id: "contratos", nome: "Contratos" }, { id: "acessos", nome: "Acessos da equipe" }, { id: "registro", nome: "Registro de atividades" },
+  { id: "contratos", nome: "Contratos" }, { id: "chamados", nome: "Chamados" }, { id: "acessos", nome: "Acessos da equipe" }, { id: "registro", nome: "Registro de atividades" },
 ];
 const TABELAS: Record<string, string> = {
   membros: "Membro", contratos: "Contrato", eventos: "Evento", ofertas: "Oferta", wa_disparos: "Disparo de WhatsApp", wa_modelos: "Modelo de mensagem",

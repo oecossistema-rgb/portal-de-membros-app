@@ -42,7 +42,7 @@ export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
   inadimplente: { t: "Inadimplente", cor: "var(--danger)", ajuda: "Parcela vencida há mais dias que o limite das regras." },
   conferir: { t: "A conferir", cor: "var(--accent-text)", ajuda: "Parece haver parcela em aberto, mas o combinado ainda não foi conferido pela equipe (pode ter sido pago por PIX ou boleto fora da Greenn)." },
   quitado: { t: "Quitado", cor: "var(--success)", ajuda: "Todas as parcelas pagas." },
-  sem_plano: { t: "Sem combinado", cor: "var(--text-secondary)", ajuda: "Ainda não tem parcelas cadastradas." },
+  sem_plano: { t: "Sem parcelas", cor: "var(--text-secondary)", ajuda: "Ainda não tem parcelas cadastradas." },
   encerrada: { t: "Encerrado", cor: "var(--text-secondary)", ajuda: "Acompanhamento encerrado." },
 };
 const ST_P: Record<StP, { t: string; cor: string }> = {
@@ -229,16 +229,16 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             <div style={{ marginTop: 6 }}><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && c.situacao !== "conferir" ? ` · ${c.dias_atraso} dia(s)` : ""}</Etiqueta></div>
           </div>
           <div className="fa-linha">
-            {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Ajustar combinado</button>}
+            {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Ajustar parcelas</button>}
             <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
             {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
         <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} />
         {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
-        <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Greenn e recebimentos"}</div>
+        <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Pagamentos"}</div>
         <div className="fa-kpis fa-kpis-c">
-          <div className="fa-kpi"><small>Total combinado</small><b>{brl(c.total_plano)}</b></div>
+          <div className="fa-kpi"><small>Total</small><b>{brl(c.total_plano)}</b></div>
           <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b>{(() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
           <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
@@ -248,7 +248,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
 
       <div className="fa-card">
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
-        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Ajustar combinado" para montar.</p> : (
+        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Ajustar parcelas" para montar.</p> : (
           <div style={{ overflowX: "auto" }}><table className="fa-tab">
             <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th className="dir fa-sec" title="O que ficou para a empresa, descontada a taxa da Greenn">Recebido líquido</th><th>Situação</th><th /></tr></thead>
             <tbody>{c.parcelas.map((p) => (
@@ -355,7 +355,7 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
       <style>{CSS}</style>
       <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Combinado de {c.nome}</h2>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Parcelas de {c.nome}</h2>
           <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
         </div>
         {p.observacao && <div style={{ ...ui.aviso, margin: 0 }}><b>Lido do contrato:</b> {p.observacao}</div>}
@@ -393,11 +393,11 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
             <span className="fa-nota">{linhas.length} parcela(s) · total <b style={{ color: "var(--text-primary)" }}>{brl(total)}</b></span>
           </div>
         </div>
-        <label style={ui.label}>Observação do combinado (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60, padding: "10px 12px" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: R$ 10.000 em permuta de brindes; mensalidade começa em janeiro." /></label>
+        <label style={ui.label}>Observação (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60, padding: "10px 12px" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: R$ 10.000 em permuta de brindes; mensalidade começa em janeiro." /></label>
         {msg && <div style={ui.erro}>{msg}</div>}
         <div className="fa-linha" style={{ justifyContent: "flex-end" }}>
           <button style={ui.botaoSecundario} onClick={onVoltar} disabled={salvando}>Cancelar</button>
-          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar combinado"}</button>
+          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar parcelas"}</button>
         </div>
         <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas. Depois de ajustado à mão, a sincronização da Greenn não remonta mais as parcelas deste membro.</p>
       </div>
@@ -421,7 +421,7 @@ function Adicionar({ ja, onVoltar, onCriado }: { ja: string[]; onVoltar: () => v
     <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 640 }}>
       <style>{CSS}</style>
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Adicionar acompanhamento</h2>
-      <p className="fa-nota">Para membros que pagam por boleto ou PIX, ou que têm contrato anterior ao portal. Depois de adicionar, monte o combinado.</p>
+      <p className="fa-nota">Para membros que pagam por boleto ou PIX, ou que têm contrato anterior ao portal. Depois de adicionar, monte as parcelas.</p>
       <select style={ui.input} value={sel} onChange={(e) => setSel(e.target.value)}><option value="">Escolha o membro…</option>{membros.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</option>)}</select>
       {msg && <div style={ui.erro}>{msg}</div>}
       <div className="fa-linha" style={{ justifyContent: "flex-end" }}><button style={ui.botaoSecundario} onClick={onVoltar}>Cancelar</button><button style={ui.botao} onClick={criar}>Adicionar</button></div>
@@ -463,7 +463,7 @@ function Vinculos({ pend, podeEditar, onMudou }: { pend: Pend | null; podeEditar
       </div>
       <div className="fa-card">
         <h3 style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 600 }}>Membros ativos sem nenhum dado</h3>
-        <p className="fa-nota" style={{ marginBottom: 10 }}>Nenhum pagamento na Greenn e nenhum combinado no portal. Se pagam por PIX, boleto do banco ou permuta, use "Adicionar acompanhamento". Se o pagamento está no nome de outra pessoa, ligue-o acima.</p>
+        <p className="fa-nota" style={{ marginBottom: 10 }}>Nenhum pagamento na Greenn e nenhuma parcela no portal. Se pagam por PIX, boleto do banco ou permuta, use "Adicionar acompanhamento". Se o pagamento está no nome de outra pessoa, ligue-o acima.</p>
         {!pend.sem_dados.length ? <p className="fa-nota">Nenhum.</p> : (
           <div className="fa-prev" style={{ gap: "6px 16px" }}>{pend.sem_dados.map((m) => <span key={m.id} style={{ color: "var(--text-primary)" }}>{m.nome}{m.abertas > 0 && <span className="fa-nota"> · cobrança da Greenn nunca paga</span>}</span>)}</div>)}
       </div>

@@ -444,7 +444,7 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
         </div>
       </section>
 
-      <PesquisasPendentes onIr={onIr} />
+      <PesquisasPendentes onIr={onIr} membroId={membroId} />
 
       <div className="pv-kpis">
         {/* Cada número abre as Oportunidades já filtradas naquele tipo. */}
@@ -577,11 +577,12 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
 // Pesquisas esperando a resposta do membro (Rodrigo, 14/12/2026): aparecem na Visão geral, logo abaixo do "Olá".
 // Tocar em "Responder" abre a pesquisa direto na primeira pergunta. Some quando não há pesquisa aberta para ele.
 type PesqPendente = { id: string; titulo: string; descricao: string | null; prazo: string | null; status: string; respondeu_em: string | null; perguntas: number; anonima: boolean };
-function PesquisasPendentes({ onIr }: { onIr: (id: string) => void }) {
+function PesquisasPendentes({ onIr, membroId }: { onIr: (id: string) => void; membroId?: string }) {
   const [lista, setLista] = useState<PesqPendente[]>([]);
   useEffect(() => {
-    supabase.rpc("minhas_pesquisas").then(({ data }) => setLista(((data as PesqPendente[]) || []).filter((p) => (p.status === "publicada" || p.status === "teste") && !p.respondeu_em)));
-  }, []);
+    // No "Ver como membro" a equipe vê as pesquisas do membro visto (só leitura).
+    (membroId ? supabase.rpc("pesquisas_do_membro", { p_membro: membroId }) : supabase.rpc("minhas_pesquisas")).then(({ data }) => setLista(((data as PesqPendente[]) || []).filter((p) => (p.status === "publicada" || p.status === "teste") && !p.respondeu_em)));
+  }, [membroId]);
   if (!lista.length) return null;
   const dia = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
   return (
@@ -597,7 +598,7 @@ function PesquisasPendentes({ onIr }: { onIr: (id: string) => void }) {
               {[`${p.perguntas} pergunta${p.perguntas === 1 ? "" : "s"}`, p.anonima ? "anônima" : null, p.prazo ? `responda até ${dia(p.prazo)}` : null].filter(Boolean).join(" · ")}
             </div>
           </div>
-          <button className="pv-btn2" onClick={() => { onIr("pesquisas"); pedirAbrir(`pesquisas/${p.id.slice(0, 8)}`); }}>Responder</button>
+          <button className="pv-btn2" disabled={!!membroId} title={membroId ? "Só o membro responde" : undefined} onClick={() => { onIr("pesquisas"); pedirAbrir(`pesquisas/${p.id.slice(0, 8)}`); }}>Responder</button>
         </div>
       ))}
     </section>

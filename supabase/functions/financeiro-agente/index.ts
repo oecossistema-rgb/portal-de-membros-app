@@ -29,12 +29,10 @@ async function ia(body: Record<string, unknown>) {
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODELO, ...body, ...extra }),
   });
-  let r = await chamar({ thinking: { type: "disabled" } });
-  if (r.status === 400) {
-    const t = await r.text();
-    if (!/thinking/i.test(t)) throw new Error(`ia_400: ${t.slice(0, 200)}`);
-    r = await chamar({ thinking: { type: "enabled", budget_tokens: 1024 }, max_tokens: Number(body.max_tokens || 4000) + 1024 });
-  }
+  // Este modelo só aceita raciocínio "adaptive": pede esforço baixo e deixa folga de tokens para a resposta.
+  const folga = Number(body.max_tokens || 4000) + 8000;
+  let r = await chamar({ thinking: { type: "adaptive" }, output_config: { effort: "low" }, max_tokens: folga });
+  if (r.status === 400) r = await chamar({ max_tokens: folga });
   if (!r.ok) throw new Error(`ia_${r.status}: ${(await r.text()).slice(0, 200)}`);
   return await r.json() as { content: { type: string; text?: string; input?: unknown }[] };
 }

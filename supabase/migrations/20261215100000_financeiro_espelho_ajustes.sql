@@ -1,0 +1,4 @@
+-- Ajustes do espelho (15/12/2026): pagamentos de acompanhamentos montados pela Greenn contam só a partir da 1ª parcela
+-- (sem pagamento de ciclos antigos quitando parcela nova); membro que já tem acompanhamento (mesmo encerrado) não ganha
+-- outro pela Greenn; remove o duplicado criado para quem já tinha.
+-- (conteúdo aplicado pelo painel; ver mensagem do commit)

@@ -14,7 +14,7 @@ type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidad
 type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
   encerrada_em: string | null; obs: string | null; situacao: Sit; dias_atraso: number; proximo: string | null; total_plano: number; pago: number; em_atraso: number;
   mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[] };
-type Dados = { mes: string; hoje: string; dias_inadimplente: number; resumo: { a_receber: number; recebido: number; em_atraso: number; em_atraso_conferir: number; previsao: { mes: string; valor: number }[] }; cobrancas: Cob[] };
+type Dados = { mes: string; hoje: string; dias_inadimplente: number; resumo: { a_receber: number; recebido: number; em_atraso: number; em_atraso_conferir: number; membros?: number; ultima_sincronizacao?: string | null; previsao: { mes: string; valor: number }[] }; cobrancas: Cob[] };
 
 const brl = (v: number | null | undefined) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -69,7 +69,7 @@ export default function FinAcompanhamento() {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
   const [podeEditar, setPodeEditar] = useState(false);
-  const [aba, setAba] = useState<"todos" | "atraso" | "conferir" | "em_dia" | "quitado" | "encerrados">("todos");
+  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados">("todos");
   const [busca, setBusca] = useState("");
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [adicionando, setAdicionando] = useState(false);
@@ -89,7 +89,7 @@ export default function FinAcompanhamento() {
   if (adicionando) return <Adicionar ja={d.cobrancas.filter((c) => !c.encerrada_em).map((c) => c.membro_id)} onVoltar={() => setAdicionando(false)} onCriado={async (id) => { setAdicionando(false); await carregar(); setAbertoId(id); }} />;
 
   const ativos = d.cobrancas.filter((c) => !c.encerrada_em);
-  const grupo = (c: Cob) => c.encerrada_em ? "encerrados" : c.situacao === "vencido" || c.situacao === "inadimplente" ? "atraso" : c.situacao === "conferir" || c.situacao === "sem_plano" ? "conferir" : c.situacao === "quitado" ? "quitado" : "em_dia";
+  const grupo = (c: Cob) => c.encerrada_em ? "encerrados" : c.situacao === "vencido" || c.situacao === "inadimplente" ? "atraso" : c.situacao === "quitado" ? "quitado" : "em_dia";
   const cont = (g: string) => d.cobrancas.filter((c) => grupo(c) === g).length;
   const vis = d.cobrancas.filter((c) => (aba === "todos" ? !c.encerrada_em : grupo(c) === aba) && (!busca.trim() || `${c.nome} ${c.empresa || ""}`.toLowerCase().includes(busca.trim().toLowerCase())))
     .sort((a, b) => b.em_atraso - a.em_atraso || (a.proximo || "9").localeCompare(b.proximo || "9"));
@@ -107,15 +107,15 @@ export default function FinAcompanhamento() {
       </div>
       <div className="fa-kpis">
         <div className="fa-kpi"><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
-        <div className="fa-kpi"><small>Recebido</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>dessas parcelas</span></div>
-        <div className="fa-kpi"><small>Falta receber</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
+        <div className="fa-kpi"><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>pagamentos que entraram em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
+        <div className="fa-kpi"><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
         <div className="fa-kpi"><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
-          <span>{d.resumo.em_atraso_conferir ? `+ ${brl(d.resumo.em_atraso_conferir)} a conferir` : "combinados conferidos"}</span></div>
+          <span>parcelas vencidas sem pagamento</span></div>
       </div>
+      <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
       {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
-      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["conferir", "A conferir", cont("conferir")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")]] as const} ativa={aba} onTrocar={setAba} />
+      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")]] as const} ativa={aba} onTrocar={setAba} />
       <div className="fa-filtros"><input style={{ ...ui.input, width: "auto", flex: "1 1 240px", maxWidth: 360, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
-      {aba === "conferir" && <p className="fa-nota" style={{ marginBottom: 12 }}>{SIT.conferir.ajuda} Abra o membro, confira o combinado e marque o que foi pago por fora.</p>}
       <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 170px 130px 140px" }}>
         <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
         {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
@@ -124,10 +124,10 @@ export default function FinAcompanhamento() {
             <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
             <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
             <span className="dl-txt dl-sec">{dt(c.proximo)}</span>
-            <span className={`dl-txt dl-sec dl-dir${c.em_atraso && c.plano_conferido_em ? " fa-atraso" : ""}`}>{c.em_atraso ? brl(c.em_atraso) : "—"}</span>
+            <span className={`dl-txt dl-sec dl-dir${c.em_atraso ? " fa-atraso" : ""}`}>{c.em_atraso ? brl(c.em_atraso) : "—"}</span>
           </div>))}
       </div>
-      <p className="fa-nota">Pagamentos da Greenn entram sozinhos todo dia às 6h e baixam as parcelas da mais antiga para a mais nova. O que for pago por PIX, boleto direto no banco ou permuta, marque dentro do membro. Nada daqui é enviado ao membro.</p>
+      <p className="fa-nota">Tudo vem da Greenn, todo dia às 6h: as assinaturas e ofertas de cada membro viram as parcelas, e os pagamentos baixam da mais antiga para a mais nova. O que for pago fora da Greenn (PIX ou boleto direto no banco, permuta), marque dentro do membro. Nada daqui é enviado ao membro.</p>
     </div>
   );
 }
@@ -167,11 +167,11 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div style={{ minWidth: 0, flex: "1 1 300px" }}>
             <h2 style={{ margin: 0, fontSize: 20, lineHeight: "28px", fontWeight: 600 }}>{c.nome}</h2>
-            <div className="fa-nota">{c.empresa || "—"}{c.origem === "existente" ? " · contrato anterior ao financeiro" : ""}</div>
+            <div className="fa-nota">{c.empresa || "—"}{c.origem === "greenn" ? " · montado a partir da Greenn" : c.origem === "existente" ? " · a partir do contrato" : ""}</div>
             <div style={{ marginTop: 6 }}><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && c.situacao !== "conferir" ? ` · ${c.dias_atraso} dia(s)` : ""}</Etiqueta></div>
           </div>
           <div className="fa-linha">
-            {podeEditar && !c.encerrada_em && <button style={ui.botao} onClick={() => setEditando(true)}>{c.plano_conferido_em ? "Editar combinado" : "Conferir combinado"}</button>}
+            {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Ajustar combinado</button>}
             <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
             {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
@@ -182,13 +182,13 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
           <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
         </div>
-        {!c.plano_conferido_em && <div style={{ ...ui.aviso, margin: 0 }}><b>Combinado ainda não conferido.</b> {c.plano?.observacao ? `Lido do contrato: ${c.plano.observacao}` : "Monte o combinado deste membro."}</div>}
+        {c.plano?.observacao && <p className="fa-nota"><b>Lido do contrato:</b> {c.plano.observacao}</p>}
         {c.obs && <p className="fa-nota"><b>Observação:</b> {c.obs}</p>}
       </div>
 
       <div className="fa-card">
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
-        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Conferir combinado" para montar.</p> : (
+        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Ajustar combinado" para montar.</p> : (
           <div style={{ overflowX: "auto" }}><table className="fa-tab">
             <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th>Situação</th><th /></tr></thead>
             <tbody>{c.parcelas.map((p) => (
@@ -315,9 +315,9 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
         {msg && <div style={ui.erro}>{msg}</div>}
         <div className="fa-linha" style={{ justifyContent: "flex-end" }}>
           <button style={ui.botaoSecundario} onClick={onVoltar} disabled={salvando}>Cancelar</button>
-          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar combinado conferido"}</button>
+          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar combinado"}</button>
         </div>
-        <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas.</p>
+        <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas. Depois de ajustado à mão, a sincronização da Greenn não remonta mais as parcelas deste membro.</p>
       </div>
     </div>
   );

@@ -26,12 +26,13 @@ const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 const nomeMes = (iso: string) => { const [a, m] = iso.split("-").map(Number); const t = MESES[m - 1]; return `${t[0].toUpperCase()}${t.slice(1)} de ${a}`; };
 const somaMes = (iso: string, n: number) => { const [a, m] = iso.split("-").map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 10); };
 const METODO: Record<string, string> = { pix: "PIX", boleto: "boleto", credit_card: "cartão", cartao: "cartão" };
+const num = (t: string) => Number((t || "").replace(/\./g, "").replace(",", ".")) || 0;
 const textoAberto = (a: Aberto) => a.tipo === "recusado"
   ? `cartão recusado${a.tentativas > 1 ? ` (${a.tentativas} tentativas, última ${dt(a.ultima)})` : ` em ${dt(a.ultima)}`}`
   : `${METODO[a.metodo || ""] || "cobrança"} gerado e não pago desde ${dt(a.desde)}`;
 type Kpi = "receber" | "recebido" | "falta" | "atraso";
 // Valor que ficou para a empresa: na Greenn, o seller_balance; marcado pela equipe, o próprio valor.
-const liq = (p: Pag): number | null => p.manual ? Number(p.valor) : p.liquido == null ? null : Number(p.liquido);
+const liq = (p: Pag): number | null => p.manual ? Number(p.liquido ?? p.valor) : p.liquido == null ? null : Number(p.liquido);
 const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.valor_adesao || 0) + Number(p.valor_mensalidade || 0) * Number(p.numero_mensalidades || 0));
 const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade", patrocinio: "Patrocínio", permuta: "Permuta", servico: "Serviço", evento: "Evento", outro: "Outro" };
 // Quanto ainda falta receber de um acompanhamento: parcelas em aberto (sem as pagas, isentas e canceladas).
@@ -74,6 +75,7 @@ const CSS = `
 .fa-kpi span{display:block;font-size:12px;color:var(--text-secondary);margin-top:4px}
 .fa-prev{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin:0 0 16px}
 .fa-prev b{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
+.fa-rec{align-items:flex-end}.fa-rec label{display:flex;flex-direction:column;gap:4px}.fa-rec small{font-size:12px;color:var(--text-secondary)}.fa-rec-liq{display:flex;align-items:center;min-height:var(--control-md);font-weight:600;font-variant-numeric:tabular-nums}
 .fa-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
 .fa-card{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:20px;margin-bottom:16px}
 .fa-tab{width:100%;border-collapse:collapse;font-size:14px}
@@ -172,15 +174,17 @@ export default function FinAcompanhamento() {
 
 function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEditar: boolean; hoje: string; onVoltar: () => void; onMudou: () => Promise<void> }) {
   const [editando, setEditando] = useState(false);
-  const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string } | null>(null);
+  const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string; comTaxa: boolean; taxa: string } | null>(null);
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
   async function receber() {
     if (!recebendo) return;
-    const v = Number(recebendo.valor.replace(/\./g, "").replace(",", "."));
+    const v = num(recebendo.valor);
     if (!(v > 0)) return setMsg("Informe o valor recebido.");
+    const tx = recebendo.comTaxa ? num(recebendo.taxa) : 0;
+    if (recebendo.comTaxa && !(tx > 0 && tx < v)) return setMsg("Informe a taxa (menor que o valor).");
     setSalvando(true); setMsg("");
-    const { data } = await supabase.rpc("financeiro_receber", { p_cobranca: c.id, p_data: recebendo.data, p_valor: v, p_forma: recebendo.forma, p_obs: recebendo.obs || null });
+    const { data } = await supabase.rpc("financeiro_receber", { p_cobranca: c.id, p_data: recebendo.data, p_valor: v, p_forma: recebendo.forma, p_obs: recebendo.obs || null, p_taxa: tx });
     setSalvando(false);
     const r = data as { ok?: boolean; erro?: string } | null;
     if (!r?.ok) return setMsg(r?.erro || "Não foi possível registrar.");
@@ -197,6 +201,27 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     await onMudou();
   }
   const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
+  // Enviar link de pagamento (15/12/2026): a equipe cola o link, revisa a mensagem e manda pelo próprio WhatsApp.
+  // O portal não envia nada sozinho: só copia o texto ou abre o WhatsApp com a mensagem pronta.
+  const [link, setLink] = useState<{ ids: string[]; url: string; texto: string; fone: string; copiado?: boolean } | null>(null);
+  const vencidas = c.parcelas.filter((x) => !["paga", "paga_equipe", "isenta", "cancelada"].includes(x.status) && x.vencimento < hoje && aberto(x) > 0);
+  function montarTexto(ps: Parcela[], url: string) {
+    const nome = (c.nome || "").trim().split(/\s+/)[0];
+    const total = ps.reduce((t, x) => t + aberto(x), 0);
+    const quais = ps.length === 1 ? `da parcela de ${(TIPO[ps[0].tipo] || ps[0].tipo).toLowerCase()} com vencimento em ${dt(ps[0].vencimento)}`
+      : `das parcelas com vencimento em ${ps.map((x) => dt(x.vencimento)).join(", ")}`;
+    return `Olá, ${nome}! Tudo bem? Segue o link para pagamento ${quais} do Ecossistema Master Business, no valor de ${brl(total)}:\n${url || "[cole o link aqui]"}\n\nQualquer dúvida, estamos à disposição.`;
+  }
+  async function abrirLink(p: Parcela) {
+    setRecebendo(null);
+    const ps = p.vencimento < hoje && vencidas.length > 1 ? vencidas : [p];
+    setLink({ ids: ps.map((x) => x.id), url: "", texto: montarTexto(ps, ""), fone: "" });
+    setTimeout(() => document.getElementById("fa-link")?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+    const { data } = await supabase.from("membros").select("telefone_whatsapp").eq("id", c.membro_id).maybeSingle();
+    const fone = ((data as { telefone_whatsapp?: string } | null)?.telefone_whatsapp || "").replace(/\D/g, "");
+    setLink((l) => l && { ...l, fone });
+  }
+  const parcelasLink = link ? c.parcelas.filter((x) => link.ids.includes(x.id)) : [];
   async function mudarStatus(p: Parcela, st: string) {
     if (st === "excluir") {
       if (!(await confirmar(`Excluir a cobrança manual de ${brl(p.valor)} (${TIPO[p.tipo] || p.tipo}, ${dt(p.vencimento)})?`, { ok: "Excluir", perigo: true }))) return;
@@ -272,9 +297,11 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
                 <td className="dir">{podeEditar && !c.encerrada_em && (
                   <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 8px" }} value="" aria-label={`Alterar situação da parcela ${p.numero}`}
                     onChange={(e) => { const v = e.target.value; e.target.value = "";
-                      if (v === "receber") { setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}` }); }
+                      if (v === "link") { abrirLink(p); return; }
+                      if (v === "receber") { setLink(null); setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}`, comTaxa: false, taxa: "" }); }
                       else if (v) mudarStatus(p, v); }}>
                     <option value="">Alterar situação…</option>
+                    {!["paga", "paga_equipe", "isenta", "cancelada"].includes(p.status) && aberto(p) > 0 && <option value="link">Enviar link de pagamento</option>}
                     {!p.extra && !p.ajuste && p.status !== "paga" && <option value="receber">Registrar recebimento (valor)</option>}
                     {p.ajuste !== "paga_equipe" && <option value="paga_equipe">Paga (confirmada pela equipe)</option>}
                     {p.ajuste !== "isenta" && <option value="isenta">Isenta</option>}
@@ -284,14 +311,35 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
                   </select>)}</td>
               </tr>))}</tbody>
           </table></div>)}
+        {link && (
+          <div id="fa-link" style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>
+            <b style={{ fontSize: 14 }}>Enviar link de pagamento · {brl(parcelasLink.reduce((t, x) => t + aberto(x), 0))}</b>
+            <span className="fa-nota">{parcelasLink.length === 1 ? `Parcela de ${dt(parcelasLink[0].vencimento)}` : `${parcelasLink.length} parcelas vencidas: ${parcelasLink.map((x) => dt(x.vencimento)).join(", ")}`}</span>
+            {vencidas.length > 1 && <div className="fa-linha">
+              <button style={ui.botaoGhost} onClick={() => { const ps = link.ids.length > 1 ? [parcelasLink[0]] : vencidas; setLink({ ...link, ids: ps.map((x) => x.id), texto: montarTexto(ps, link.url), copiado: false }); }}>
+                {link.ids.length > 1 ? "Só a primeira parcela" : `Todas as vencidas (${brl(vencidas.reduce((t, x) => t + aberto(x), 0))})`}</button></div>}
+            <input style={ui.input} placeholder="Cole aqui o link de pagamento (Greenn, PIX ou boleto)" value={link.url} aria-label="Link de pagamento"
+              onChange={(e) => setLink({ ...link, url: e.target.value, texto: montarTexto(parcelasLink, e.target.value.trim()), copiado: false })} />
+            <textarea style={{ ...ui.input, minHeight: 120, fontFamily: "inherit" }} value={link.texto} aria-label="Mensagem" onChange={(e) => setLink({ ...link, texto: e.target.value, copiado: false })} />
+            <div className="fa-linha">
+              <button style={ui.botao} disabled={!link.url.trim() || !link.fone} title={!link.fone ? "Membro sem WhatsApp cadastrado" : undefined}
+                onClick={() => window.open(`https://wa.me/${link.fone.startsWith("55") ? link.fone : `55${link.fone}`}?text=${encodeURIComponent(link.texto)}`, "_blank", "noopener")}>Abrir no WhatsApp</button>
+              <button style={ui.botaoSecundario} disabled={!link.url.trim()} onClick={() => { navigator.clipboard?.writeText(link.texto).then(() => setLink((l) => l && { ...l, copiado: true }), () => {}); }}>{link.copiado ? "Copiado" : "Copiar mensagem"}</button>
+              <button style={ui.botaoGhost} onClick={() => setLink(null)}>Cancelar</button>
+            </div>
+            <p className="fa-nota">O portal não envia nada sozinho: "Abrir no WhatsApp" abre a conversa com o membro e a mensagem pronta; quem envia é você.{!link.fone && " Este membro está sem WhatsApp cadastrado: use Copiar mensagem."}</p>
+          </div>)}
         {recebendo && (
           <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>
             <b style={{ fontSize: 14 }}>Registrar recebimento</b>
-            <div className="fa-linha">
-              <input style={{ ...ui.input, width: 130 }} inputMode="decimal" value={recebendo.valor} onChange={(e) => setRecebendo({ ...recebendo, valor: e.target.value })} aria-label="Valor em reais" />
-              <input type="date" style={{ ...ui.input, width: "auto" }} value={recebendo.data} onChange={(e) => setRecebendo({ ...recebendo, data: e.target.value })} aria-label="Data" />
-              <select style={{ ...ui.input, width: "auto" }} value={recebendo.forma} onChange={(e) => setRecebendo({ ...recebendo, forma: e.target.value })} aria-label="Forma">{FORMAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
-              <input style={{ ...ui.input, flex: "1 1 200px" }} placeholder="Observação (opcional)" value={recebendo.obs} onChange={(e) => setRecebendo({ ...recebendo, obs: e.target.value })} />
+            <div className="fa-linha fa-rec">
+              <label><small>Data</small><input type="date" style={{ ...ui.input, width: "auto" }} value={recebendo.data} onChange={(e) => setRecebendo({ ...recebendo, data: e.target.value })} /></label>
+              <label><small>Valor (R$)</small><input style={{ ...ui.input, width: 120 }} inputMode="decimal" value={recebendo.valor} onChange={(e) => setRecebendo({ ...recebendo, valor: e.target.value })} /></label>
+              <label><small>Taxa</small><select style={{ ...ui.input, width: "auto" }} value={recebendo.comTaxa ? "sim" : "nao"} onChange={(e) => setRecebendo({ ...recebendo, comTaxa: e.target.value === "sim", taxa: e.target.value === "sim" ? recebendo.taxa : "" })}><option value="nao">Sem taxa</option><option value="sim">Com taxa</option></select></label>
+              {recebendo.comTaxa && <label><small>Valor da taxa (R$)</small><input style={{ ...ui.input, width: 110 }} inputMode="decimal" value={recebendo.taxa} onChange={(e) => setRecebendo({ ...recebendo, taxa: e.target.value })} /></label>}
+              <label><small>Líquido</small><span className="fa-rec-liq">{brl(Math.max(0, num(recebendo.valor) - (recebendo.comTaxa ? num(recebendo.taxa) : 0)))}</span></label>
+              <label style={{ flex: "1 1 160px" }}><small>Parcela</small><input style={ui.input} value={recebendo.obs} onChange={(e) => setRecebendo({ ...recebendo, obs: e.target.value })} /></label>
+              <label><small>Forma</small><select style={{ ...ui.input, width: "auto" }} value={recebendo.forma} onChange={(e) => setRecebendo({ ...recebendo, forma: e.target.value })}>{FORMAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
               <button style={ui.botao} disabled={salvando} onClick={receber}>{salvando ? "Salvando…" : "Registrar"}</button>
               <button style={ui.botaoGhost} onClick={() => setRecebendo(null)}>Cancelar</button>
             </div>
@@ -311,10 +359,10 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
       <div className="fa-card">
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Pagamentos recebidos</h3>
         {!c.pagamentos.length ? <p className="fa-nota">Nenhum pagamento encontrado na Greenn nem marcado pela equipe.</p> : (
-          <table className="fa-tab"><thead><tr><th>Data</th><th className="dir">Valor</th><th className="dir">Taxa Greenn</th><th className="dir">Líquido</th><th>Origem</th><th /></tr></thead>
+          <table className="fa-tab"><thead><tr><th>Data</th><th className="dir">Valor</th><th className="dir">Taxa</th><th className="dir">Líquido</th><th>Origem</th><th /></tr></thead>
             <tbody>{c.pagamentos.map((p) => (
               <tr key={p.ref}><td>{dt(p.data)}</td><td className="dir">{brl(p.valor)}</td>
-                <td className="dir">{p.manual ? "—" : liq(p) == null ? <span className="fa-nota">—</span> : brl(p.valor - (liq(p) as number))}</td>
+                <td className="dir">{p.manual && Number(p.valor) - (liq(p) as number) < 0.009 ? "—" : liq(p) == null ? <span className="fa-nota">—</span> : brl(p.valor - (liq(p) as number))}</td>
                 <td className="dir">{liq(p) == null ? <span className="fa-nota">aguardando</span> : brl(liq(p))}</td>
                 <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.split("·").slice(1).map((x) => ` · ${METODO[x.trim()] || TIPO[x.trim()] || x.trim()}`).join("")}`}</td>
                 <td className="dir">{podeEditar && p.manual && <button style={ui.botaoGhost} onClick={() => desfazer(p)}>Desfazer</button>}</td></tr>))}</tbody></table>)}

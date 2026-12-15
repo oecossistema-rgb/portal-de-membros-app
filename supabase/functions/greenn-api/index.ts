@@ -84,14 +84,15 @@ Deno.serve(async (req) => {
         const d = r.corpo as { data: Record<string, unknown>[]; meta: { last_page: number } };
         const linhas = d.data.map((v) => {
           status[String(v.status)] = (status[String(v.status)] || 0) + 1;
-          return { id: Number(v.id), status: String(v.status ?? ""), total: Number(v.total ?? v.amount ?? 0), pago_em: v.paid_at ? new Date(String(v.paid_at)) : null,
+          // 15/12/2026: "amount" = valor da venda sem os juros do parcelamento pagos pelo comprador (o que foi combinado).
+          return { id: Number(v.id), status: String(v.status ?? ""), total: Number(v.total ?? v.amount ?? 0), valor_combinado: v.amount == null ? null : Number(v.amount), pago_em: v.paid_at ? new Date(String(v.paid_at)) : null,
             criado_em: v.created_at ? new Date(String(v.created_at)) : null, reembolsado_em: v.refunded_at ? new Date(String(v.refunded_at)) : null,
             metodo: String(v.method ?? ""), parcelas: v.installments == null ? null : Number(v.installments), offer_id: v.offer_id == null ? null : Number(v.offer_id),
             product_id: v.product_id == null ? null : String(v.product_id), produto: produtos[String(v.product_id)] ?? null,
             client_id: v.client_id == null ? null : Number(v.client_id), sincronizado_em: new Date() };
         });
         if (linhas.length) await sql`insert into public.greenn_vendas ${sql(linhas)} on conflict (id) do update set
-          status = excluded.status, total = excluded.total, pago_em = excluded.pago_em, reembolsado_em = excluded.reembolsado_em,
+          status = excluded.status, total = excluded.total, valor_combinado = excluded.valor_combinado, pago_em = excluded.pago_em, reembolsado_em = excluded.reembolsado_em,
           offer_id = excluded.offer_id, product_id = excluded.product_id, produto = excluded.produto, client_id = excluded.client_id, sincronizado_em = excluded.sincronizado_em`;
         nV += linhas.length; paginas = pg;
         if (pg >= d.meta.last_page) break;

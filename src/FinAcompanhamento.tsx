@@ -209,9 +209,9 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     await onMudou();
   }
   const liqParcela = useMemo(() => {
-    const pags = [...c.pagamentos].sort((a, b) => a.data.localeCompare(b.data) || a.ref.localeCompare(b.ref)).map((p) => { const l = liq(p); return { resto: Number(p.valor), taxa: l == null ? null : l / Number(p.valor) }; });
+    const pags = [...c.pagamentos].filter((p) => !p.ref.startsWith("extra:")).sort((a, b) => a.data.localeCompare(b.data) || a.ref.localeCompare(b.ref)).map((p) => { const l = liq(p); return { resto: Number(p.valor), taxa: l == null ? null : l / Number(p.valor) }; });
     const out: Record<string, number | null> = {}; let i = 0;
-    for (const p of [...c.parcelas].sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero)) {
+    for (const p of [...c.parcelas].filter((x) => !x.extra).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero)) {
       let falta = Number(p.alocado), liq: number | null = 0;
       while (falta > 0.009 && i < pags.length) {
         const u = Math.min(falta, pags[i].resto);
@@ -264,7 +264,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
                 <td className={p.status === "vencida" || (p.status === "parcial" && p.vencimento < hoje) ? "fa-atraso" : ""}>{dt(p.vencimento)}</td>
                 <td className="dir">{brl(p.valor)}</td>
                 <td className="dir fa-sec">{p.alocado ? brl(p.alocado) : "—"}{p.pago_em && <div className="fa-nota">em {dt(p.pago_em)}</div>}</td>
-                <td className="dir fa-sec">{!p.alocado ? "—" : liqParcela[p.id] == null ? <span className="fa-nota">aguardando Greenn</span> : brl(liqParcela[p.id])}{p.alocado > 0 && liqParcela[p.id] != null && p.alocado - (liqParcela[p.id] as number) > 0.009 && <div className="fa-nota">taxa {brl(p.alocado - (liqParcela[p.id] as number))}</div>}</td>
+                <td className="dir fa-sec">{!p.alocado || p.extra ? "—" : liqParcela[p.id] == null ? <span className="fa-nota">aguardando Greenn</span> : brl(liqParcela[p.id])}{p.alocado > 0 && liqParcela[p.id] != null && p.alocado - (liqParcela[p.id] as number) > 0.009 && <div className="fa-nota">taxa {brl(p.alocado - (liqParcela[p.id] as number))}</div>}</td>
                 <td><Etiqueta cor={(ST_P[p.status] || ST_P.a_vencer).cor}>{(ST_P[p.status] || ST_P.a_vencer).t}</Etiqueta>{p.ajuste && <div className="fa-nota" style={{ fontSize: 12 }}>definida pela equipe</div>}</td>
                 <td className="dir">{podeEditar && !c.encerrada_em && (
                   <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 8px" }} value="" aria-label={`Alterar situação da parcela ${p.numero}`}
@@ -313,7 +313,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
               <tr key={p.ref}><td>{dt(p.data)}</td><td className="dir">{brl(p.valor)}</td>
                 <td className="dir">{p.manual ? "—" : liq(p) == null ? <span className="fa-nota">—</span> : brl(p.valor - (liq(p) as number))}</td>
                 <td className="dir">{liq(p) == null ? <span className="fa-nota">aguardando</span> : brl(liq(p))}</td>
-                <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.includes("·") ? ` · ${p.forma.split("·")[1].trim().replace("credit_card", "cartão").replace("boleto", "boleto").replace("pix", "PIX")}` : ""}`}</td>
+                <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.split("·").slice(1).map((x) => ` · ${METODO[x.trim()] || TIPO[x.trim()] || x.trim()}`).join("")}`}</td>
                 <td className="dir">{podeEditar && p.manual && <button style={ui.botaoGhost} onClick={() => desfazer(p)}>Desfazer</button>}</td></tr>))}</tbody></table>)}
       </div>
     </div>

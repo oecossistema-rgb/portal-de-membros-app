@@ -13,7 +13,7 @@ type Tipo = "aberta" | "multipla" | "nota" | "sim_nao" | "arquivo";
 type Bloco = { titulo: string; descricao?: string; anexo_url?: string; anexo_nome?: string };
 type Pergunta = { id?: string; tipo: Tipo; texto: string; opcoes: string[]; obrigatoria: boolean; bloco?: number };
 type Publico = { tipo: "todos" | "segmento" | "evento"; valor?: string };
-type Pesquisa = { id: string; titulo: string; descricao: string | null; anonima: boolean; publico: Publico; prazo: string | null; status: "rascunho" | "publicada" | "encerrada"; blocos?: Bloco[]; exemplo: boolean; criado_em: string; publicada_em: string | null };
+type Pesquisa = { id: string; titulo: string; descricao: string | null; anonima: boolean; publico: Publico; prazo: string | null; status: "rascunho" | "teste" | "publicada" | "encerrada"; blocos?: Bloco[]; exemplo: boolean; criado_em: string; publicada_em: string | null };
 type Minha = { id: string; titulo: string; descricao: string | null; anonima: boolean; prazo: string | null; status: string; respondeu_em: string | null; blocos?: Bloco[]; perguntas: number };
 
 const TIPOS: [Tipo, string][] = [["nota", "Nota de 0 a 10"], ["multipla", "Múltipla escolha"], ["sim_nao", "Sim ou não"], ["aberta", "Resposta aberta"], ["arquivo", "Envio de arquivo"]];
@@ -166,6 +166,30 @@ export function AdminPesquisas() {
     else setOk(tipo === "publicar" ? `Pesquisa publicada para ${r.destinatarios} membros.` : "Pesquisa encerrada.");
     setConfirma(null); carregar();
   }
+  // Teste (14/12/2026): libera o rascunho só para quem clicou; ninguém mais recebe nada.
+  async function testar(p: Pesquisa) {
+    setMsg(""); setOk("");
+    const { data } = await supabase.rpc("testar_pesquisa", { p_id: p.id });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) { setMsg(r?.erro || "Não foi possível começar o teste."); return; }
+    responderTeste(p);
+  }
+  // Abre a pesquisa como o membro vê. O portal recarrega para o menu Pesquisas aparecer para quem está testando.
+  function responderTeste(p: Pesquisa) {
+    window.location.hash = `pesquisas/${p.id.slice(0, 8)}`;
+    window.location.reload();
+  }
+  async function apagarTeste(p: Pesquisa) {
+    if (!(await confirmar(`Apagar o teste de "${p.titulo}"? As respostas e os arquivos do teste somem e a pesquisa volta a ser rascunho, pronta para editar ou publicar.`, { ok: "Apagar teste" }))) return;
+    setMsg(""); setOk("");
+    const { data: arqs } = await supabase.storage.from("pesquisa-arquivos").list(p.id, { limit: 1000 });
+    if (arqs?.length) await supabase.storage.from("pesquisa-arquivos").remove(arqs.map((a) => `${p.id}/${a.name}`));
+    const { data } = await supabase.rpc("apagar_teste_pesquisa", { p_id: p.id });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) setMsg(r?.erro || "Não foi possível apagar o teste.");
+    else setOk("Teste apagado. A pesquisa voltou a ser rascunho.");
+    carregar();
+  }
   const pub = (p: Publico) => p?.tipo === "segmento" ? `Segmento: ${p.valor}` : p?.tipo === "evento" ? `Participantes de: ${eventos.find((e) => e.id === p.valor)?.titulo || "evento"}` : "Todos os membros";
 
   if (vendo) return <Resultados p={vendo} onVoltar={() => setVendo(null)} />;
@@ -194,7 +218,7 @@ export function AdminPesquisas() {
         <div className="dl-cab"><span>Pesquisa</span><span>Respostas</span><span>Situação</span><span /></div>
         {lista.map((p) => {
           const pct = p.total ? Math.round((p.responderam / p.total) * 100) : 0;
-          const st = p.status === "rascunho" ? ["Rascunho", "var(--text-secondary)"] : p.status === "publicada" ? ["Recebendo respostas", "var(--warning)"] : ["Encerrada", "var(--success)"];
+          const st = p.status === "rascunho" ? ["Rascunho", "var(--text-secondary)"] : p.status === "teste" ? ["Em teste (só você)", "var(--text-secondary)"] : p.status === "publicada" ? ["Recebendo respostas", "var(--warning)"] : ["Encerrada", "var(--success)"];
           const pedir = async (texto: string, ok: string, f: () => void, perigo?: boolean) => { if (await confirmar(texto, { ok, perigo })) f(); };
           return (
             <div key={p.id} className="dl-l">
@@ -205,8 +229,10 @@ export function AdminPesquisas() {
               <div className="dl-sec dl-txt">{p.status === "rascunho" ? "—" : p.total ? `${p.responderam} de ${p.total} (${pct}%)` : `${p.respostas} respostas`}</div>
               <div className="dl-st"><Etiqueta cor={st[1]}>{st[0]}</Etiqueta></div>
               <div className="dl-acoes">
-                {p.status === "rascunho" ? <button style={ui.botaoLinha} onClick={() => editar(p)}>Editar</button> : <button style={ui.botaoLinha} onClick={() => setVendo(p)}>Ver resultados</button>}
+                {p.status === "rascunho" ? <button style={ui.botaoLinha} onClick={() => editar(p)}>Editar</button> : p.status === "teste" ? <button style={ui.botaoLinha} onClick={() => responderTeste(p)}>Responder teste</button> : <button style={ui.botaoLinha} onClick={() => setVendo(p)}>Ver resultados</button>}
                 <MaisAcoes pequeno itens={[
+                  ...(p.status === "rascunho" ? [{ t: "Testar (só eu recebo)", f: () => testar(p) }] : []),
+                  ...(p.status === "teste" ? [{ t: "Ver resultado do teste", f: () => setVendo(p) }, { t: "Apagar teste e voltar a rascunho", f: () => apagarTeste(p) }] : []),
                   ...(p.status === "rascunho" ? [{ t: "Publicar", f: () => pedir(`Publicar "${p.titulo}"? Os membros passam a ver e responder.`, "Publicar", () => acao(p, "publicar")) }] : []),
                   ...(p.status === "publicada" ? [
                     { t: "Copiar link", f: () => copiar(linkDe(p), "Link copiado. Ao abrir, o membro entra no portal e cai direto na pesquisa.") },
@@ -459,10 +485,10 @@ export function Pesquisas({ somenteVer = false }: { somenteVer?: boolean }) {
   const [aberta, setAberta] = useState<Minha | null>(null);
   const carregar = () => supabase.rpc("minhas_pesquisas").then(({ data }) => { const l = (data as Minha[]) || []; setLista(l); return l; });
   useEffect(() => {
-    carregar().then((l) => { const id = pegarPedido("pesquisas"); const p = id && l.find((x) => x.id.startsWith(id)); if (p && !p.respondeu_em && p.status === "publicada") setAberta(p); });
+    carregar().then((l) => { const id = pegarPedido("pesquisas"); const p = id && l.find((x) => x.id.startsWith(id)); if (p && !p.respondeu_em && (p.status === "publicada" || p.status === "teste")) setAberta(p); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (aberta) return <Responder p={aberta} somenteVer={somenteVer} onFim={() => { setAberta(null); carregar(); }} />;
-  const pend = lista.filter((p) => !p.respondeu_em && p.status === "publicada");
+  const pend = lista.filter((p) => !p.respondeu_em && (p.status === "publicada" || p.status === "teste"));
   const resp = lista.filter((p) => p.respondeu_em || p.status !== "publicada");
   return (
     <div className="ps">
@@ -530,13 +556,16 @@ function Responder({ p, somenteVer, onFim }: { p: Minha; somenteVer: boolean; on
             <h2 style={{ fontSize: 24, lineHeight: "32px", fontWeight: 600, margin: "0 0 4px" }}>Pesquisa concluída</h2>
             <p className="ps-mini" style={{ fontSize: 14, margin: "0 auto", maxWidth: 420 }}>Obrigado! Sua resposta foi enviada{p.anonima ? " de forma anônima: ninguém vê quem respondeu o quê" : ""}. Ela ajuda a montar os próximos encontros e a melhorar o Ecossistema.</p>
             <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 20 }}>
-              <button style={ui.botao} onClick={() => window.dispatchEvent(new CustomEvent("portal:ir", { detail: "visao" }))}>Voltar para a Visão geral</button>
+              {p.status === "teste"
+                ? <button style={ui.botao} onClick={() => window.dispatchEvent(new CustomEvent("portal:ir", { detail: "admin:pesquisas" }))}>Voltar para Pesquisas da equipe</button>
+                : <button style={ui.botao} onClick={() => window.dispatchEvent(new CustomEvent("portal:ir", { detail: "visao" }))}>Voltar para a Visão geral</button>}
               <button style={ui.botaoGhost} onClick={onFim}>Ver minhas pesquisas</button>
             </div>
           </section>
         ) : (
           <section className="ps-card">
             <div className="ps-linha"><span className="ps-mini">{p.titulo}</span><button style={ui.botaoSecundario} onClick={onFim}>Sair</button></div>
+            {p.status === "teste" && <div className="ps-mini" style={{ marginTop: 6, color: "var(--warning)" }}>Teste: só você recebe esta pesquisa. Nada é enviado aos membros.</div>}
             {i === 0 && p.descricao && <p style={{ fontSize: 14.5, color: "var(--p-text2)", lineHeight: 1.5 }}>{p.descricao}</p>}
             {bloco && (
               <div className="ps-bloco-resp">

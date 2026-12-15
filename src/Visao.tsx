@@ -580,7 +580,7 @@ type PesqPendente = { id: string; titulo: string; descricao: string | null; praz
 function PesquisasPendentes({ onIr }: { onIr: (id: string) => void }) {
   const [lista, setLista] = useState<PesqPendente[]>([]);
   useEffect(() => {
-    supabase.rpc("minhas_pesquisas").then(({ data }) => setLista(((data as PesqPendente[]) || []).filter((p) => p.status === "publicada" && !p.respondeu_em)));
+    supabase.rpc("minhas_pesquisas").then(({ data }) => setLista(((data as PesqPendente[]) || []).filter((p) => (p.status === "publicada" || p.status === "teste") && !p.respondeu_em)));
   }, []);
   if (!lista.length) return null;
   const dia = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -592,7 +592,7 @@ function PesquisasPendentes({ onIr }: { onIr: (id: string) => void }) {
       {lista.map((p, i) => (
         <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", minHeight: "var(--row-height)", padding: "10px 20px", borderTop: i ? "1px solid var(--border)" : 0 }}>
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-            <div style={{ fontSize: 15, lineHeight: "22px", fontWeight: 600, color: "var(--text-primary)" }}>{p.titulo}</div>
+            <div style={{ fontSize: 15, lineHeight: "22px", fontWeight: 600, color: "var(--text-primary)" }}>{p.titulo}{p.status === "teste" ? " · teste" : ""}</div>
             <div style={{ fontSize: 13, lineHeight: "20px", color: "var(--text-secondary)" }}>
               {[`${p.perguntas} pergunta${p.perguntas === 1 ? "" : "s"}`, p.anonima ? "anônima" : null, p.prazo ? `responda até ${dia(p.prazo)}` : null].filter(Boolean).join(" · ")}
             </div>

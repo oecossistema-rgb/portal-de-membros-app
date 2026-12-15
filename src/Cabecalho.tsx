@@ -89,7 +89,7 @@ const CSS_ABAS = `
 `;
 
 // Botão "⋯" com as ações secundárias (visual novo): a tela mostra só a ação principal; o resto fica aqui.
-export function MaisAcoes({ itens, rotulo = "Mais ações", pequeno }: { itens: { t: string; f: () => void; perigo?: boolean; desligado?: boolean }[]; rotulo?: string; pequeno?: boolean }) {
+export function MaisAcoes({ itens, rotulo = "Mais ações", pequeno, texto }: { itens: { t: string; f: () => void; perigo?: boolean; desligado?: boolean }[]; rotulo?: string; pequeno?: boolean; texto?: string }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -103,7 +103,8 @@ export function MaisAcoes({ itens, rotulo = "Mais ações", pequeno }: { itens: 
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <style>{CSS_MAIS}</style>
-      <button className={"mais-btn" + (pequeno ? " sm" : "")} aria-label={rotulo} title={rotulo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>⋯</button>
+      {texto ? <button className="pv-btn2" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{texto}</button>
+        : <button className={"mais-btn" + (pequeno ? " sm" : "")} aria-label={rotulo} title={rotulo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>⋯</button>}
       {aberto && (
         <div className="mais-menu" role="menu">
           {itens.map((i) => <button key={i.t} role="menuitem" disabled={i.desligado} className={i.perigo ? "perigo" : ""} onClick={() => { setAberto(false); i.f(); }}>{i.t}</button>)}

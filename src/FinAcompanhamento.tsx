@@ -239,7 +239,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-linha">
             {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Ajustar parcelas</button>}
             <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
-            {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
+            {podeEditar && <MaisAcoes texto="Editar informações" itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
         <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} />

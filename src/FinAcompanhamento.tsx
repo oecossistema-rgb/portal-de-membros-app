@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { confirmar } from "./confirmar";
+import { AgentePainel, AgenteResumo } from "./FinAgente";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
 type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
@@ -97,7 +98,7 @@ export default function FinAcompanhamento() {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
   const [podeEditar, setPodeEditar] = useState(false);
-  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados" | "vinculo" | "contrato">("todos");
+  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados" | "vinculo" | "contrato" | "agente">("todos");
   const [pend, setPend] = useState<Pend | null>(null);
   const [kpi, setKpi] = useState<Kpi | null>(null);
   const [sitF, setSitF] = useState<Sit | "">("");
@@ -132,6 +133,7 @@ export default function FinAcompanhamento() {
     <div>
       <style>{CSS}</style>
       {podeEditar && <AcaoTopo><button style={ui.botaoSecundario} onClick={() => setAdicionando(true)}>Adicionar acompanhamento</button></AcaoTopo>}
+      {aba !== "agente" && <AgenteResumo onAbrir={() => setAba("agente")} />}
       <div className="fa-mes">
         <button style={ui.botaoLinha} onClick={() => setMes(somaMes(mes, -1))} aria-label="Mês anterior">‹</button>
         <b>{nomeMes(mes)}</b>
@@ -147,8 +149,9 @@ export default function FinAcompanhamento() {
       </div>
       <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
       {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
-      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
-      {aba === "contrato" ? <ContratoGreenn onAbrir={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); }} /> : aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
+      <Abas itens={[["agente", "Agente"], ["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
+      {aba === "agente" ? <AgentePainel podeEditar={podeEditar} onAbrirMembro={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid && !x.encerrada_em) || d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); else window.location.hash = "#admin/contratos"; }} />
+        : aba === "contrato" ? <ContratoGreenn onAbrir={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); }} /> : aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
       <div className="fa-filtros"><input style={{ ...ui.input, width: "auto", flex: "1 1 240px", maxWidth: 360, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} value={sitF} onChange={(e) => setSitF(e.target.value as Sit | "")} aria-label="Situação">
           <option value="">Todas as situações</option>{(["em_dia", "a_vencer", "vencido", "inadimplente", "quitado", "sem_plano", "encerrada"] as Sit[]).map((k) => <option key={k} value={k}>{SIT[k].t}</option>)}

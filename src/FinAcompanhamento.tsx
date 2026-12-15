@@ -203,7 +203,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
   const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
   // Enviar link de pagamento (15/12/2026): a equipe cola o link, revisa a mensagem e manda pelo próprio WhatsApp.
   // O portal não envia nada sozinho: só copia o texto ou abre o WhatsApp com a mensagem pronta.
-  const [link, setLink] = useState<{ ids: string[]; url: string; texto: string; fone: string; copiado?: boolean } | null>(null);
+  const [link, setLink] = useState<{ ids: string[]; url: string; texto: string; fone: string; copiado?: boolean; opcoes?: { rotulo: string; url: string; mesmo_valor: boolean }[]; colar?: boolean } | null>(null);
   const vencidas = c.parcelas.filter((x) => !["paga", "paga_equipe", "isenta", "cancelada"].includes(x.status) && x.vencimento < hoje && aberto(x) > 0);
   function montarTexto(ps: Parcela[], url: string) {
     const nome = (c.nome || "").trim().split(/\s+/)[0];
@@ -220,6 +220,15 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     const { data } = await supabase.from("membros").select("telefone_whatsapp").eq("id", c.membro_id).maybeSingle();
     const fone = ((data as { telefone_whatsapp?: string } | null)?.telefone_whatsapp || "").replace(/\D/g, "");
     setLink((l) => l && { ...l, fone });
+    carregarLinks(ps);
+  }
+  // Link que já existe na Greenn: o checkout da oferta do membro com o valor em aberto (ou outra oferta com o mesmo valor).
+  async function carregarLinks(ps: Parcela[]) {
+    const total = ps.reduce((t, x) => t + aberto(x), 0);
+    const { data } = await supabase.rpc("financeiro_links", { p_cobranca: c.id, p_valor: total });
+    const opcoes = ((data as { rotulo: string; url: string; mesmo_valor: boolean }[] | null) || []);
+    const melhor = opcoes.find((o) => o.mesmo_valor);
+    setLink((l) => l && { ...l, opcoes, colar: !melhor, url: melhor?.url || "", texto: montarTexto(ps, melhor?.url || "") });
   }
   const parcelasLink = link ? c.parcelas.filter((x) => link.ids.includes(x.id)) : [];
   async function mudarStatus(p: Parcela, st: string) {
@@ -316,10 +325,18 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             <b style={{ fontSize: 14 }}>Enviar link de pagamento · {brl(parcelasLink.reduce((t, x) => t + aberto(x), 0))}</b>
             <span className="fa-nota">{parcelasLink.length === 1 ? `Parcela de ${dt(parcelasLink[0].vencimento)}` : `${parcelasLink.length} parcelas vencidas: ${parcelasLink.map((x) => dt(x.vencimento)).join(", ")}`}</span>
             {vencidas.length > 1 && <div className="fa-linha">
-              <button style={ui.botaoGhost} onClick={() => { const ps = link.ids.length > 1 ? [parcelasLink[0]] : vencidas; setLink({ ...link, ids: ps.map((x) => x.id), texto: montarTexto(ps, link.url), copiado: false }); }}>
+              <button style={ui.botaoGhost} onClick={() => { const ps = link.ids.length > 1 ? [parcelasLink[0]] : vencidas; setLink({ ...link, ids: ps.map((x) => x.id), opcoes: undefined, texto: montarTexto(ps, link.url), copiado: false }); carregarLinks(ps); }}>
                 {link.ids.length > 1 ? "Só a primeira parcela" : `Todas as vencidas (${brl(vencidas.reduce((t, x) => t + aberto(x), 0))})`}</button></div>}
-            <input style={ui.input} placeholder="Cole aqui o link de pagamento (Greenn, PIX ou boleto)" value={link.url} aria-label="Link de pagamento"
-              onChange={(e) => setLink({ ...link, url: e.target.value, texto: montarTexto(parcelasLink, e.target.value.trim()), copiado: false })} />
+            {link.opcoes === undefined ? <span className="fa-nota">Buscando o link na Greenn…</span> : <>
+              {!link.opcoes.some((o) => o.mesmo_valor) && <span className="fa-nota" style={{ color: "var(--warning-text, var(--warning))" }}>Não há oferta na Greenn com o valor de {brl(parcelasLink.reduce((t, x) => t + aberto(x), 0))}. Escolha uma oferta do membro ou cole outro link.</span>}
+              <select style={ui.input} aria-label="Link de pagamento" value={link.colar ? "" : link.url}
+                onChange={(e) => { const u = e.target.value; setLink({ ...link, colar: !u, url: u, texto: montarTexto(parcelasLink, u), copiado: false }); }}>
+                {link.opcoes.map((o) => <option key={o.url} value={o.url}>{o.rotulo}</option>)}
+                <option value="">Outro link (colar)</option>
+              </select>
+              {link.colar && <input style={ui.input} placeholder="Cole aqui o link de pagamento" value={link.url} aria-label="Outro link"
+                onChange={(e) => setLink({ ...link, url: e.target.value, texto: montarTexto(parcelasLink, e.target.value.trim()), copiado: false })} />}
+            </>}
             <textarea style={{ ...ui.input, minHeight: 120, fontFamily: "inherit" }} value={link.texto} aria-label="Mensagem" onChange={(e) => setLink({ ...link, texto: e.target.value, copiado: false })} />
             <div className="fa-linha">
               <button style={ui.botao} disabled={!link.url.trim() || !link.fone} title={!link.fone ? "Membro sem WhatsApp cadastrado" : undefined}

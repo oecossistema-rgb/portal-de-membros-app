@@ -1,6 +1,6 @@
 // Financeiro · Acompanhamento (alinhado com Rodrigo em 15/12/2026). O portal não cria cobrança: a Greenn e o banco cobram.
 // Aqui fica o combinado de cada membro (parcelas), o que foi pago (Greenn automático + marcação manual) e a visão do mês.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
@@ -57,19 +57,11 @@ const CSS = `
 .fa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
 .fa-sec-tit{font-size:13px;font-weight:600;color:var(--text-primary);margin:2px 0 -4px}.fa-sec-tit span{font-weight:400;color:var(--text-secondary)}
 .fa-kpis-c{margin-bottom:0;gap:12px}.fa-kpis-c .fa-kpi{padding:12px 16px}.fa-kpis-c .fa-kpi small{margin-bottom:4px}.fa-kpis-c .fa-kpi b{font-size:20px;line-height:28px}.fa-kpis-c .fa-kpi{min-width:0}.fa-kpis-c .fa-kpi span{margin-top:2px}
-.fa-neg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0}.fa-neg-t{font-size:13px;font-weight:600;color:var(--text-primary);margin-right:4px}.fa-neg-t small{font-weight:400;color:var(--text-secondary);font-size:13px}
-.fa-pill{display:inline-flex;align-items:center;background:var(--accent);color:var(--text-on-accent);border-radius:var(--radius-pill);padding:3px 12px;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fa-ok{margin-left:8px;font-size:12px;font-weight:500;color:var(--accent-text)}
-.fa-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 -4px}.fa-cab .fa-sec-tit{margin:0}
-.fa-seg{display:inline-flex;padding:2px;gap:2px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--bg-page);margin-left:auto}
-.fa-seg button{border:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;font-weight:500;padding:3px 12px;border-radius:var(--radius-pill);cursor:pointer}
-.fa-seg button.on{background:var(--accent);color:var(--text-on-accent)}.fa-seg button:disabled{cursor:default}
-.fa-outro{display:block;font-size:12px;color:var(--accent-text);margin-top:2px;font-variant-numeric:tabular-nums}
-.fa-clic{cursor:pointer;transition:border-color .15s}.fa-clic:hover,.fa-clic:focus-visible{border-color:var(--accent, var(--primary))}
+.fa-clic{cursor:pointer;transition:border-color .15s}.fa-clic:hover,.fa-clic:focus-visible{border-color:var(--border-strong)}
 .fa-kpi{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad, 20px)}
 .fa-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
-.fa-kpi b{font-size:26px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
-.fa-kpi span{display:block;font-size:12px;color:var(--text-secondary);margin-top:4px}
+.fa-kpi b{display:block;font-size:32px;line-height:36px;font-weight:600;font-variant-numeric:tabular-nums}
+.fa-kpi span{display:block;font-size:13px;line-height:20px;color:var(--text-secondary);margin-top:4px}
 .fa-prev{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin:0 0 16px}
 .fa-prev b{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
 .fa-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
@@ -100,6 +92,13 @@ export default function FinAcompanhamento() {
   const [busca, setBusca] = useState("");
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [adicionando, setAdicionando] = useState(false);
+  const posLista = useRef(0);
+  const naLista = !abertoId && !kpi && !adicionando;
+  useEffect(() => {
+    if (naLista) window.scrollTo(0, posLista.current);
+    else window.scrollTo(0, 0);
+  }, [abertoId, kpi, adicionando]); // eslint-disable-line react-hooks/exhaustive-deps
+  const abrir = (id: string) => { if (naLista) posLista.current = window.scrollY; setAbertoId(id); };
 
   async function carregar(m = mes) {
     const { data, error } = await supabase.rpc("financeiro_acompanhamento", { p_mes: m });
@@ -135,10 +134,10 @@ export default function FinAcompanhamento() {
         {mes.slice(0, 7) !== d.hoje.slice(0, 7) && <button style={ui.botaoGhost} onClick={() => setMes(d.hoje.slice(0, 8) + "01")}>Mês atual</button>}
       </div>
       <div className="fa-kpis">
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>{d.resumo.recebido_liquido != null ? `líquido ${brl(d.resumo.recebido_liquido)}${d.resumo.recebido_sem_liquido ? "*" : ""} (descontada a taxa da Greenn)` : `pagamentos que entraram em ${MESES[Number(mes.slice(5, 7)) - 1]}`}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => (posLista.current = window.scrollY, setKpi)("receber")} onKeyDown={(e) => { if (e.key === "Enter") (posLista.current = window.scrollY, setKpi)("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => (posLista.current = window.scrollY, setKpi)("recebido")} onKeyDown={(e) => { if (e.key === "Enter") (posLista.current = window.scrollY, setKpi)("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--success)" }}>{brl(d.resumo.recebido)}</b><span>{d.resumo.recebido_liquido != null ? `líquido ${brl(d.resumo.recebido_liquido)}${d.resumo.recebido_sem_liquido ? "*" : ""} (descontada a taxa da Greenn)` : `pagamentos que entraram em ${MESES[Number(mes.slice(5, 7)) - 1]}`}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => (posLista.current = window.scrollY, setKpi)("falta")} onKeyDown={(e) => { if (e.key === "Enter") (posLista.current = window.scrollY, setKpi)("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => (posLista.current = window.scrollY, setKpi)("atraso")} onKeyDown={(e) => { if (e.key === "Enter") (posLista.current = window.scrollY, setKpi)("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
           <span>parcelas vencidas sem pagamento</span></div>
       </div>
       <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
@@ -152,9 +151,9 @@ export default function FinAcompanhamento() {
       <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 170px 130px 140px" }}>
         <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
         {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
-          <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => setAbertoId(c.id)} onKeyDown={(e) => { if (e.key === "Enter") setAbertoId(c.id); }}>
+          <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => abrir(c.id)} onKeyDown={(e) => { if (e.key === "Enter") abrir(c.id); }}>
             <div className="dl-c1"><div className="dl-nome">{c.nome}</div><div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)}</div>
-              {!!c.greenn_aberto?.length && <div className="dl-meta" style={{ color: "var(--warning-text, var(--warning))" }}>Greenn: {textoAberto(c.greenn_aberto[0])}</div>}</div>
+              {!!c.greenn_aberto?.length && <div className="dl-meta" style={{ color: "var(--warning)" }}>Greenn: {textoAberto(c.greenn_aberto[0])}</div>}</div>
             <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
             <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
             <span className="dl-txt dl-sec">{dt(c.proximo)}</span>

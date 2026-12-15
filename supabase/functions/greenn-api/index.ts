@@ -49,17 +49,6 @@ Deno.serve(async (req) => {
       await sql`insert into public.greenn_sincronizacao (acao, resultado) values ('sonda', ${sql.json(out)})`;
       return json({ ok: true });
     }
-    if (c.acao === "sonda2") {
-      const [v1] = await sql`select id, client_id from public.greenn_vendas where client_id is not null order by pago_em desc nulls last limit 1`;
-      const out: Record<string, unknown> = {};
-      for (const p of [`/sales/${v1.id}`, `/clients/${v1.client_id}`, `/clients?page=1&per_page=2`, `/sales?page=1&per_page=2&include=client`, `/customers/${v1.client_id}`]) {
-        const r = await get(p);
-        const err = (r.corpo as { error?: { code?: string; message?: string } })?.error;
-        out[p.replace(/\d+/g, "N")] = { status: r.status, forma: forma(r.corpo), ...(err ? { erro: `${err.code || ""} ${err.message || ""}`.slice(0, 200) } : {}) };
-      }
-      await sql`insert into public.greenn_sincronizacao (acao, resultado) values ('sonda2', ${sql.json(out)})`;
-      return json({ ok: true });
-    }
     if (c.acao === "sincronizar") {
       const inicio = Date.now();
       // Produtos (para saber o nome de cada venda e oferta).

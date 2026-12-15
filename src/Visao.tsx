@@ -444,6 +444,8 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
         </div>
       </section>
 
+      <PesquisasPendentes onIr={onIr} />
+
       <div className="pv-kpis">
         {/* Cada número abre as Oportunidades já filtradas naquele tipo. */}
         <Kpi icone="pessoas" valor={ops.length} rotulo="Conexões Potenciais" serie={[2, 4, 3, 6, 5, 8, 7, 10]} onClick={() => { onIr("painel"); pedirAbrir("painel/todas"); }} />
@@ -569,5 +571,35 @@ export function VisaoGeral({ userId, membroId, nome, eventos, confirmacoes, onIr
           </div>
         </section>
     </>
+  );
+}
+
+// Pesquisas esperando a resposta do membro (Rodrigo, 14/12/2026): aparecem na Visão geral, logo abaixo do "Olá".
+// Tocar em "Responder" abre a pesquisa direto na primeira pergunta. Some quando não há pesquisa aberta para ele.
+type PesqPendente = { id: string; titulo: string; descricao: string | null; prazo: string | null; status: string; respondeu_em: string | null; perguntas: number; anonima: boolean };
+function PesquisasPendentes({ onIr }: { onIr: (id: string) => void }) {
+  const [lista, setLista] = useState<PesqPendente[]>([]);
+  useEffect(() => {
+    supabase.rpc("minhas_pesquisas").then(({ data }) => setLista(((data as PesqPendente[]) || []).filter((p) => p.status === "publicada" && !p.respondeu_em)));
+  }, []);
+  if (!lista.length) return null;
+  const dia = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return (
+    <section className="pv-card" style={{ padding: 0 }}>
+      <div style={{ padding: "12px 20px", borderBottom: "1px solid var(--border)", fontSize: 12, lineHeight: "16px", fontWeight: 500, color: "var(--text-secondary)" }}>
+        {lista.length === 1 ? "Pesquisa esperando sua resposta" : `${lista.length} pesquisas esperando sua resposta`}
+      </div>
+      {lista.map((p, i) => (
+        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", minHeight: "var(--row-height)", padding: "10px 20px", borderTop: i ? "1px solid var(--border)" : 0 }}>
+          <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+            <div style={{ fontSize: 15, lineHeight: "22px", fontWeight: 600, color: "var(--text-primary)" }}>{p.titulo}</div>
+            <div style={{ fontSize: 13, lineHeight: "20px", color: "var(--text-secondary)" }}>
+              {[`${p.perguntas} pergunta${p.perguntas === 1 ? "" : "s"}`, p.anonima ? "anônima" : null, p.prazo ? `responda até ${dia(p.prazo)}` : null].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          <button className="pv-btn2" onClick={() => { onIr("pesquisas"); pedirAbrir(`pesquisas/${p.id.slice(0, 8)}`); }}>Responder</button>
+        </div>
+      ))}
+    </section>
   );
 }

@@ -424,10 +424,14 @@ function Responder({ p, somenteVer, onFim }: { p: Minha; somenteVer: boolean; on
       <style>{CSS}</style>
       <div className="ps-resp">
         {feito ? (
-          <section className="ps-card" style={{ textAlign: "center", padding: 32 }}>
-            <div style={{ fontSize: 40 }}>✓</div><h2 style={{ fontSize: 22 }}>Obrigado!</h2>
-            <p className="ps-mini" style={{ fontSize: 15 }}>Sua resposta foi enviada{p.anonima ? " de forma anônima" : ""}.</p>
-            <button style={{ ...ui.botao, marginTop: 10 }} onClick={onFim}>Voltar</button>
+          <section className="ps-card" style={{ textAlign: "center", padding: "32px 20px" }}>
+            <div style={{ width: 48, height: 48, borderRadius: "50%", margin: "0 auto 12px", display: "grid", placeItems: "center", border: "1px solid var(--border)", background: "var(--surface-raised)", color: "var(--success)", fontSize: 22, fontWeight: 600 }}>✓</div>
+            <h2 style={{ fontSize: 24, lineHeight: "32px", fontWeight: 600, margin: "0 0 4px" }}>Pesquisa concluída</h2>
+            <p className="ps-mini" style={{ fontSize: 14, margin: "0 auto", maxWidth: 420 }}>Obrigado! Sua resposta foi enviada{p.anonima ? " de forma anônima: ninguém vê quem respondeu o quê" : ""}. Ela ajuda a montar os próximos encontros e a melhorar o Ecossistema.</p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 20 }}>
+              <button style={ui.botao} onClick={() => window.dispatchEvent(new CustomEvent("portal:ir", { detail: "visao" }))}>Voltar para a Visão geral</button>
+              <button style={ui.botaoGhost} onClick={onFim}>Ver minhas pesquisas</button>
+            </div>
           </section>
         ) : (
           <section className="ps-card">

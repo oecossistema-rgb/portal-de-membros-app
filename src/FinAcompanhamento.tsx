@@ -237,9 +237,9 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             <div style={{ marginTop: 6 }}><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && c.situacao !== "conferir" ? ` · ${c.dias_atraso} dia(s)` : ""}</Etiqueta></div>
           </div>
           <div className="fa-linha">
-            {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Ajustar parcelas</button>}
+            {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Editar informações</button>}
             <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
-            {podeEditar && <MaisAcoes texto="Editar informações" itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
+            {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
         <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} />
@@ -257,7 +257,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
 
       <div className="fa-card">
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
-        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Ajustar parcelas" para montar.</p> : (
+        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Editar informações" para montar.</p> : (
           <div style={{ overflowX: "auto" }}><table className="fa-tab">
             <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th className="dir fa-sec" title="O que ficou para a empresa, descontada a taxa da Greenn">Recebido líquido</th><th>Situação</th><th /></tr></thead>
             <tbody>{c.parcelas.map((p) => (

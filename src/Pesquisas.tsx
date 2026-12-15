@@ -132,10 +132,14 @@ export function AdminPesquisas() {
     setMsg(""); setOk("");
     setEditando({ titulo: m?.titulo || "", descricao: m?.descricao || "", anonima: m?.anonima ?? false, publico: { tipo: "todos" }, prazo: null, blocos: [], perguntas: m ? m.perguntas.map((q) => ({ ...q, opcoes: [...q.opcoes] })) : [{ tipo: "nota", texto: "", opcoes: [], obrigatoria: true }] });
   }
-  async function editar(p: Pesquisa) {
+  async function editar(p: Pesquisa & { respostas?: number }) {
     setMsg(""); setOk("");
     const { data } = await supabase.from("pesquisa_perguntas").select("*").eq("pesquisa_id", p.id).order("ordem");
-    setEditando({ id: p.id, titulo: p.titulo, descricao: p.descricao || "", anonima: p.anonima, publico: p.publico || { tipo: "todos" }, prazo: p.prazo, blocos: p.blocos || [], perguntas: ((data as Pergunta[]) || []).sort((a, b) => (a.bloco || 0) - (b.bloco || 0)).map((q) => ({ ...q, opcoes: q.opcoes || [] })) });
+    // Publicada (14/12/2026): com respostas, as perguntas que já existem ficam presas no tipo e nas opções.
+    const publicada = p.status === "publicada";
+    const originais: Record<string, { tipo: Tipo; opcoes: string[] }> = {};
+    if (publicada && (p.respostas || 0) > 0) for (const q of (data as Pergunta[]) || []) if (q.id) originais[q.id] = { tipo: q.tipo, opcoes: [...(q.opcoes || [])] };
+    setEditando({ publicada, respostas: p.respostas || 0, originais, id: p.id, titulo: p.titulo, descricao: p.descricao || "", anonima: p.anonima, publico: p.publico || { tipo: "todos" }, prazo: p.prazo, blocos: p.blocos || [], perguntas: ((data as Pergunta[]) || []).sort((a, b) => (a.bloco || 0) - (b.bloco || 0)).map((q) => ({ ...q, opcoes: q.opcoes || [] })) });
   }
   async function salvar(publicar = false) {
     if (!editando) return;
@@ -151,6 +155,15 @@ export function AdminPesquisas() {
     if (qs.some((q) => q.texto.length < 3)) return setMsg("Todas as perguntas precisam de texto.");
     if (qs.some((q) => q.tipo === "multipla" && q.opcoes.length < 2)) return setMsg("Perguntas de múltipla escolha precisam de pelo menos 2 opções.");
     setSalvando(true); setMsg("");
+    if (e.publicada && e.id) {
+      const { data: r } = await supabase.rpc("editar_pesquisa_publicada", { p_id: e.id, p_dados: { titulo: e.titulo.trim(), descricao: (e.descricao || "").trim(), prazo: e.prazo || "", blocos,
+        perguntas: qs.map((q) => ({ id: q.id || null, tipo: q.tipo, texto: q.texto, opcoes: q.tipo === "multipla" ? q.opcoes : [], obrigatoria: q.obrigatoria, bloco: q.bloco })) } });
+      const res = r as { ok?: boolean; erro?: string } | null;
+      setSalvando(false);
+      if (!res?.ok) return setMsg(res?.erro || "Não foi possível salvar as alterações.");
+      setOk("Alterações salvas. Quem ainda não respondeu já vê a pesquisa nova; nenhuma mensagem foi enviada.");
+      setEditando(null); carregar(); return;
+    }
     const corpo = { titulo: e.titulo.trim(), descricao: (e.descricao || "").trim() || null, anonima: e.anonima, publico: e.publico, prazo: e.prazo || null, blocos };
     let id = e.id;
     if (id) {
@@ -278,6 +291,7 @@ export function AdminPesquisas() {
                   ...(p.status === "teste" ? [{ t: "Ver resultado do teste", f: () => setVendo(p) }, { t: "Apagar teste e voltar a rascunho", f: () => apagarTeste(p) }] : []),
                   ...(p.status === "rascunho" ? [{ t: "Publicar", f: () => pedir(`Publicar "${p.titulo}"? Os membros passam a ver e responder.`, "Publicar", () => acao(p, "publicar")) }] : []),
                   ...(p.status === "publicada" ? [
+                    { t: "Editar", f: () => editar(p) },
                     { t: "Copiar link", f: () => copiar(linkDe(p), "Link copiado. Ao abrir, o membro entra no portal e cai direto na pesquisa.") },
                     { t: "Copiar mensagem para o WhatsApp", f: () => copiar(mensagemDe(p), "Mensagem copiada, com o link. É só colar no WhatsApp.") },
                   ] : []),
@@ -292,9 +306,12 @@ export function AdminPesquisas() {
   );
 }
 
-type Editando = Omit<Pesquisa, "id" | "status" | "exemplo" | "criado_em" | "publicada_em" | "blocos"> & { id?: string; perguntas: Pergunta[]; blocos: Bloco[] };
+type Editando = Omit<Pesquisa, "id" | "status" | "exemplo" | "criado_em" | "publicada_em" | "blocos"> & { id?: string; perguntas: Pergunta[]; blocos: Bloco[];
+  publicada?: boolean; respostas?: number; originais?: Record<string, { tipo: Tipo; opcoes: string[] }> };
 function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: Editando; set: (x: Editando) => void; eventos: { id: string; titulo: string }[]; msg: string; salvando: boolean; onSalvar: (publicar?: boolean) => void; onCancelar: () => void }) {
   const [confirma, setConfirma] = useState(false);
+  const preso = (q: Pergunta) => !!(q.id && e.originais?.[q.id]);
+  const opPresa = (q: Pergunta, o: string) => !!(q.id && e.originais?.[q.id]?.opcoes.includes(o));
   const mudarQ = (i: number, q: Partial<Pergunta>) => set({ ...e, perguntas: e.perguntas.map((x, j) => j === i ? { ...x, ...q } : x) });
   // Troca a pergunta i de lugar com a pergunta j (a vizinha dentro do mesmo bloco).
   const mover = (i: number, j?: number) => { if (j === undefined) return; const p = [...e.perguntas]; [p[i], p[j]] = [p[j], p[i]]; set({ ...e, perguntas: p }); };
@@ -327,12 +344,16 @@ function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: E
     <div className="ps">
       <style>{CSS}</style>
       <section className="ps-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div className="ps-linha"><h2>{e.id ? "Editar pesquisa" : "Nova pesquisa"}</h2><button style={ui.botaoSecundario} onClick={onCancelar}>Voltar</button></div>
+        <div className="ps-linha"><h2>{e.publicada ? "Editar pesquisa publicada" : e.id ? "Editar pesquisa" : "Nova pesquisa"}</h2><button style={ui.botaoSecundario} onClick={onCancelar}>Voltar</button></div>
+        {e.publicada && <div className="ps-mini" style={{ padding: "10px 12px", borderRadius: "var(--radius-sm)", background: "var(--surface-raised)", border: "1px solid var(--border)" }}>
+          {e.respostas ? `Esta pesquisa já tem ${e.respostas} resposta${e.respostas === 1 ? "" : "s"}. Dá para corrigir textos, mudar o prazo, acrescentar perguntas, opções e blocos. As perguntas que já existem não podem ser apagadas, mudar de tipo ou perder opções; para isso, exclua e crie de novo.` : "Esta pesquisa ainda não tem respostas: dá para mudar tudo, menos o público e o anonimato."}
+          {" "}Quem já respondeu não precisa responder de novo, e nenhuma mensagem é enviada aos membros.
+        </div>}
         <label style={ui.label}>Título<input style={{ ...ui.input, marginTop: 6 }} value={e.titulo} onChange={(x) => set({ ...e, titulo: x.target.value })} /></label>
         <label style={ui.label}>Texto de abertura (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60 }} value={e.descricao || ""} onChange={(x) => set({ ...e, descricao: x.target.value })} /></label>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <label style={{ ...ui.label, flex: "1 1 200px" }}>Quem recebe
-            <select style={{ ...ui.input, marginTop: 6 }} value={e.publico.tipo} onChange={(x) => set({ ...e, publico: { tipo: x.target.value as Publico["tipo"], valor: "" } })}>
+            <select disabled={e.publicada} style={{ ...ui.input, marginTop: 6 }} value={e.publico.tipo} onChange={(x) => set({ ...e, publico: { tipo: x.target.value as Publico["tipo"], valor: "" } })}>
               <option value="todos">Todos os membros</option><option value="segmento">Um segmento</option><option value="evento">Participantes de um evento</option>
             </select></label>
           {e.publico.tipo === "segmento" && <label style={{ ...ui.label, flex: "1 1 200px" }}>Segmento<input style={{ ...ui.input, marginTop: 6 }} value={e.publico.valor || ""} onChange={(x) => set({ ...e, publico: { ...e.publico, valor: x.target.value } })} placeholder="Ex.: saúde" /></label>}
@@ -343,7 +364,7 @@ function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: E
           <label style={{ ...ui.label, flex: "0 1 180px" }}>Prazo (opcional)<input type="date" style={{ ...ui.input, marginTop: 6 }} value={e.prazo || ""} onChange={(x) => set({ ...e, prazo: x.target.value || null })} /></label>
         </div>
         <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, color: "var(--p-text2)", cursor: "pointer" }}>
-          <input type="checkbox" checked={e.anonima} onChange={(x) => set({ ...e, anonima: x.target.checked })} style={{ marginTop: 3 }} />
+          <input type="checkbox" disabled={e.publicada} checked={e.anonima} onChange={(x) => set({ ...e, anonima: x.target.checked })} style={{ marginTop: 3 }} />
           <span><strong>Pesquisa anônima.</strong> O portal sabe quem já respondeu (para a lista de quem falta), mas a resposta não fica ligada à pessoa.</span>
         </label>
       </section>
@@ -383,18 +404,18 @@ function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: E
                       </select>}
                       <button style={ui.botaoLinha} onClick={() => mover(i, daqui[k - 1]?.i)} disabled={k === 0} aria-label="Subir pergunta">↑</button>
                       <button style={ui.botaoLinha} onClick={() => mover(i, daqui[k + 1]?.i)} disabled={k === daqui.length - 1} aria-label="Descer pergunta">↓</button>
-                      <MaisAcoes pequeno itens={[{ t: "Remover pergunta", f: () => set({ ...e, perguntas: e.perguntas.filter((_, j) => j !== i) }), perigo: true }]} />
+                      {!preso(q) && <MaisAcoes pequeno itens={[{ t: "Remover pergunta", f: () => set({ ...e, perguntas: e.perguntas.filter((_, j) => j !== i) }), perigo: true }]} />}
                     </span>
                   </div>
-                  <div className="ps-chips">{TIPOS.map(([t, r]) => <button key={t} className={`ps-chip${q.tipo === t ? " on" : ""}`} onClick={() => mudarQ(i, { tipo: t, opcoes: t === "multipla" && !q.opcoes.length ? ["", ""] : q.opcoes })}>{r}</button>)}</div>
+                  <div className="ps-chips">{TIPOS.map(([t, r]) => <button key={t} disabled={preso(q) && q.tipo !== t} style={preso(q) && q.tipo !== t ? { opacity: 0.4, cursor: "not-allowed" } : undefined} className={`ps-chip${q.tipo === t ? " on" : ""}`} onClick={() => mudarQ(i, { tipo: t, opcoes: t === "multipla" && !q.opcoes.length ? ["", ""] : q.opcoes })}>{r}</button>)}</div>
                   <input style={ui.input} value={q.texto} onChange={(x) => mudarQ(i, { texto: x.target.value })} placeholder={q.tipo === "arquivo" ? "O que o membro deve enviar (ex.: Envie a logo da sua empresa)" : "Escreva a pergunta"} />
                   {q.tipo === "arquivo" && <div className="ps-mini">O membro envia um arquivo de até 20 MB (PDF, imagem, planilha ou documento). Só a equipe com acesso a Pesquisas abre.</div>}
                   {q.tipo === "multipla" && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       {q.opcoes.map((o, k2) => (
                         <div key={k2} style={{ display: "flex", gap: 6 }}>
-                          <input style={ui.input} value={o} onChange={(x) => mudarQ(i, { opcoes: q.opcoes.map((y, z) => z === k2 ? x.target.value : y) })} placeholder={`Opção ${k2 + 1}`} />
-                          <button style={ui.botaoSecundario} onClick={() => mudarQ(i, { opcoes: q.opcoes.filter((_, z) => z !== k2) })} aria-label="Tirar opção">×</button>
+                          <input style={ui.input} readOnly={opPresa(q, o)} title={opPresa(q, o) ? "Já tem respostas com esta opção" : undefined} value={o} onChange={(x) => mudarQ(i, { opcoes: q.opcoes.map((y, z) => z === k2 ? x.target.value : y) })} placeholder={`Opção ${k2 + 1}`} />
+                          {!opPresa(q, o) && <button style={ui.botaoSecundario} onClick={() => mudarQ(i, { opcoes: q.opcoes.filter((_, z) => z !== k2) })} aria-label="Tirar opção">×</button>}
                         </div>
                       ))}
                       <button style={{ ...ui.botaoSecundario, alignSelf: "flex-start" }} onClick={() => mudarQ(i, { opcoes: [...q.opcoes, ""] })}>+ Opção</button>
@@ -411,9 +432,10 @@ function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: E
       </div>
       {msg && <div style={{ ...ui.erro, marginTop: 14 }}>{msg}</div>}
       <div className="ps-acoes" style={{ marginTop: 16, justifyContent: "flex-end" }}>
+        {e.publicada ? <><button style={ui.botaoSecundario} disabled={salvando} onClick={onCancelar}>Cancelar</button><button style={ui.botao} disabled={salvando} onClick={() => onSalvar(false)}>{salvando ? "Salvando…" : "Salvar alterações"}</button></> : <>
         <button style={ui.botaoSecundario} disabled={salvando} onClick={() => onSalvar(false)}>Salvar rascunho</button>
         {confirma ? <><button style={ui.botao} disabled={salvando} onClick={() => onSalvar(true)}>{salvando ? "Publicando…" : "Confirmar: publicar e avisar os membros"}</button><button style={ui.botaoSecundario} onClick={() => setConfirma(false)}>Cancelar</button></>
-          : <button style={ui.botao} disabled={salvando} onClick={() => setConfirma(true)}>Publicar</button>}
+          : <button style={ui.botao} disabled={salvando} onClick={() => setConfirma(true)}>Publicar</button>}</>}
       </div>
     </div>
   );

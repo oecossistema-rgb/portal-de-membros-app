@@ -6,14 +6,14 @@ import { ui } from "./ui";
 import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { confirmar } from "./confirmar";
 
-type StP = "paga" | "parcial" | "vencida" | "a_vencer";
-type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade"; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null };
+type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
+type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade"; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
 type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null };
 type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
 type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string } | null;
 type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
   encerrada_em: string | null; obs: string | null; situacao: Sit; dias_atraso: number; proximo: string | null; total_plano: number; pago: number; em_atraso: number;
-  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[] };
+  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[]; contrato?: { status: string; vigencia_inicio: string | null; assinado_em: string | null; plano: Plano } | null };
 type Aberto = { tipo: "recusado" | "aguardando"; metodo: string | null; oferta: string | null; desde: string; ultima: string; tentativas: number };
 type Pend = { sem_membro: { id: number; oferta: string | null; valor: number; pago_em: string; metodo: string | null }[]; sem_dados: { id: string; nome: string; abertas: number }[];
   ligadas_manual: { id: number; oferta: string | null; valor: number; pago_em: string; membro: string | null; nao_membro: boolean }[] };
@@ -45,7 +45,7 @@ export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
   encerrada: { t: "Encerrado", cor: "var(--text-secondary)", ajuda: "Acompanhamento encerrado." },
 };
 const ST_P: Record<StP, { t: string; cor: string }> = {
-  paga: { t: "Paga", cor: "var(--success)" }, parcial: { t: "Parcial", cor: "var(--warning)" }, vencida: { t: "Vencida", cor: "var(--danger)" }, a_vencer: { t: "A vencer", cor: "var(--text-secondary)" },
+  paga: { t: "Paga", cor: "var(--success)" }, paga_equipe: { t: "Paga (confirmada pela equipe)", cor: "var(--success)" }, isenta: { t: "Isenta", cor: "var(--text-secondary)" }, cancelada: { t: "Cancelada", cor: "var(--text-secondary)" }, parcial: { t: "Parcial", cor: "var(--warning)" }, vencida: { t: "Vencida", cor: "var(--danger)" }, a_vencer: { t: "A vencer", cor: "var(--text-secondary)" },
 };
 const FORMAS: [string, string][] = [["pix", "PIX"], ["boleto", "Boleto (banco)"], ["transferencia", "Transferência"], ["cartao", "Cartão (fora da Greenn)"], ["permuta", "Permuta"], ["outro", "Outro"]];
 
@@ -53,6 +53,8 @@ const CSS = `
 .fa-mes{display:flex;align-items:center;gap:8px;margin:0 0 16px}
 .fa-mes b{font-size:16px;font-weight:600;min-width:170px;text-align:center}
 .fa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.fa-sec-tit{font-size:13px;font-weight:600;color:var(--text-primary);margin:2px 0 -4px}.fa-sec-tit span{font-weight:400;color:var(--text-secondary)}
+.fa-kpis-c{margin-bottom:0;gap:12px}.fa-kpis-c .fa-kpi{padding:12px 16px}.fa-kpis-c .fa-kpi small{margin-bottom:4px}.fa-kpis-c .fa-kpi b{font-size:20px;line-height:28px}.fa-kpis-c .fa-kpi span{margin-top:2px}
 .fa-clic{cursor:pointer;transition:border-color .15s}.fa-clic:hover,.fa-clic:focus-visible{border-color:var(--accent, var(--primary))}
 .fa-kpi{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad, 20px)}
 .fa-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
@@ -96,7 +98,7 @@ export default function FinAcompanhamento() {
     supabase.rpc("financeiro_pendencias").then(({ data: p }) => setPend(p && !(p as { erro?: string }).erro ? (p as Pend) : null));
   }
   useEffect(() => { carregar(mes); }, [mes]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { supabase.rpc("minhas_permissoes").then(({ data }) => setPodeEditar((data as Record<string, string> | null)?.financeiro === "editar")); }, []);
+  useEffect(() => { supabase.rpc("financeiro_pode_editar").then(({ data }) => setPodeEditar(data === true)); }, []);
 
   if (erro) return <div style={ui.erro}>{erro}</div>;
   if (!d) return <div style={ui.aviso}>Carregando…</div>;
@@ -183,6 +185,16 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     await onMudou();
   }
   const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
+  async function mudarStatus(p: Parcela, st: string) {
+    const nome = { paga_equipe: "Paga (confirmada pela equipe)", isenta: "Isenta", cancelada: "Cancelada", automatico: "automático (Greenn e recebimentos)" }[st] || st;
+    const txt = st === "automatico" ? `Voltar a parcela ${p.numero} (${dt(p.vencimento)}) para o cálculo automático?`
+      : `Marcar a parcela ${p.numero} (${dt(p.vencimento)}, ${brl(p.valor)}) como ${nome}?${st === "paga_equipe" ? " Ela fica paga sem registrar valor recebido." : " Ela deixa de contar no total, no a receber e no atraso."}`;
+    if (!(await confirmar(txt, { ok: "Confirmar", perigo: st === "cancelada" }))) return;
+    const { data } = await supabase.rpc("financeiro_status_parcela", { p_parcela: p.id, p_status: st, p_obs: null });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) return setMsg(r?.erro || "Não foi possível alterar.");
+    await onMudou();
+  }
   const liqParcela = useMemo(() => {
     const pags = [...c.pagamentos].sort((a, b) => a.data.localeCompare(b.data) || a.ref.localeCompare(b.ref)).map((p) => { const l = liq(p); return { resto: Number(p.valor), taxa: l == null ? null : l / Number(p.valor) }; });
     const out: Record<string, number | null> = {}; let i = 0;
@@ -204,7 +216,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div style={{ minWidth: 0, flex: "1 1 300px" }}>
             <h2 style={{ margin: 0, fontSize: 20, lineHeight: "28px", fontWeight: 600 }}>{c.nome}</h2>
-            <div className="fa-nota">{c.empresa || "—"}{c.origem === "greenn" ? " · montado a partir da Greenn" : c.origem === "existente" ? " · a partir do contrato" : ""}</div>
+            {c.empresa && <div className="fa-nota">{c.empresa}</div>}
             <div style={{ marginTop: 6 }}><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && c.situacao !== "conferir" ? ` · ${c.dias_atraso} dia(s)` : ""}</Etiqueta></div>
           </div>
           <div className="fa-linha">
@@ -213,17 +225,16 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
-        <div className="fa-nota" style={{ fontWeight: 600, color: "var(--text-primary)" }}>Contrato</div>
-        <div className="fa-kpis" style={{ marginBottom: 0 }}>
-          <div className="fa-kpi"><small>Total do contrato</small><b>{totalContrato(c.plano) ? brl(totalContrato(c.plano)) : "—"}</b></div>
-          <div className="fa-kpi"><small>Adesão</small><b>{c.plano?.valor_adesao ? brl(c.plano.valor_adesao) : "—"}</b>{!!c.plano?.adesao_parcelas && c.plano.adesao_parcelas > 1 && <span>em {c.plano.adesao_parcelas}x</span>}</div>
-          <div className="fa-kpi"><small>Mensalidade</small><b>{c.plano?.valor_mensalidade ? brl(c.plano.valor_mensalidade) : "—"}</b>{!!c.plano?.numero_mensalidades && <span>{c.plano.numero_mensalidades} mensalidades</span>}</div>
-          <div className="fa-kpi"><small>Forma de pagamento</small><b style={{ fontSize: 18, lineHeight: "26px" }}>{c.plano?.forma_pagamento || "—"}</b>{!!c.plano?.dia_vencimento && <span>vence dia {c.plano.dia_vencimento}</span>}</div>
-        </div>
-        {c.origem === "existente" && <p className="fa-nota">As parcelas vêm do contrato: nenhuma assinatura deste membro foi encontrada na Greenn. Se ele paga por PIX ou boleto direto no banco, marque os recebimentos abaixo.</p>}
-        <DadosContrato p={c.plano} greenn={c.origem === "greenn"} />
-        <div className="fa-nota" style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: 4 }}>{c.origem === "greenn" ? "Greenn" : "Greenn e recebimentos"}</div>
-        <div className="fa-kpis" style={{ marginBottom: 0 }}>
+        {(() => { const k = c.contrato; const pc = k?.plano || null; return (<>
+        <div className="fa-sec-tit">Contrato{k ? <span> · {k.status === "assinado" ? `assinado${k.assinado_em ? ` em ${dt(k.assinado_em)}` : ""}` : k.status}{k.vigencia_inicio ? ` · início ${dt(k.vigencia_inicio)}` : ""} · valores lidos do PDF do contrato</span> : <span> · nenhum contrato no portal</span>}</div>
+        <div className="fa-kpis fa-kpis-c">
+          <div className="fa-kpi"><small>Total do contrato</small><b>{totalContrato(pc) ? brl(totalContrato(pc)) : "—"}</b></div>
+          <div className="fa-kpi"><small>Adesão</small><b>{pc?.valor_adesao ? brl(pc.valor_adesao) : "—"}</b>{!!pc?.adesao_parcelas && pc.adesao_parcelas > 1 && <span>em {pc.adesao_parcelas}x</span>}</div>
+          <div className="fa-kpi"><small>Mensalidade</small><b>{pc?.valor_mensalidade ? brl(pc.valor_mensalidade) : "—"}</b>{!!pc?.numero_mensalidades && <span>{pc.numero_mensalidades} mensalidades</span>}</div>
+        </div></>); })()}
+        {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
+        <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Greenn e recebimentos"}</div>
+        <div className="fa-kpis fa-kpis-c">
           <div className="fa-kpi"><small>Total combinado</small><b>{brl(c.total_plano)}</b></div>
           <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b>{(() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
@@ -245,8 +256,19 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
                 <td className="dir">{brl(p.valor)}</td>
                 <td className="dir fa-sec">{p.alocado ? brl(p.alocado) : "—"}{p.pago_em && <div className="fa-nota">em {dt(p.pago_em)}</div>}</td>
                 <td className="dir fa-sec">{!p.alocado ? "—" : liqParcela[p.id] == null ? <span className="fa-nota">aguardando Greenn</span> : brl(liqParcela[p.id])}{p.alocado > 0 && liqParcela[p.id] != null && p.alocado - (liqParcela[p.id] as number) > 0.009 && <div className="fa-nota">taxa {brl(p.alocado - (liqParcela[p.id] as number))}</div>}</td>
-                <td><Etiqueta cor={ST_P[p.status].cor}>{ST_P[p.status].t}</Etiqueta></td>
-                <td className="dir">{podeEditar && p.status !== "paga" && !c.encerrada_em && <button style={ui.botaoLinha} onClick={() => { setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}` }); }}>Marcar recebido</button>}</td>
+                <td><Etiqueta cor={(ST_P[p.status] || ST_P.a_vencer).cor}>{(ST_P[p.status] || ST_P.a_vencer).t}</Etiqueta>{p.ajuste && <div className="fa-nota" style={{ fontSize: 12 }}>definida pela equipe</div>}</td>
+                <td className="dir">{podeEditar && !c.encerrada_em && (
+                  <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 8px" }} value="" aria-label={`Alterar situação da parcela ${p.numero}`}
+                    onChange={(e) => { const v = e.target.value; e.target.value = "";
+                      if (v === "receber") { setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}` }); }
+                      else if (v) mudarStatus(p, v); }}>
+                    <option value="">Alterar situação…</option>
+                    {!p.ajuste && p.status !== "paga" && <option value="receber">Registrar recebimento (valor)</option>}
+                    {p.ajuste !== "paga_equipe" && <option value="paga_equipe">Paga (confirmada pela equipe)</option>}
+                    {p.ajuste !== "isenta" && <option value="isenta">Isenta</option>}
+                    {p.ajuste !== "cancelada" && <option value="cancelada">Cancelada</option>}
+                    {!!p.ajuste && <option value="automatico">Voltar ao automático</option>}
+                  </select>)}</td>
               </tr>))}</tbody>
           </table></div>)}
         {recebendo && (
@@ -466,8 +488,8 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
   const linhas: L[] = kpi === "recebido"
     ? ativos.flatMap((c) => c.pagamentos.filter((p) => noMes(p.data)).map((p) => ({ cid: c.id, nome: c.nome, data: p.data, valor: p.valor, pago: p.valor, status: null,
         info: p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.includes("·") ? ` · ${METODO[p.forma.split("·")[1].trim()] || p.forma.split("·")[1].trim()}` : ""}` })))
-    : ativos.flatMap((c) => c.parcelas.filter((p) => kpi === "atraso" ? p.vencimento < d.hoje && p.valor - p.alocado > 0.009
-        : noMes(p.vencimento) && (kpi === "receber" || p.valor - p.alocado > 0.009)).map((p) => ({ cid: c.id, nome: c.nome, data: p.vencimento, valor: kpi === "receber" ? p.valor : p.valor - p.alocado, pago: p.alocado, status: p.status,
+    : ativos.flatMap((c) => c.parcelas.filter((p) => (kpi === "receber" ? !["isenta", "cancelada"].includes(p.ajuste || "") : !p.ajuste) && (kpi === "atraso" ? p.vencimento < d.hoje && p.valor - p.alocado > 0.009
+        : noMes(p.vencimento) && (kpi === "receber" || p.valor - p.alocado > 0.009))).map((p) => ({ cid: c.id, nome: c.nome, data: p.vencimento, valor: kpi === "receber" ? p.valor : p.valor - p.alocado, pago: p.alocado, status: p.status,
         info: `${p.tipo === "adesao" ? "Adesão" : "Mensalidade"} ${p.numero}` })));
   const vis = linhas.filter((l) => !st || l.status === st).sort((a, b) => a.data.localeCompare(b.data) || a.nome.localeCompare(b.nome));
   const cont = (k: StP) => linhas.filter((l) => l.status === k).length;
@@ -496,27 +518,6 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
   );
 }
 
-// Só o que está escrito no contrato (sem interpretação): campos com valor 0 ou vazios não aparecem.
-function DadosContrato({ p, greenn }: { p: Plano; greenn: boolean }) {
-  if (!p || (p as { sem_leitura?: boolean }).sem_leitura) return null;
-  const itens: [string, string][] = [];
-  if (p.valor_adesao) itens.push(["Adesão", `${brl(p.valor_adesao)}${p.adesao_parcelas && p.adesao_parcelas > 1 ? ` em ${p.adesao_parcelas}x` : ""}`]);
-  if (p.valor_mensalidade) itens.push(["Mensalidade", `${brl(p.valor_mensalidade)}${p.numero_mensalidades ? ` × ${p.numero_mensalidades}` : ""}`]);
-  else if (p.numero_mensalidades) itens.push(["Mensalidades", `${p.numero_mensalidades}`]);
-  if (p.valor_total) itens.push(["Valor total", brl(p.valor_total)]);
-  if (p.forma_pagamento) itens.push(["Forma de pagamento", p.forma_pagamento]);
-  if (p.dia_vencimento) itens.push(["Vencimento", `dia ${p.dia_vencimento}`]);
-  if (!itens.length) return null;
-  return (
-    <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-sm, 8px)", padding: "10px 14px" }}>
-      <div className="fa-nota" style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>Dados do contrato</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 24px" }}>
-        {itens.map(([t, v]) => <div key={t} style={{ fontSize: 14 }}><span className="fa-nota">{t}: </span><b className="fa-num" style={{ fontWeight: 600 }}>{v}</b></div>)}
-      </div>
-      <div className="fa-nota" style={{ marginTop: 6, fontSize: 12 }}>{greenn ? "Copiado do contrato. As parcelas abaixo vêm da Greenn." : "Copiado do contrato. As parcelas abaixo seguem este plano."}</div>
-    </div>
-  );
-}
 
 type Div = { membro_id: string; nome: string; contrato_status: string | null; vigencia_inicio: string | null; contrato: Plano; greenn_oferta: string | null; greenn_mensalidade: number | null;
   greenn_parcelas: number | null; greenn_pago: number | null; greenn_primeiro: string | null; greenn_ultimo: string | null; manual: number; acompanhamento: string | null; divergencias: string[] };

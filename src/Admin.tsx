@@ -109,7 +109,7 @@ export const MENU_ADMIN: { grupo: string; icone: "grafico" | "pessoas" | "aperto
     { aba: "pesquisas", titulo: "Pesquisas", descricao: "Criar, publicar e acompanhar as respostas das pesquisas com os membros." },
   ] },
   { grupo: "Financeiro", icone: "grafico", itens: [
-    { aba: "financeiro", titulo: "Financeiro", descricao: "Cobranças dos membros pela assinatura da Greenn: em dia, a vencer, vencido e inadimplente." },
+    { aba: "financeiro", titulo: "Financeiro", descricao: "Acompanhamento do que cada membro combinou, pagou e ainda deve: a receber no mês, recebido e em atraso." },
   ] },
   { grupo: "Indicações e Cashback", icone: "foguete", itens: [
     { aba: "indicacoes", titulo: "Indicações e Cashback", descricao: "Indicações dos membros, ligação com o Kommo, pagamentos da Greenn e saldos de cashback." },

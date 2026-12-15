@@ -1,0 +1,348 @@
+// Financeiro · Acompanhamento (alinhado com Rodrigo em 15/12/2026). O portal não cria cobrança: a Greenn e o banco cobram.
+// Aqui fica o combinado de cada membro (parcelas), o que foi pago (Greenn automático + marcação manual) e a visão do mês.
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabase";
+import { ui } from "./ui";
+import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
+import { confirmar } from "./confirmar";
+
+type StP = "paga" | "parcial" | "vencida" | "a_vencer";
+type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade"; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null };
+type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean };
+type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
+type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string } | null;
+type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
+  encerrada_em: string | null; obs: string | null; situacao: Sit; dias_atraso: number; proximo: string | null; total_plano: number; pago: number; em_atraso: number;
+  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[] };
+type Dados = { mes: string; hoje: string; dias_inadimplente: number; resumo: { a_receber: number; recebido: number; em_atraso: number; em_atraso_conferir: number; previsao: { mes: string; valor: number }[] }; cobrancas: Cob[] };
+
+const brl = (v: number | null | undefined) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const nomeMes = (iso: string) => { const [a, m] = iso.split("-").map(Number); const t = MESES[m - 1]; return `${t[0].toUpperCase()}${t.slice(1)} de ${a}`; };
+const somaMes = (iso: string, n: number) => { const [a, m] = iso.split("-").map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 10); };
+const hojeBA = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
+
+export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
+  em_dia: { t: "Em dia", cor: "var(--success)", ajuda: "Nenhuma parcela vencida." },
+  a_vencer: { t: "Vence em breve", cor: "var(--warning)", ajuda: "A próxima parcela vence nos próximos dias." },
+  vencido: { t: "Vencido", cor: "var(--danger)", ajuda: "Há parcela vencida sem pagamento." },
+  inadimplente: { t: "Inadimplente", cor: "var(--danger)", ajuda: "Parcela vencida há mais dias que o limite das regras." },
+  conferir: { t: "A conferir", cor: "var(--accent-text)", ajuda: "Parece haver parcela em aberto, mas o combinado ainda não foi conferido pela equipe (pode ter sido pago por PIX ou boleto fora da Greenn)." },
+  quitado: { t: "Quitado", cor: "var(--success)", ajuda: "Todas as parcelas pagas." },
+  sem_plano: { t: "Sem combinado", cor: "var(--text-secondary)", ajuda: "Ainda não tem parcelas cadastradas." },
+  encerrada: { t: "Encerrado", cor: "var(--text-secondary)", ajuda: "Acompanhamento encerrado." },
+};
+const ST_P: Record<StP, { t: string; cor: string }> = {
+  paga: { t: "Paga", cor: "var(--success)" }, parcial: { t: "Parcial", cor: "var(--warning)" }, vencida: { t: "Vencida", cor: "var(--danger)" }, a_vencer: { t: "A vencer", cor: "var(--text-secondary)" },
+};
+const FORMAS: [string, string][] = [["pix", "PIX"], ["boleto", "Boleto (banco)"], ["transferencia", "Transferência"], ["cartao", "Cartão (fora da Greenn)"], ["permuta", "Permuta"], ["outro", "Outro"]];
+
+const CSS = `
+.fa-mes{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+.fa-mes b{font-size:16px;font-weight:600;min-width:170px;text-align:center}
+.fa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.fa-kpi{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad, 20px)}
+.fa-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
+.fa-kpi b{font-size:26px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.fa-kpi span{display:block;font-size:12px;color:var(--text-secondary);margin-top:4px}
+.fa-prev{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin:0 0 16px}
+.fa-prev b{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
+.fa-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.fa-card{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:20px;margin-bottom:16px}
+.fa-tab{width:100%;border-collapse:collapse;font-size:14px}
+.fa-tab th{text-align:left;font-weight:500;font-size:12px;color:var(--text-secondary);padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+.fa-tab td{padding:8px 12px;border-top:1px solid var(--border);vertical-align:middle}
+.fa-tab tbody tr:first-child td{border-top:0}
+.fa-tab .dir{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fa-nota{font-size:13px;color:var(--text-secondary);line-height:20px;margin:0}
+.fa-num{font-variant-numeric:tabular-nums}
+.fa-atraso{color:var(--danger);font-weight:600}
+.fa-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fa-linha select,.fa-linha input{min-height:var(--control-sm);height:var(--control-sm);font-size:13px;padding:0 10px;width:auto}
+@media (max-width:900px){.fa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-sec{display:none}}
+@media (max-width:600px){.fa-kpi{padding:14px}.fa-kpi b{font-size:18px;line-height:24px}.fa-card{padding:14px}.fa-tab th,.fa-tab td{padding:8px 6px}}
+`;
+
+export default function FinAcompanhamento() {
+  const [mes, setMes] = useState(() => hojeBA().slice(0, 8) + "01");
+  const [d, setD] = useState<Dados | null>(null);
+  const [erro, setErro] = useState("");
+  const [podeEditar, setPodeEditar] = useState(false);
+  const [aba, setAba] = useState<"todos" | "atraso" | "conferir" | "em_dia" | "quitado" | "encerrados">("todos");
+  const [busca, setBusca] = useState("");
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const [adicionando, setAdicionando] = useState(false);
+
+  async function carregar(m = mes) {
+    const { data, error } = await supabase.rpc("financeiro_acompanhamento", { p_mes: m });
+    if (error) return setErro("Não foi possível carregar o acompanhamento.");
+    setErro(""); setD(data as Dados);
+  }
+  useEffect(() => { carregar(mes); }, [mes]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { supabase.rpc("minhas_permissoes").then(({ data }) => setPodeEditar((data as Record<string, string> | null)?.financeiro === "editar")); }, []);
+
+  if (erro) return <div style={ui.erro}>{erro}</div>;
+  if (!d) return <div style={ui.aviso}>Carregando…</div>;
+  const aberto = abertoId ? d.cobrancas.find((c) => c.id === abertoId) : null;
+  if (aberto) return <Detalhe c={aberto} podeEditar={podeEditar} hoje={d.hoje} onVoltar={() => setAbertoId(null)} onMudou={() => carregar()} />;
+  if (adicionando) return <Adicionar ja={d.cobrancas.filter((c) => !c.encerrada_em).map((c) => c.membro_id)} onVoltar={() => setAdicionando(false)} onCriado={async (id) => { setAdicionando(false); await carregar(); setAbertoId(id); }} />;
+
+  const ativos = d.cobrancas.filter((c) => !c.encerrada_em);
+  const grupo = (c: Cob) => c.encerrada_em ? "encerrados" : c.situacao === "vencido" || c.situacao === "inadimplente" ? "atraso" : c.situacao === "conferir" || c.situacao === "sem_plano" ? "conferir" : c.situacao === "quitado" ? "quitado" : "em_dia";
+  const cont = (g: string) => d.cobrancas.filter((c) => grupo(c) === g).length;
+  const vis = d.cobrancas.filter((c) => (aba === "todos" ? !c.encerrada_em : grupo(c) === aba) && (!busca.trim() || `${c.nome} ${c.empresa || ""}`.toLowerCase().includes(busca.trim().toLowerCase())))
+    .sort((a, b) => b.em_atraso - a.em_atraso || (a.proximo || "9").localeCompare(b.proximo || "9"));
+  const falta = Math.max(0, d.resumo.a_receber - d.resumo.recebido);
+
+  return (
+    <div>
+      <style>{CSS}</style>
+      {podeEditar && <AcaoTopo><button style={ui.botaoSecundario} onClick={() => setAdicionando(true)}>Adicionar acompanhamento</button></AcaoTopo>}
+      <div className="fa-mes">
+        <button style={ui.botaoLinha} onClick={() => setMes(somaMes(mes, -1))} aria-label="Mês anterior">‹</button>
+        <b>{nomeMes(mes)}</b>
+        <button style={ui.botaoLinha} onClick={() => setMes(somaMes(mes, 1))} aria-label="Próximo mês">›</button>
+        {mes.slice(0, 7) !== d.hoje.slice(0, 7) && <button style={ui.botaoGhost} onClick={() => setMes(d.hoje.slice(0, 8) + "01")}>Mês atual</button>}
+      </div>
+      <div className="fa-kpis">
+        <div className="fa-kpi"><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
+        <div className="fa-kpi"><small>Recebido</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>dessas parcelas</span></div>
+        <div className="fa-kpi"><small>Falta receber</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
+        <div className="fa-kpi"><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
+          <span>{d.resumo.em_atraso_conferir ? `+ ${brl(d.resumo.em_atraso_conferir)} a conferir` : "combinados conferidos"}</span></div>
+      </div>
+      {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
+      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["conferir", "A conferir", cont("conferir")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")]] as const} ativa={aba} onTrocar={setAba} />
+      <div className="fa-filtros"><input style={{ ...ui.input, width: "auto", flex: "1 1 240px", maxWidth: 360, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
+      {aba === "conferir" && <p className="fa-nota" style={{ marginBottom: 12 }}>{SIT.conferir.ajuda} Abra o membro, confira o combinado e marque o que foi pago por fora.</p>}
+      <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 170px 130px 140px" }}>
+        <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
+        {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
+          <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => setAbertoId(c.id)} onKeyDown={(e) => { if (e.key === "Enter") setAbertoId(c.id); }}>
+            <div className="dl-c1"><div className="dl-nome">{c.nome}</div><div className="dl-meta">{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)}</div></div>
+            <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
+            <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
+            <span className="dl-txt dl-sec">{dt(c.proximo)}</span>
+            <span className={`dl-txt dl-sec dl-dir${c.em_atraso && c.plano_conferido_em ? " fa-atraso" : ""}`}>{c.em_atraso ? brl(c.em_atraso) : "—"}</span>
+          </div>))}
+      </div>
+      <p className="fa-nota">Pagamentos da Greenn entram sozinhos todo dia às 6h e baixam as parcelas da mais antiga para a mais nova. O que for pago por PIX, boleto direto no banco ou permuta, marque dentro do membro. Nada daqui é enviado ao membro.</p>
+    </div>
+  );
+}
+
+function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEditar: boolean; hoje: string; onVoltar: () => void; onMudou: () => Promise<void> }) {
+  const [editando, setEditando] = useState(false);
+  const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string } | null>(null);
+  const [msg, setMsg] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  if (editando) return <EditorPlano c={c} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
+  async function receber() {
+    if (!recebendo) return;
+    const v = Number(recebendo.valor.replace(/\./g, "").replace(",", "."));
+    if (!(v > 0)) return setMsg("Informe o valor recebido.");
+    setSalvando(true); setMsg("");
+    const { data } = await supabase.rpc("financeiro_receber", { p_cobranca: c.id, p_data: recebendo.data, p_valor: v, p_forma: recebendo.forma, p_obs: recebendo.obs || null });
+    setSalvando(false);
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) return setMsg(r?.erro || "Não foi possível registrar.");
+    setRecebendo(null); await onMudou();
+  }
+  async function desfazer(p: Pag) {
+    if (!(await confirmar(`Desfazer o recebimento de ${brl(p.valor)} de ${dt(p.data)}?`, { ok: "Desfazer", perigo: true }))) return;
+    await supabase.rpc("financeiro_desfazer_recebimento", { p_id: p.ref.replace(/^rec:/, "") });
+    await onMudou();
+  }
+  async function encerrar(sim: boolean) {
+    if (sim && !(await confirmar(`Encerrar o acompanhamento de ${c.nome}? Ele sai dos totais do mês. Dá para reabrir depois.`, { ok: "Encerrar" }))) return;
+    await supabase.rpc("financeiro_encerrar", { p_cobranca: c.id, p_encerrar: sim });
+    await onMudou();
+  }
+  const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
+  return (
+    <div>
+      <style>{CSS}</style>
+      <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <div style={{ minWidth: 0, flex: "1 1 300px" }}>
+            <h2 style={{ margin: 0, fontSize: 20, lineHeight: "28px", fontWeight: 600 }}>{c.nome}</h2>
+            <div className="fa-nota">{c.empresa || "—"}{c.origem === "existente" ? " · contrato anterior ao financeiro" : ""}</div>
+            <div style={{ marginTop: 6 }}><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && c.situacao !== "conferir" ? ` · ${c.dias_atraso} dia(s)` : ""}</Etiqueta></div>
+          </div>
+          <div className="fa-linha">
+            {podeEditar && !c.encerrada_em && <button style={ui.botao} onClick={() => setEditando(true)}>{c.plano_conferido_em ? "Editar combinado" : "Conferir combinado"}</button>}
+            <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
+            {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
+          </div>
+        </div>
+        <div className="fa-kpis" style={{ marginBottom: 0 }}>
+          <div className="fa-kpi"><small>Total combinado</small><b>{brl(c.total_plano)}</b></div>
+          <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b></div>
+          <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
+          <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
+        </div>
+        {!c.plano_conferido_em && <div style={{ ...ui.aviso, margin: 0 }}><b>Combinado ainda não conferido.</b> {c.plano?.observacao ? `Lido do contrato: ${c.plano.observacao}` : "Monte o combinado deste membro."}</div>}
+        {c.obs && <p className="fa-nota"><b>Observação:</b> {c.obs}</p>}
+      </div>
+
+      <div className="fa-card">
+        <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
+        {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Conferir combinado" para montar.</p> : (
+          <div style={{ overflowX: "auto" }}><table className="fa-tab">
+            <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th>Situação</th><th /></tr></thead>
+            <tbody>{c.parcelas.map((p) => (
+              <tr key={p.id}>
+                <td className="fa-num">{p.numero}</td>
+                <td>{p.tipo === "adesao" ? "Adesão" : "Mensalidade"}{p.obs && <div className="fa-nota">{p.obs}</div>}</td>
+                <td className={p.status === "vencida" || (p.status === "parcial" && p.vencimento < hoje) ? "fa-atraso" : ""}>{dt(p.vencimento)}</td>
+                <td className="dir">{brl(p.valor)}</td>
+                <td className="dir fa-sec">{p.alocado ? brl(p.alocado) : "—"}{p.pago_em && <div className="fa-nota">em {dt(p.pago_em)}</div>}</td>
+                <td><Etiqueta cor={ST_P[p.status].cor}>{ST_P[p.status].t}</Etiqueta></td>
+                <td className="dir">{podeEditar && p.status !== "paga" && !c.encerrada_em && <button style={ui.botaoLinha} onClick={() => { setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}` }); }}>Marcar recebido</button>}</td>
+              </tr>))}</tbody>
+          </table></div>)}
+        {recebendo && (
+          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>
+            <b style={{ fontSize: 14 }}>Registrar recebimento</b>
+            <div className="fa-linha">
+              <input style={{ ...ui.input, width: 130 }} inputMode="decimal" value={recebendo.valor} onChange={(e) => setRecebendo({ ...recebendo, valor: e.target.value })} aria-label="Valor em reais" />
+              <input type="date" style={{ ...ui.input, width: "auto" }} value={recebendo.data} onChange={(e) => setRecebendo({ ...recebendo, data: e.target.value })} aria-label="Data" />
+              <select style={{ ...ui.input, width: "auto" }} value={recebendo.forma} onChange={(e) => setRecebendo({ ...recebendo, forma: e.target.value })} aria-label="Forma">{FORMAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+              <input style={{ ...ui.input, flex: "1 1 200px" }} placeholder="Observação (opcional)" value={recebendo.obs} onChange={(e) => setRecebendo({ ...recebendo, obs: e.target.value })} />
+              <button style={ui.botao} disabled={salvando} onClick={receber}>{salvando ? "Salvando…" : "Registrar"}</button>
+              <button style={ui.botaoGhost} onClick={() => setRecebendo(null)}>Cancelar</button>
+            </div>
+            {msg && <div style={ui.erro}>{msg}</div>}
+            <p className="fa-nota">O valor baixa as parcelas da mais antiga para a mais nova. Se for maior que a parcela, o resto vai para a seguinte.</p>
+          </div>)}
+      </div>
+
+      <div className="fa-card">
+        <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Pagamentos recebidos</h3>
+        {!c.pagamentos.length ? <p className="fa-nota">Nenhum pagamento encontrado na Greenn nem marcado pela equipe.</p> : (
+          <table className="fa-tab"><thead><tr><th>Data</th><th className="dir">Valor</th><th>Origem</th><th /></tr></thead>
+            <tbody>{c.pagamentos.map((p) => (
+              <tr key={p.ref}><td>{dt(p.data)}</td><td className="dir">{brl(p.valor)}</td>
+                <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.includes("·") ? ` · ${p.forma.split("·")[1].trim().replace("credit_card", "cartão").replace("boleto", "boleto").replace("pix", "PIX")}` : ""}`}</td>
+                <td className="dir">{podeEditar && p.manual && <button style={ui.botaoGhost} onClick={() => desfazer(p)}>Desfazer</button>}</td></tr>))}</tbody></table>)}
+      </div>
+    </div>
+  );
+}
+
+type Linha = { tipo: "adesao" | "mensalidade"; vencimento: string; valor: string; obs: string };
+function gerar(g: { adesao: string; adesaoN: string; adesaoIni: string; mens: string; mensN: string; mensIni: string }): Linha[] {
+  const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+  const out: Linha[] = [];
+  const add = (ini: string, k: number) => { const [a, m, dd] = ini.split("-").map(Number); const d = new Date(Date.UTC(a, m - 1 + k, 1)); const ult = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(dd, ult)); return d.toISOString().slice(0, 10); };
+  const an = Math.max(0, Math.round(num(g.adesaoN))), mn = Math.max(0, Math.round(num(g.mensN)));
+  if (num(g.adesao) > 0 && an > 0 && g.adesaoIni) for (let i = 0; i < an; i++) out.push({ tipo: "adesao", vencimento: add(g.adesaoIni, i), valor: (Math.round((num(g.adesao) / an) * 100) / 100).toFixed(2).replace(".", ","), obs: an > 1 ? `Adesão ${i + 1}/${an}` : "" });
+  if (num(g.mens) > 0 && mn > 0 && g.mensIni) for (let i = 0; i < mn; i++) out.push({ tipo: "mensalidade", vencimento: add(g.mensIni, i), valor: num(g.mens).toFixed(2).replace(".", ","), obs: "" });
+  return out;
+}
+
+function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; onSalvo: () => Promise<void> }) {
+  const p = c.plano || {};
+  const ades = c.parcelas.filter((x) => x.tipo === "adesao"), mens = c.parcelas.filter((x) => x.tipo === "mensalidade");
+  const fmt = (n?: number) => (n ? String(n).replace(".", ",") : "");
+  const [g, setG] = useState({
+    adesao: fmt(ades.length ? ades.reduce((t, x) => t + Number(x.valor), 0) : p.valor_adesao), adesaoN: String(ades.length || p.adesao_parcelas || (p.valor_adesao ? 1 : 0) || ""), adesaoIni: ades[0]?.vencimento || "",
+    mens: fmt(mens[0]?.valor || p.valor_mensalidade), mensN: String(mens.length || p.numero_mensalidades || ""), mensIni: mens[0]?.vencimento || "",
+  });
+  const [linhas, setLinhas] = useState<Linha[]>(() => c.parcelas.map((x) => ({ tipo: x.tipo, vencimento: x.vencimento, valor: Number(x.valor).toFixed(2).replace(".", ","), obs: x.obs || "" })));
+  const [obs, setObs] = useState(c.obs || "");
+  const [msg, setMsg] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const total = useMemo(() => linhas.reduce((t, l) => t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0), [linhas]);
+  async function salvar() {
+    if (!linhas.length) return setMsg("Monte pelo menos uma parcela.");
+    if (linhas.some((l) => !l.vencimento || !(Number(l.valor.replace(/\./g, "").replace(",", ".")) >= 0))) return setMsg("Confira data e valor de todas as parcelas.");
+    setSalvando(true); setMsg("");
+    const { data } = await supabase.rpc("financeiro_salvar_plano", { p_cobranca: c.id, p_conferido: true, p_obs: obs || null,
+      p_parcelas: linhas.map((l) => ({ tipo: l.tipo, vencimento: l.vencimento, valor: Number(l.valor.replace(/\./g, "").replace(",", ".")), obs: l.obs })) });
+    setSalvando(false);
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) return setMsg(r?.erro || "Não foi possível salvar.");
+    await onSalvo();
+  }
+  const muda = (i: number, x: Partial<Linha>) => setLinhas(linhas.map((l, j) => (j === i ? { ...l, ...x } : l)));
+  const inp = { ...ui.input, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 10px" };
+  return (
+    <div>
+      <style>{CSS}</style>
+      <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Combinado de {c.nome}</h2>
+          <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
+        </div>
+        {p.observacao && <div style={{ ...ui.aviso, margin: 0 }}><b>Lido do contrato:</b> {p.observacao}</div>}
+        <div>
+          <b style={{ fontSize: 14 }}>1. Gerar as parcelas</b>
+          <div className="fa-linha" style={{ marginTop: 8 }}>
+            <span className="fa-nota" style={{ minWidth: 90 }}>Adesão</span>
+            <input style={{ ...inp, width: 120 }} placeholder="Valor total" inputMode="decimal" value={g.adesao} onChange={(e) => setG({ ...g, adesao: e.target.value })} />
+            <input style={{ ...inp, width: 70 }} placeholder="Vezes" inputMode="numeric" value={g.adesaoN} onChange={(e) => setG({ ...g, adesaoN: e.target.value })} />
+            <span className="fa-nota">1º vencimento</span><input type="date" style={{ ...inp, width: "auto" }} value={g.adesaoIni} onChange={(e) => setG({ ...g, adesaoIni: e.target.value })} />
+          </div>
+          <div className="fa-linha" style={{ marginTop: 8 }}>
+            <span className="fa-nota" style={{ minWidth: 90 }}>Mensalidade</span>
+            <input style={{ ...inp, width: 120 }} placeholder="Valor" inputMode="decimal" value={g.mens} onChange={(e) => setG({ ...g, mens: e.target.value })} />
+            <input style={{ ...inp, width: 70 }} placeholder="Qtde" inputMode="numeric" value={g.mensN} onChange={(e) => setG({ ...g, mensN: e.target.value })} />
+            <span className="fa-nota">1º vencimento</span><input type="date" style={{ ...inp, width: "auto" }} value={g.mensIni} onChange={(e) => setG({ ...g, mensIni: e.target.value })} />
+            <button style={ui.botaoSecundario} onClick={async () => { if (linhas.length && !(await confirmar("Gerar de novo troca as parcelas da lista abaixo. Continuar?", { ok: "Gerar" }))) return; setLinhas(gerar(g)); }}>Gerar parcelas</button>
+          </div>
+          <p className="fa-nota" style={{ marginTop: 6 }}>Ex.: adesão em 3x a partir de novembro e mensalidade só a partir de janeiro: cada uma com o seu 1º vencimento.</p>
+        </div>
+        <div>
+          <b style={{ fontSize: 14 }}>2. Ajustar o que for diferente</b>
+          <div style={{ overflowX: "auto", marginTop: 8 }}><table className="fa-tab">
+            <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th>Valor (R$)</th><th>Observação</th><th /></tr></thead>
+            <tbody>{linhas.map((l, i) => (
+              <tr key={i}><td className="fa-num">{i + 1}</td>
+                <td><select style={{ ...inp, width: "auto" }} value={l.tipo} onChange={(e) => muda(i, { tipo: e.target.value as Linha["tipo"] })}><option value="adesao">Adesão</option><option value="mensalidade">Mensalidade</option></select></td>
+                <td><input type="date" style={{ ...inp, width: "auto" }} value={l.vencimento} onChange={(e) => muda(i, { vencimento: e.target.value })} /></td>
+                <td><input style={{ ...inp, width: 110 }} inputMode="decimal" value={l.valor} onChange={(e) => muda(i, { valor: e.target.value })} /></td>
+                <td><input style={{ ...inp, minWidth: 160 }} value={l.obs} onChange={(e) => muda(i, { obs: e.target.value })} placeholder="Ex.: permuta" /></td>
+                <td><button style={ui.botaoGhost} onClick={() => setLinhas(linhas.filter((_, j) => j !== i))} aria-label="Tirar parcela">×</button></td></tr>))}</tbody>
+          </table></div>
+          <div className="fa-linha" style={{ marginTop: 8, justifyContent: "space-between" }}>
+            <button style={ui.botaoLinha} onClick={() => setLinhas([...linhas, { tipo: "mensalidade", vencimento: linhas[linhas.length - 1]?.vencimento || "", valor: "", obs: "" }])}>+ Parcela</button>
+            <span className="fa-nota">{linhas.length} parcela(s) · total <b style={{ color: "var(--text-primary)" }}>{brl(total)}</b></span>
+          </div>
+        </div>
+        <label style={ui.label}>Observação do combinado (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60, padding: "10px 12px" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: R$ 10.000 em permuta de brindes; mensalidade começa em janeiro." /></label>
+        {msg && <div style={ui.erro}>{msg}</div>}
+        <div className="fa-linha" style={{ justifyContent: "flex-end" }}>
+          <button style={ui.botaoSecundario} onClick={onVoltar} disabled={salvando}>Cancelar</button>
+          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar combinado conferido"}</button>
+        </div>
+        <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas.</p>
+      </div>
+    </div>
+  );
+}
+
+function Adicionar({ ja, onVoltar, onCriado }: { ja: string[]; onVoltar: () => void; onCriado: (id: string) => void }) {
+  const [membros, setMembros] = useState<{ id: string; nome: string; empresa: string | null }[]>([]);
+  const [sel, setSel] = useState("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => { supabase.from("membros").select("id,nome,empresa").eq("ativo", true).eq("equipe", false).order("nome").then(({ data }) => setMembros(((data as { id: string; nome: string; empresa: string | null }[]) || []).filter((m) => !ja.includes(m.id)))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function criar() {
+    if (!sel) return setMsg("Escolha o membro.");
+    const { data } = await supabase.rpc("financeiro_adicionar", { p_membro: sel });
+    const r = data as { ok?: boolean; erro?: string; id?: string } | null;
+    if (!r?.ok || !r.id) return setMsg(r?.erro || "Não foi possível adicionar.");
+    onCriado(r.id);
+  }
+  return (
+    <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 640 }}>
+      <style>{CSS}</style>
+      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Adicionar acompanhamento</h2>
+      <p className="fa-nota">Para membros que pagam por boleto ou PIX, ou que têm contrato anterior ao portal. Depois de adicionar, monte o combinado.</p>
+      <select style={ui.input} value={sel} onChange={(e) => setSel(e.target.value)}><option value="">Escolha o membro…</option>{membros.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</option>)}</select>
+      {msg && <div style={ui.erro}>{msg}</div>}
+      <div className="fa-linha" style={{ justifyContent: "flex-end" }}><button style={ui.botaoSecundario} onClick={onVoltar}>Cancelar</button><button style={ui.botao} onClick={criar}>Adicionar</button></div>
+    </div>
+  );
+}

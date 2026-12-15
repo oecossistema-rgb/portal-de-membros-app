@@ -27,17 +27,20 @@ const FERRAMENTA = {
   },
 };
 
-async function lerPlano(path: string) {
-  const { data } = await db.storage.from("contratos").download(path);
-  if (!data) return null;
-  const { text } = await extractText(await getDocumentProxy(new Uint8Array(await data.arrayBuffer())), { mergePages: true });
-  const texto = String(text || "").slice(0, 60000);
+async function lerPlano(path: string | null, textoPronto?: string | null, modelo?: string) {
+  let texto = String(textoPronto || "").slice(0, 60000);
+  if (path) {
+    const { data } = await db.storage.from("contratos").download(path);
+    if (!data) return null;
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(await data.arrayBuffer())), { mergePages: true });
+    texto = String(text || "").slice(0, 60000);
+  }
   if (texto.length < 200) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 1200, tools: [FERRAMENTA], tool_choice: { type: "auto" },
+      model: modelo || Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 1200, tools: [FERRAMENTA], tool_choice: { type: "auto" },
       system: "Você lê contratos assinados e copia o plano de pagamento exatamente como está escrito. Não invente: se um valor não estiver escrito, use 0.",
       messages: [{ role: "user", content: `Responda usando a ferramenta plano_pagamento.\n\nTexto do contrato:\n\n${texto}` }],
     }),
@@ -56,6 +59,24 @@ Deno.serve(async (req) => {
   try {
     const { data: ok } = await db.rpc("token_interno_valido", { p_token: req.headers.get("x-portal-interno") || "" });
     if (ok !== true) return json({ erro: "não autorizado" }, 401);
+    const corpo = await req.json().catch(() => ({})) as { modo?: string };
+    if (corpo.modo === "contratos") {
+      // 15/12/2026: lê o plano de pagamento de TODOS os contratos (não só dos que têm acompanhamento), para cruzar com a Greenn.
+      // Modelo mais barato (só copiar números do texto). Cada contrato é lido uma vez só.
+      const { data: lista } = await db.from("contratos").select("id, assinado_path, arquivo_path, texto, membro_id")
+        .is("plano_pagamento", null).neq("status", "cancelado").limit(12);
+      const out: string[] = [];
+      for (const k of lista || []) {
+        const path = k.assinado_path || k.arquivo_path;
+        try {
+          const plano = (path || k.texto) ? await lerPlano(path, k.texto, "claude-haiku-5-5") : null;
+          await db.from("contratos").update({ plano_pagamento: plano || { sem_leitura: true, motivo: path || k.texto ? "sem_texto" : "sem_arquivo", lido_em: new Date().toISOString() } }).eq("id", k.id);
+          out.push(plano ? "lido" : "sem_leitura");
+        } catch (e) { out.push("erro: " + (e instanceof Error ? e.message : String(e)).slice(0, 60)); }
+      }
+      await db.from("greenn_sincronizacao").insert({ acao: "plano_contratos", resultado: { contratos: out.length, detalhe: out } });
+      return json({ ok: true, out });
+    }
     const { data: lista } = await db.from("cobrancas").select("id, contrato_id, plano").is("plano", null).limit(15);
     const out: { id: string; resultado: string }[] = [];
     for (const c of lista || []) {

@@ -78,7 +78,7 @@ export default function FinAcompanhamento() {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
   const [podeEditar, setPodeEditar] = useState(false);
-  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados" | "vinculo">("todos");
+  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados" | "vinculo" | "contrato">("todos");
   const [pend, setPend] = useState<Pend | null>(null);
   const [kpi, setKpi] = useState<Kpi | null>(null);
   const [sitF, setSitF] = useState<Sit | "">("");
@@ -128,8 +128,8 @@ export default function FinAcompanhamento() {
       </div>
       <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
       {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
-      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0]] as const} ativa={aba} onTrocar={setAba} />
-      {aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
+      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Contrato x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
+      {aba === "contrato" ? <ContratoGreenn onAbrir={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); }} /> : aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
       <div className="fa-filtros"><input style={{ ...ui.input, width: "auto", flex: "1 1 240px", maxWidth: 360, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} value={sitF} onChange={(e) => setSitF(e.target.value as Sit | "")} aria-label="Situação">
           <option value="">Todas as situações</option>{(["em_dia", "a_vencer", "vencido", "inadimplente", "quitado", "sem_plano", "encerrada"] as Sit[]).map((k) => <option key={k} value={k}>{SIT[k].t}</option>)}
@@ -203,7 +203,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
         </div>
         {c.origem === "existente" && <p className="fa-nota">As parcelas vêm do contrato: nenhuma assinatura deste membro foi encontrada na Greenn. Se ele paga por PIX ou boleto direto no banco, marque os recebimentos abaixo.</p>}
-        {c.plano?.observacao && <p className="fa-nota"><b>Lido do contrato:</b> {c.plano.observacao}</p>}
+        <DadosContrato p={c.plano} greenn={c.origem === "greenn"} />
         {c.obs && <p className="fa-nota"><b>Observação:</b> {c.obs}</p>}
       </div>
 
@@ -462,6 +462,56 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
             <span className="dl-txt dl-dir fa-num">{brl(l.valor)}</span>
             <span className="dl-txt dl-sec dl-dir fa-num">{kpi === "recebido" ? "" : l.pago ? brl(l.pago) : "—"}</span>
             <span className="dl-st">{l.status && <Etiqueta cor={ST_P[l.status].cor}>{ST_P[l.status].t}</Etiqueta>}</span>
+          </div>))}
+      </div>
+    </div>
+  );
+}
+
+// Só o que está escrito no contrato (sem interpretação): campos com valor 0 ou vazios não aparecem.
+function DadosContrato({ p, greenn }: { p: Plano; greenn: boolean }) {
+  if (!p || (p as { sem_leitura?: boolean }).sem_leitura) return null;
+  const itens: [string, string][] = [];
+  if (p.valor_adesao) itens.push(["Adesão", `${brl(p.valor_adesao)}${p.adesao_parcelas && p.adesao_parcelas > 1 ? ` em ${p.adesao_parcelas}x` : ""}`]);
+  if (p.valor_mensalidade) itens.push(["Mensalidade", `${brl(p.valor_mensalidade)}${p.numero_mensalidades ? ` × ${p.numero_mensalidades}` : ""}`]);
+  else if (p.numero_mensalidades) itens.push(["Mensalidades", `${p.numero_mensalidades}`]);
+  if (p.valor_total) itens.push(["Valor total", brl(p.valor_total)]);
+  if (p.forma_pagamento) itens.push(["Forma de pagamento", p.forma_pagamento]);
+  if (p.dia_vencimento) itens.push(["Vencimento", `dia ${p.dia_vencimento}`]);
+  if (!itens.length) return null;
+  return (
+    <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius-sm, 8px)", padding: "10px 14px" }}>
+      <div className="fa-nota" style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>Dados do contrato</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 24px" }}>
+        {itens.map(([t, v]) => <div key={t} style={{ fontSize: 14 }}><span className="fa-nota">{t}: </span><b className="fa-num" style={{ fontWeight: 600 }}>{v}</b></div>)}
+      </div>
+      <div className="fa-nota" style={{ marginTop: 6, fontSize: 12 }}>{greenn ? "Copiado do contrato. As parcelas abaixo vêm da Greenn." : "Copiado do contrato. As parcelas abaixo seguem este plano."}</div>
+    </div>
+  );
+}
+
+type Div = { membro_id: string; nome: string; contrato_status: string | null; vigencia_inicio: string | null; contrato: Plano; greenn_oferta: string | null; greenn_mensalidade: number | null;
+  greenn_parcelas: number | null; greenn_pago: number | null; greenn_primeiro: string | null; greenn_ultimo: string | null; manual: number; acompanhamento: string | null; divergencias: string[] };
+function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
+  const [r, setR] = useState<{ lidos: number; a_ler: number; membros: Div[] } | null>(null);
+  const [so, setSo] = useState<"div" | "ok" | "todos">("div");
+  useEffect(() => { supabase.rpc("financeiro_divergencias").then(({ data }) => setR(data as { lidos: number; a_ler: number; membros: Div[] })); }, []);
+  if (!r) return <div style={ui.aviso}>Carregando…</div>;
+  const vis = r.membros.filter((m) => so === "todos" || (so === "div" ? m.divergencias.length > 0 : m.divergencias.length === 0));
+  const plano = (p: Plano) => !p ? "—" : [p.valor_adesao ? `adesão ${brl(p.valor_adesao)}` : "", p.valor_mensalidade ? `${p.numero_mensalidades || "?"}x ${brl(p.valor_mensalidade)}` : "", p.valor_total ? `total ${brl(p.valor_total)}` : ""].filter(Boolean).join(" · ") || "—";
+  return (
+    <div>
+      <p className="fa-nota" style={{ marginBottom: 10 }}>Compara o que está escrito no contrato de cada membro com o que existe na Greenn. Só leitura: nada muda nem é enviado.
+        {r.a_ler > 0 ? ` ${r.a_ler} contrato(s) ainda sendo lido(s).` : ""}</p>
+      <Abas itens={[["div", "Com divergência", r.membros.filter((m) => m.divergencias.length).length], ["ok", "Batendo", r.membros.filter((m) => !m.divergencias.length).length], ["todos", "Todos", r.membros.length]] as const} ativa={so} onTrocar={setSo} />
+      <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)" }}>
+        <div className="dl-cab"><span>Membro e divergências</span><span>Contrato</span><span>Greenn</span></div>
+        {!vis.length ? <div className="dl-vazio">Nada aqui.</div> : vis.map((m) => (
+          <div key={m.membro_id} className={`dl-l${m.acompanhamento ? " clicavel" : ""}`} role={m.acompanhamento ? "button" : undefined} tabIndex={m.acompanhamento ? 0 : undefined} onClick={() => m.acompanhamento && onAbrir(m.membro_id)}>
+            <div className="dl-c1"><div className="dl-nome">{m.nome}</div>
+              {m.divergencias.length ? m.divergencias.map((t) => <div key={t} className="dl-meta" style={{ color: "var(--danger)" }}>• {t}</div>) : <div className="dl-meta" style={{ color: "var(--success)" }}>Contrato e Greenn batem</div>}</div>
+            <span className="dl-txt">{m.contrato_status ? <>{plano(m.contrato)}<div className="fa-nota">{m.contrato_status}{m.vigencia_inicio ? ` · início ${dt(m.vigencia_inicio)}` : ""}{m.contrato?.forma_pagamento ? ` · ${m.contrato.forma_pagamento}` : ""}</div></> : "Sem contrato"}</span>
+            <span className="dl-txt">{m.greenn_pago ? <>{m.greenn_mensalidade ? `${m.greenn_parcelas}x ${brl(m.greenn_mensalidade)}` : "pagamentos avulsos"}<div className="fa-nota">pago {brl(m.greenn_pago)} · {dt(m.greenn_primeiro)} a {dt(m.greenn_ultimo)}</div></> : m.manual ? `Marcado pela equipe: ${brl(m.manual)}` : "Nada na Greenn"}</span>
           </div>))}
       </div>
     </div>

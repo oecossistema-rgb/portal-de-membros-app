@@ -79,6 +79,24 @@ const CSS = `
 export function AdminPesquisas() {
   const [lista, setLista] = useState<(Pesquisa & { total: number; responderam: number; respostas: number })[]>([]);
   const [editando, setEditando] = useState<Editando | null>(null);
+  // Criar a partir de texto (14/12/2026): cola o texto, a IA monta e o editor abre para conferir antes de salvar.
+  const [colando, setColando] = useState<string | null>(null);
+  const [montando, setMontando] = useState(false);
+  async function montarDoTexto() {
+    if (!colando || colando.trim().length < 20) return setMsg("Cole o texto da pesquisa.");
+    setMontando(true); setMsg("");
+    const { data, error } = await supabase.functions.invoke("pesquisa-do-texto", { body: { texto: colando } });
+    setMontando(false);
+    const r = data as { ok?: boolean; erro?: string; titulo: string; descricao: string; anonima: boolean; blocos: Bloco[]; perguntas: Pergunta[] } | null;
+    if (error || !r?.ok) {
+      let erro = r?.erro;
+      try { erro = erro || (await (error as { context?: Response })?.context?.json())?.erro; } catch { /* */ }
+      return setMsg(erro || "Não consegui montar a pesquisa. Tente de novo.");
+    }
+    setColando(null);
+    setEditando({ titulo: r.titulo, descricao: r.descricao, anonima: r.anonima, publico: { tipo: "todos" }, prazo: null, blocos: r.blocos, perguntas: r.perguntas });
+    setMsg("");
+  }
   const [vendo, setVendo] = useState<Pesquisa | null>(null);
   const [eventos, setEventos] = useState<{ id: string; titulo: string }[]>([]);
   const [msg, setMsg] = useState("");
@@ -204,13 +222,24 @@ export function AdminPesquisas() {
             <h2>Pesquisas</h2>
             <div className="ps-mini">Crie, escolha o público e publique. Só quem recebe a pesquisa vê a aba Pesquisas no portal.</div>
           </div>
-          <AcaoTopo><button style={ui.botao} onClick={() => nova()}>Nova pesquisa</button></AcaoTopo>
+          <AcaoTopo><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button style={ui.botaoSecundario} onClick={() => { setMsg(""); setColando(""); }}>Criar a partir de texto</button><button style={ui.botao} onClick={() => nova()}>Nova pesquisa</button></div></AcaoTopo>
         </div>
         <div style={{ marginTop: 14 }}>
           <div className="ps-mini" style={{ fontWeight: 600, marginBottom: 6 }}>Começar de um modelo pronto</div>
           <div className="ps-chips">{MODELOS.map((m) => <button key={m.nome} className="ps-chip" onClick={() => nova(m)}>{m.nome}</button>)}</div>
         </div>
       </section>
+      {colando !== null && (
+        <section className="ps-card" style={{ marginTop: 14 }}>
+          <h2>Criar a partir de texto</h2>
+          <div className="ps-mini" style={{ marginBottom: 10 }}>Cole o texto inteiro da pesquisa, do jeito que estiver (Word, Google Forms, WhatsApp). A IA monta os blocos e as perguntas e abre o editor para você conferir. Nada é salvo nem enviado até você salvar.</div>
+          <textarea style={{ ...ui.input, minHeight: 260, padding: "10px 12px", lineHeight: "22px", width: "100%", fontFamily: "inherit", resize: "vertical" }} value={colando} onChange={(ev) => setColando(ev.target.value)} placeholder={"Ex.:\nPesquisa de satisfação 2026\n\nBLOCO 1 – Atendimento\n1. De 0 a 10, como você avalia...\n2. Você indicaria? (sim/não)\n\nBLOCO 2 – Eventos\n3. Qual formato prefere? a) Presencial b) Online"} disabled={montando} />
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 10 }}>
+            <button style={ui.botaoSecundario} onClick={() => setColando(null)} disabled={montando}>Cancelar</button>
+            <button style={ui.botao} onClick={montarDoTexto} disabled={montando}>{montando ? "Montando a pesquisa…" : "Montar pesquisa"}</button>
+          </div>
+        </section>
+      )}
       {ok && <div style={{ ...ui.ok, marginTop: 14 }}>{ok}</div>}
       {msg && <div style={{ ...ui.erro, marginTop: 14 }}>{msg}</div>}
       {lista.length === 0 ? <div style={{ ...ui.aviso, marginTop: 16 }}>Nenhuma pesquisa ainda.</div> : (

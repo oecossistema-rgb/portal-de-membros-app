@@ -8,13 +8,15 @@ import { pegarPedido } from "./Sino";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
-type Tipo = "aberta" | "multipla" | "nota" | "sim_nao";
-type Pergunta = { id?: string; tipo: Tipo; texto: string; opcoes: string[]; obrigatoria: boolean };
+type Tipo = "aberta" | "multipla" | "nota" | "sim_nao" | "arquivo";
+// Bloco de perguntas (14/12/2026): título, descrição e um anexo opcional da equipe (PDF, imagem) para ler antes de responder.
+type Bloco = { titulo: string; descricao?: string; anexo_url?: string; anexo_nome?: string };
+type Pergunta = { id?: string; tipo: Tipo; texto: string; opcoes: string[]; obrigatoria: boolean; bloco?: number };
 type Publico = { tipo: "todos" | "segmento" | "evento"; valor?: string };
-type Pesquisa = { id: string; titulo: string; descricao: string | null; anonima: boolean; publico: Publico; prazo: string | null; status: "rascunho" | "publicada" | "encerrada"; exemplo: boolean; criado_em: string; publicada_em: string | null };
-type Minha = { id: string; titulo: string; descricao: string | null; anonima: boolean; prazo: string | null; status: string; respondeu_em: string | null; perguntas: number };
+type Pesquisa = { id: string; titulo: string; descricao: string | null; anonima: boolean; publico: Publico; prazo: string | null; status: "rascunho" | "publicada" | "encerrada"; blocos?: Bloco[]; exemplo: boolean; criado_em: string; publicada_em: string | null };
+type Minha = { id: string; titulo: string; descricao: string | null; anonima: boolean; prazo: string | null; status: string; respondeu_em: string | null; blocos?: Bloco[]; perguntas: number };
 
-const TIPOS: [Tipo, string][] = [["nota", "Nota de 0 a 10"], ["multipla", "Múltipla escolha"], ["sim_nao", "Sim ou não"], ["aberta", "Resposta aberta"]];
+const TIPOS: [Tipo, string][] = [["nota", "Nota de 0 a 10"], ["multipla", "Múltipla escolha"], ["sim_nao", "Sim ou não"], ["aberta", "Resposta aberta"], ["arquivo", "Envio de arquivo"]];
 const ROT_TIPO = Object.fromEntries(TIPOS) as Record<Tipo, string>;
 const MODELOS: { nome: string; titulo: string; descricao: string; anonima: boolean; perguntas: Pergunta[] }[] = [
   { nome: "Satisfação pós-evento", titulo: "Como foi o encontro?", descricao: "Leva menos de 1 minuto. Sua resposta ajuda a melhorar os próximos encontros.", anonima: true, perguntas: [
@@ -51,6 +53,16 @@ const CSS = `
 .ps-chip{ border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text2); border-radius:6px; padding:7px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer }
 .ps-chip.on{ background:var(--p-accent-bg); border-color:transparent; color:var(--p-accent-text) }
 .ps-q{ border:1px solid var(--p-line); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:8px; background:var(--p-bg) }
+/* Blocos de perguntas (14/12/2026): um card por bloco, com cabeçalho e as perguntas dentro. */
+.ps-bloco{ border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-card); padding:var(--card-pad); display:flex; flex-direction:column; gap:12px }
+.ps-bloco-cab{ display:flex; flex-direction:column; gap:8px; padding-bottom:12px; border-bottom:1px solid var(--border) }
+.ps-anexo{ display:inline-flex; align-items:center; gap:6px; height:var(--control-sm); padding:0 12px; border:1px solid var(--border-strong); border-radius:var(--radius-sm); color:var(--text-primary); text-decoration:none; font-size:13px; font-weight:500; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ps-anexo:hover{ border-color:var(--text-secondary) }
+.ps-bloco-resp{ border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface-raised); padding:12px 16px; margin-bottom:16px }
+.ps-bloco-resp small{ display:block; font-size:12px; font-weight:500; color:var(--text-secondary) }
+.ps-bloco-resp b{ display:block; font-size:15px; font-weight:600; margin-top:2px }
+.ps-bloco-resp p{ margin:4px 0 0; font-size:13px; line-height:20px; color:var(--text-secondary) }
+.ps-arquivo{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; border:1px dashed var(--border-strong); border-radius:var(--radius-md); padding:16px; background:var(--surface-raised) }
 .ps-res{ display:grid; grid-template-columns:repeat(2,1fr); gap:14px }
 .ps-op{ display:grid; grid-template-columns:1fr 3fr auto; gap:10px; align-items:center; font-size:13.5px; margin-top:8px }
 .ps-big{ font-size:34px; font-weight:800; letter-spacing:-1px }
@@ -66,7 +78,7 @@ const CSS = `
 // ---------------- Equipe ----------------
 export function AdminPesquisas() {
   const [lista, setLista] = useState<(Pesquisa & { total: number; responderam: number; respostas: number })[]>([]);
-  const [editando, setEditando] = useState<(Omit<Pesquisa, "id" | "status" | "exemplo" | "criado_em" | "publicada_em"> & { id?: string; perguntas: Pergunta[] }) | null>(null);
+  const [editando, setEditando] = useState<Editando | null>(null);
   const [vendo, setVendo] = useState<Pesquisa | null>(null);
   const [eventos, setEventos] = useState<{ id: string; titulo: string }[]>([]);
   const [msg, setMsg] = useState("");
@@ -100,23 +112,28 @@ export function AdminPesquisas() {
 
   function nova(m?: typeof MODELOS[number]) {
     setMsg(""); setOk("");
-    setEditando({ titulo: m?.titulo || "", descricao: m?.descricao || "", anonima: m?.anonima ?? false, publico: { tipo: "todos" }, prazo: null, perguntas: m ? m.perguntas.map((q) => ({ ...q, opcoes: [...q.opcoes] })) : [{ tipo: "nota", texto: "", opcoes: [], obrigatoria: true }] });
+    setEditando({ titulo: m?.titulo || "", descricao: m?.descricao || "", anonima: m?.anonima ?? false, publico: { tipo: "todos" }, prazo: null, blocos: [], perguntas: m ? m.perguntas.map((q) => ({ ...q, opcoes: [...q.opcoes] })) : [{ tipo: "nota", texto: "", opcoes: [], obrigatoria: true }] });
   }
   async function editar(p: Pesquisa) {
     setMsg(""); setOk("");
     const { data } = await supabase.from("pesquisa_perguntas").select("*").eq("pesquisa_id", p.id).order("ordem");
-    setEditando({ id: p.id, titulo: p.titulo, descricao: p.descricao || "", anonima: p.anonima, publico: p.publico || { tipo: "todos" }, prazo: p.prazo, perguntas: ((data as Pergunta[]) || []).map((q) => ({ ...q, opcoes: q.opcoes || [] })) });
+    setEditando({ id: p.id, titulo: p.titulo, descricao: p.descricao || "", anonima: p.anonima, publico: p.publico || { tipo: "todos" }, prazo: p.prazo, blocos: p.blocos || [], perguntas: ((data as Pergunta[]) || []).sort((a, b) => (a.bloco || 0) - (b.bloco || 0)).map((q) => ({ ...q, opcoes: q.opcoes || [] })) });
   }
   async function salvar(publicar = false) {
     if (!editando) return;
     const e = editando;
     if (e.titulo.trim().length < 3) return setMsg("Escreva o título da pesquisa.");
-    const qs = e.perguntas.map((q) => ({ ...q, texto: q.texto.trim(), opcoes: q.opcoes.map((o) => o.trim()).filter(Boolean) }));
+    const nb = e.blocos.length;
+    const qs = e.perguntas.map((q) => ({ ...q, bloco: nb ? Math.min(q.bloco || 0, nb - 1) : 0, texto: q.texto.trim(), opcoes: q.opcoes.map((o) => o.trim()).filter(Boolean) }))
+      .map((q, i) => ({ q, i })).sort((a, b) => a.q.bloco - b.q.bloco || a.i - b.i).map((x) => x.q);
+    const blocos = e.blocos.map((b) => ({ ...b, titulo: b.titulo.trim(), descricao: (b.descricao || "").trim() || undefined }));
+    if (blocos.some((b) => b.titulo.length < 2)) return setMsg("Dê um título a cada bloco.");
+    if (blocos.some((_, bi) => !qs.some((q) => q.bloco === bi))) return setMsg("Todo bloco precisa de pelo menos uma pergunta.");
     if (!qs.length) return setMsg("Coloque pelo menos uma pergunta.");
     if (qs.some((q) => q.texto.length < 3)) return setMsg("Todas as perguntas precisam de texto.");
     if (qs.some((q) => q.tipo === "multipla" && q.opcoes.length < 2)) return setMsg("Perguntas de múltipla escolha precisam de pelo menos 2 opções.");
     setSalvando(true); setMsg("");
-    const corpo = { titulo: e.titulo.trim(), descricao: (e.descricao || "").trim() || null, anonima: e.anonima, publico: e.publico, prazo: e.prazo || null };
+    const corpo = { titulo: e.titulo.trim(), descricao: (e.descricao || "").trim() || null, anonima: e.anonima, publico: e.publico, prazo: e.prazo || null, blocos };
     let id = e.id;
     if (id) {
       const { error } = await supabase.from("pesquisas").update(corpo).eq("id", id);
@@ -129,7 +146,7 @@ export function AdminPesquisas() {
       if (error || !data) { setSalvando(false); return setMsg("Não foi possível criar a pesquisa."); }
       id = data.id as string;
     }
-    const { error: eq } = await supabase.from("pesquisa_perguntas").insert(qs.map((q, i) => ({ pesquisa_id: id, ordem: i + 1, tipo: q.tipo, texto: q.texto, opcoes: q.tipo === "multipla" ? q.opcoes : [], obrigatoria: q.obrigatoria })));
+    const { error: eq } = await supabase.from("pesquisa_perguntas").insert(qs.map((q, i) => ({ pesquisa_id: id, ordem: i + 1, bloco: q.bloco, tipo: q.tipo, texto: q.texto, opcoes: q.tipo === "multipla" ? q.opcoes : [], obrigatoria: q.obrigatoria })));
     if (eq) { setSalvando(false); return setMsg("Não foi possível salvar as perguntas."); }
     if (publicar) {
       const { data: r } = await supabase.rpc("publicar_pesquisa", { p_id: id });
@@ -207,11 +224,37 @@ export function AdminPesquisas() {
   );
 }
 
-type Editando = Omit<Pesquisa, "id" | "status" | "exemplo" | "criado_em" | "publicada_em"> & { id?: string; perguntas: Pergunta[] };
+type Editando = Omit<Pesquisa, "id" | "status" | "exemplo" | "criado_em" | "publicada_em" | "blocos"> & { id?: string; perguntas: Pergunta[]; blocos: Bloco[] };
 function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: Editando; set: (x: Editando) => void; eventos: { id: string; titulo: string }[]; msg: string; salvando: boolean; onSalvar: (publicar?: boolean) => void; onCancelar: () => void }) {
   const [confirma, setConfirma] = useState(false);
   const mudarQ = (i: number, q: Partial<Pergunta>) => set({ ...e, perguntas: e.perguntas.map((x, j) => j === i ? { ...x, ...q } : x) });
-  const mover = (i: number, d: number) => { const p = [...e.perguntas]; const j = i + d; if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; set({ ...e, perguntas: p }); };
+  // Troca a pergunta i de lugar com a pergunta j (a vizinha dentro do mesmo bloco).
+  const mover = (i: number, j?: number) => { if (j === undefined) return; const p = [...e.perguntas]; [p[i], p[j]] = [p[j], p[i]]; set({ ...e, perguntas: p }); };
+  const grupos = e.blocos.length ? e.blocos.map((_, bi) => bi) : [0];
+  const mudarB = (bi: number, b: Partial<Bloco>) => set({ ...e, blocos: e.blocos.map((x, j) => j === bi ? { ...x, ...b } : x) });
+  // Primeiro bloco: as perguntas que já existem entram nele.
+  const novoBloco = () => set(e.blocos.length
+    ? { ...e, blocos: [...e.blocos, { titulo: "" }], perguntas: [...e.perguntas, { tipo: "aberta", texto: "", opcoes: [], obrigatoria: false, bloco: e.blocos.length }] }
+    : { ...e, blocos: [{ titulo: "" }], perguntas: e.perguntas.map((q) => ({ ...q, bloco: 0 })) });
+  const removerBloco = (bi: number) => {
+    const destino = Math.max(0, bi - 1);
+    set({ ...e, blocos: e.blocos.filter((_, j) => j !== bi), perguntas: e.perguntas.map((q) => { const b = q.bloco || 0; return { ...q, bloco: b === bi ? destino : b > bi ? b - 1 : b }; }) });
+  };
+  const moverBloco = (bi: number, d: number) => {
+    const bj = bi + d; if (bj < 0 || bj >= e.blocos.length) return;
+    const bl = [...e.blocos]; [bl[bi], bl[bj]] = [bl[bj], bl[bi]];
+    set({ ...e, blocos: bl, perguntas: e.perguntas.map((q) => ({ ...q, bloco: q.bloco === bi ? bj : q.bloco === bj ? bi : q.bloco })) });
+  };
+  const [subindo, setSubindo] = useState<number | null>(null);
+  async function anexar(bi: number, f: File) {
+    if (f.size > 15 * 1024 * 1024) { await confirmar("Arquivo grande demais (máx. 15 MB).", { ok: "Entendi" }); return; }
+    setSubindo(bi);
+    const caminho = `pesquisas/${crypto.randomUUID()}-${f.name.normalize("NFD").replace(/[^\w.-]+/g, "-")}`;
+    const { error } = await supabase.storage.from("portal-midia").upload(caminho, f, { contentType: f.type || "application/octet-stream" });
+    setSubindo(null);
+    if (error) { await confirmar("Não foi possível enviar o arquivo. Tente de novo.", { ok: "Entendi" }); return; }
+    mudarB(bi, { anexo_url: supabase.storage.from("portal-midia").getPublicUrl(caminho).data.publicUrl, anexo_nome: f.name });
+  }
   return (
     <div className="ps">
       <style>{CSS}</style>
@@ -237,33 +280,66 @@ function Editor({ e, set, eventos, msg, salvando, onSalvar, onCancelar }: { e: E
         </label>
       </section>
       <div className="ps-lista">
-        {e.perguntas.map((q, i) => (
-          <div key={i} className="ps-q">
-            <div className="ps-linha">
-              <strong style={{ fontSize: 14 }}>Pergunta {i + 1}</strong>
-              <span className="ps-acoes">
-                <button style={ui.botaoSecundario} onClick={() => mover(i, -1)} disabled={i === 0}>↑</button>
-                <button style={ui.botaoSecundario} onClick={() => mover(i, 1)} disabled={i === e.perguntas.length - 1}>↓</button>
-                <button style={ui.botaoPerigo} onClick={() => set({ ...e, perguntas: e.perguntas.filter((_, j) => j !== i) })}>Remover</button>
-              </span>
-            </div>
-            <div className="ps-chips">{TIPOS.map(([t, r]) => <button key={t} className={`ps-chip${q.tipo === t ? " on" : ""}`} onClick={() => mudarQ(i, { tipo: t, opcoes: t === "multipla" && !q.opcoes.length ? ["", ""] : q.opcoes })}>{r}</button>)}</div>
-            <input style={ui.input} value={q.texto} onChange={(x) => mudarQ(i, { texto: x.target.value })} placeholder="Escreva a pergunta" />
-            {q.tipo === "multipla" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {q.opcoes.map((o, k) => (
-                  <div key={k} style={{ display: "flex", gap: 6 }}>
-                    <input style={ui.input} value={o} onChange={(x) => mudarQ(i, { opcoes: q.opcoes.map((y, z) => z === k ? x.target.value : y) })} placeholder={`Opção ${k + 1}`} />
-                    <button style={ui.botaoSecundario} onClick={() => mudarQ(i, { opcoes: q.opcoes.filter((_, z) => z !== k) })}>×</button>
+        {grupos.map((bi) => {
+          const b = e.blocos[bi];
+          const daqui = e.perguntas.map((q, i) => ({ q, i })).filter((x) => (e.blocos.length ? (x.q.bloco || 0) : 0) === bi);
+          return (
+            <div key={`b${bi}`} className={b ? "ps-bloco" : "ps-lista"}>
+              {b && (
+                <div className="ps-bloco-cab">
+                  <div className="ps-linha">
+                    <strong style={{ fontSize: 15 }}>Bloco {bi + 1}</strong>
+                    <span className="ps-acoes">
+                      <button style={ui.botaoLinha} onClick={() => moverBloco(bi, -1)} disabled={bi === 0} aria-label="Subir bloco">↑</button>
+                      <button style={ui.botaoLinha} onClick={() => moverBloco(bi, 1)} disabled={bi === e.blocos.length - 1} aria-label="Descer bloco">↓</button>
+                      <MaisAcoes pequeno itens={[{ t: e.blocos.length > 1 ? "Remover bloco (as perguntas vão para o bloco anterior)" : "Remover bloco (as perguntas ficam soltas)", f: () => removerBloco(bi), perigo: true }]} />
+                    </span>
                   </div>
-                ))}
-                <button style={{ ...ui.botaoSecundario, alignSelf: "flex-start" }} onClick={() => mudarQ(i, { opcoes: [...q.opcoes, ""] })}>+ Opção</button>
-              </div>
-            )}
-            <label style={{ fontSize: 13.5, color: "var(--p-text2)", display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={q.obrigatoria} onChange={(x) => mudarQ(i, { obrigatoria: x.target.checked })} />Obrigatória</label>
-          </div>
-        ))}
-        <button style={{ ...ui.botaoSecundario, alignSelf: "flex-start" }} onClick={() => set({ ...e, perguntas: [...e.perguntas, { tipo: "aberta", texto: "", opcoes: [], obrigatoria: false }] })}>+ Pergunta</button>
+                  <input style={ui.input} value={b.titulo} onChange={(x) => mudarB(bi, { titulo: x.target.value })} placeholder="Título do bloco (ex.: Sobre o encontro)" />
+                  <textarea style={{ ...ui.input, minHeight: 64 }} value={b.descricao || ""} onChange={(x) => mudarB(bi, { descricao: x.target.value })} placeholder="Texto de abertura do bloco (opcional)" />
+                  <div className="ps-linha" style={{ justifyContent: "flex-start", gap: 8 }}>
+                    {b.anexo_url
+                      ? <><a href={b.anexo_url} target="_blank" rel="noopener noreferrer" className="ps-anexo">📎 {b.anexo_nome || "Arquivo"}</a><button style={ui.botaoGhost} onClick={() => mudarB(bi, { anexo_url: undefined, anexo_nome: undefined })}>Tirar arquivo</button></>
+                      : <label style={{ ...ui.botaoLinha, cursor: "pointer" }}>{subindo === bi ? "Enviando…" : "Anexar arquivo ao bloco"}<input type="file" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) anexar(bi, f); }} /></label>}
+                    <span className="ps-mini">PDF, imagem ou documento para o membro ver antes de responder (até 15 MB).</span>
+                  </div>
+                </div>
+              )}
+              {daqui.map(({ q, i }, k) => (
+                <div key={i} className="ps-q">
+                  <div className="ps-linha">
+                    <strong style={{ fontSize: 14 }}>Pergunta {i + 1}</strong>
+                    <span className="ps-acoes">
+                      {e.blocos.length > 1 && <select aria-label="Bloco da pergunta" style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", padding: "0 8px", fontSize: 13 }} value={q.bloco || 0} onChange={(x) => mudarQ(i, { bloco: Number(x.target.value) })}>
+                        {e.blocos.map((bb, z) => <option key={z} value={z}>{`Bloco ${z + 1}${bb.titulo ? ` · ${bb.titulo.slice(0, 24)}` : ""}`}</option>)}
+                      </select>}
+                      <button style={ui.botaoLinha} onClick={() => mover(i, daqui[k - 1]?.i)} disabled={k === 0} aria-label="Subir pergunta">↑</button>
+                      <button style={ui.botaoLinha} onClick={() => mover(i, daqui[k + 1]?.i)} disabled={k === daqui.length - 1} aria-label="Descer pergunta">↓</button>
+                      <MaisAcoes pequeno itens={[{ t: "Remover pergunta", f: () => set({ ...e, perguntas: e.perguntas.filter((_, j) => j !== i) }), perigo: true }]} />
+                    </span>
+                  </div>
+                  <div className="ps-chips">{TIPOS.map(([t, r]) => <button key={t} className={`ps-chip${q.tipo === t ? " on" : ""}`} onClick={() => mudarQ(i, { tipo: t, opcoes: t === "multipla" && !q.opcoes.length ? ["", ""] : q.opcoes })}>{r}</button>)}</div>
+                  <input style={ui.input} value={q.texto} onChange={(x) => mudarQ(i, { texto: x.target.value })} placeholder={q.tipo === "arquivo" ? "O que o membro deve enviar (ex.: Envie a logo da sua empresa)" : "Escreva a pergunta"} />
+                  {q.tipo === "arquivo" && <div className="ps-mini">O membro envia um arquivo de até 20 MB (PDF, imagem, planilha ou documento). Só a equipe com acesso a Pesquisas abre.</div>}
+                  {q.tipo === "multipla" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {q.opcoes.map((o, k2) => (
+                        <div key={k2} style={{ display: "flex", gap: 6 }}>
+                          <input style={ui.input} value={o} onChange={(x) => mudarQ(i, { opcoes: q.opcoes.map((y, z) => z === k2 ? x.target.value : y) })} placeholder={`Opção ${k2 + 1}`} />
+                          <button style={ui.botaoSecundario} onClick={() => mudarQ(i, { opcoes: q.opcoes.filter((_, z) => z !== k2) })} aria-label="Tirar opção">×</button>
+                        </div>
+                      ))}
+                      <button style={{ ...ui.botaoSecundario, alignSelf: "flex-start" }} onClick={() => mudarQ(i, { opcoes: [...q.opcoes, ""] })}>+ Opção</button>
+                    </div>
+                  )}
+                  <label style={{ fontSize: 13.5, color: "var(--text-secondary)", display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={q.obrigatoria} onChange={(x) => mudarQ(i, { obrigatoria: x.target.checked })} />Obrigatória</label>
+                </div>
+              ))}
+              <button style={{ ...ui.botaoSecundario, alignSelf: "flex-start" }} onClick={() => set({ ...e, perguntas: [...e.perguntas, { tipo: "aberta", texto: "", opcoes: [], obrigatoria: false, bloco: bi }] })}>{b ? "+ Pergunta neste bloco" : "+ Pergunta"}</button>
+            </div>
+          );
+        })}
+        <button style={{ ...ui.botaoSecundario, alignSelf: "flex-start" }} onClick={novoBloco}>+ Bloco</button>
       </div>
       {msg && <div style={{ ...ui.erro, marginTop: 14 }}>{msg}</div>}
       <div className="ps-acoes" style={{ marginTop: 16, justifyContent: "flex-end" }}>
@@ -289,7 +365,7 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
   useEffect(() => {
     (async () => {
       const [{ data: q }, { data: r }, { data: d }] = await Promise.all([
-        supabase.from("pesquisa_perguntas").select("*").eq("pesquisa_id", p.id).order("ordem"),
+        supabase.from("pesquisa_perguntas").select("*").eq("pesquisa_id", p.id).order("bloco").order("ordem"),
         supabase.from("pesquisa_respostas").select("membro_id,respostas,criado_em").eq("pesquisa_id", p.id),
         supabase.from("pesquisa_destinatarios").select("membro_id,respondeu_em").eq("pesquisa_id", p.id),
       ]);
@@ -303,9 +379,15 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
     })();
   }, [p.id]);
   const faltam = dest.filter((d) => !d.respondeu_em);
+  // Arquivo enviado pelo membro: fica em pasta privada; abre por um link que vale 10 minutos.
+  async function abrirArquivo(v: string) {
+    const janela = window.open("", "_blank");
+    const { data } = await supabase.storage.from("pesquisa-arquivos").createSignedUrl(v.split("|")[0], 600);
+    if (data?.signedUrl && janela) janela.location.href = data.signedUrl; else janela?.close();
+  }
   function exportar() {
     const linhas = [["Data", ...(p.anonima ? [] : ["Membro"]), ...qs.map((q) => q.texto)],
-      ...rs.map((r) => [new Date(r.criado_em).toLocaleString("pt-BR"), ...(p.anonima ? [] : [(r as unknown as { nome?: string }).nome || ""]), ...qs.map((q) => r.respostas[q.id] === "nao" ? "Não" : r.respostas[q.id] === "sim" ? "Sim" : r.respostas[q.id] || "")])];
+      ...rs.map((r) => [new Date(r.criado_em).toLocaleString("pt-BR"), ...(p.anonima ? [] : [(r as unknown as { nome?: string }).nome || ""]), ...qs.map((q) => q.tipo === "arquivo" ? (r.respostas[q.id] ? `${r.respostas[q.id].split("|")[1] || "arquivo"} (abrir pelo portal)` : "") : r.respostas[q.id] === "nao" ? "Não" : r.respostas[q.id] === "sim" ? "Sim" : r.respostas[q.id] || "")])];
     const blob = new Blob(["﻿" + csv(linhas)], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `pesquisa-${p.titulo.replace(/[^\w]+/g, "-").toLowerCase()}.csv`; a.click();
   }
@@ -336,8 +418,8 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
         {qs.map((q, i) => {
           const vals = rs.map((r) => r.respostas[q.id]).filter((v) => v !== undefined && v !== "");
           return (
-            <section key={q.id} className="ps-card" style={q.tipo === "aberta" ? { gridColumn: "1 / -1" } : undefined}>
-              <div className="ps-mini">{i + 1}. {ROT_TIPO[q.tipo]} · {vals.length} resposta{vals.length === 1 ? "" : "s"}</div>
+            <section key={q.id} className="ps-card" style={q.tipo === "aberta" || q.tipo === "arquivo" ? { gridColumn: "1 / -1" } : undefined}>
+              <div className="ps-mini">{(p.blocos || []).length ? `Bloco ${(q.bloco || 0) + 1}: ${(p.blocos || [])[q.bloco || 0]?.titulo || ""} · ` : ""}{i + 1}. {ROT_TIPO[q.tipo]} · {vals.length} resposta{vals.length === 1 ? "" : "s"}</div>
               <strong style={{ display: "block", fontSize: 15.5, margin: "4px 0 10px" }}>{q.texto}</strong>
               {q.tipo === "nota" && (() => {
                 const n = vals.map(Number); const media = n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
@@ -352,6 +434,12 @@ function Resultados({ p, onVoltar }: { p: Pesquisa; onVoltar: () => void }) {
                 const c = vals.filter((v) => v === o).length; const pc = vals.length ? Math.round((c / vals.length) * 100) : 0;
                 return <div key={o} className="ps-op"><span>{o === "sim" ? "Sim" : o === "nao" ? "Não" : o}</span><div className="ps-barra"><span style={{ width: `${pc}%` }} /></div><span style={{ fontWeight: 700 }}>{pc}%</span></div>;
               })}
+              {q.tipo === "arquivo" && (vals.length ? vals.map((v, k) => (
+                <div key={k} className="ps-linha" style={{ padding: "8px 0", borderTop: k ? "1px solid var(--border)" : 0 }}>
+                  <span style={{ fontSize: 14, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.anonima ? "" : `${(rs.find((r) => r.respostas[q.id] === v) as unknown as { nome?: string })?.nome || ""} · `}{v.split("|")[1] || "arquivo"}</span>
+                  <button style={ui.botaoLinha} onClick={() => abrirArquivo(v)}>Abrir</button>
+                </div>
+              )) : <div className="ps-mini">Nenhum arquivo enviado.</div>)}
               {q.tipo === "aberta" && (vals.length ? vals.map((v, k) => <div key={k} style={{ fontSize: 14.5, padding: "8px 0", borderTop: k ? "1px solid var(--p-line)" : 0 }}>“{v}”</div>) : <div className="ps-mini">Sem respostas.</div>)}
             </section>
           );
@@ -410,6 +498,19 @@ function Responder({ p, somenteVer, onFim }: { p: Minha; somenteVer: boolean; on
   const [feito, setFeito] = useState(false);
   useEffect(() => { supabase.rpc("perguntas_da_pesquisa", { p_id: p.id }).then(({ data }) => setQs((data as (Pergunta & { id: string })[]) || [])); }, [p.id]);
   const q = qs[i];
+  const blocos = p.blocos || [];
+  const bloco = q && blocos.length ? blocos[q.bloco || 0] : undefined;
+  // Envio de arquivo: vai para a pasta privada da pesquisa, com nome aleatório (não identifica quem enviou).
+  const [subindo, setSubindo] = useState(false);
+  async function enviarArquivo(qid: string, f: File) {
+    if (f.size > 20 * 1024 * 1024) { setMsg("Arquivo grande demais (máx. 20 MB)."); return; }
+    setSubindo(true); setMsg("");
+    const caminho = `${p.id}/${crypto.randomUUID()}-${f.name.normalize("NFD").replace(/[^\w.-]+/g, "-").slice(-80)}`;
+    const { error } = await supabase.storage.from("pesquisa-arquivos").upload(caminho, f, { contentType: f.type || "application/octet-stream" });
+    setSubindo(false);
+    if (error) { setMsg("Não foi possível enviar o arquivo. Tente de novo."); return; }
+    setR((x) => ({ ...x, [qid]: `${caminho}|${f.name.slice(0, 120)}` }));
+  }
   const pode = useMemo(() => !q || !q.obrigatoria || !!(r[q.id] || "").trim(), [q, r]);
   async function enviar() {
     setEnviando(true); setMsg("");
@@ -437,6 +538,14 @@ function Responder({ p, somenteVer, onFim }: { p: Minha; somenteVer: boolean; on
           <section className="ps-card">
             <div className="ps-linha"><span className="ps-mini">{p.titulo}</span><button style={ui.botaoSecundario} onClick={onFim}>Sair</button></div>
             {i === 0 && p.descricao && <p style={{ fontSize: 14.5, color: "var(--p-text2)", lineHeight: 1.5 }}>{p.descricao}</p>}
+            {bloco && (
+              <div className="ps-bloco-resp">
+                <small>Bloco {(q?.bloco || 0) + 1} de {blocos.length}</small>
+                <b>{bloco.titulo}</b>
+                {bloco.descricao && <p>{bloco.descricao}</p>}
+                {bloco.anexo_url && <a className="ps-anexo" style={{ marginTop: 8 }} href={bloco.anexo_url} target="_blank" rel="noopener noreferrer">📎 {bloco.anexo_nome || "Abrir arquivo"}</a>}
+              </div>
+            )}
             <div className="ps-barra" style={{ margin: "12px 0 18px" }}><span style={{ width: `${qs.length ? ((i + 1) / qs.length) * 100 : 0}%` }} /></div>
             {q && (<>
               <div className="ps-mini">Pergunta {i + 1} de {qs.length}{q.obrigatoria ? "" : " · opcional"}</div>
@@ -445,6 +554,14 @@ function Responder({ p, somenteVer, onFim }: { p: Minha; somenteVer: boolean; on
               {q.tipo === "nota" && <div className="ps-linha ps-mini" style={{ marginTop: 6 }}><span>Nada provável</span><span>Muito provável</span></div>}
               {q.tipo === "sim_nao" && [["sim", "Sim"], ["nao", "Não"]].map(([v, t]) => <button key={v} className={`ps-opcao${r[q.id] === v ? " on" : ""}`} onClick={() => setR({ ...r, [q.id]: v })}>{t}</button>)}
               {q.tipo === "multipla" && q.opcoes.map((o) => <button key={o} className={`ps-opcao${r[q.id] === o ? " on" : ""}`} onClick={() => setR({ ...r, [q.id]: o })}>{o}</button>)}
+              {q.tipo === "arquivo" && (
+                <div className="ps-arquivo">
+                  {r[q.id]
+                    ? <><span style={{ fontSize: 14, fontWeight: 500 }}>✓ {r[q.id].split("|")[1] || "Arquivo enviado"}</span><label style={{ ...ui.botaoLinha, cursor: "pointer" }}>Trocar arquivo<input type="file" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) enviarArquivo(q.id, f); }} /></label></>
+                    : <label style={{ ...ui.botaoSecundario, cursor: "pointer" }}>{subindo ? "Enviando…" : "Escolher arquivo"}<input type="file" hidden disabled={subindo || somenteVer} onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) enviarArquivo(q.id, f); }} /></label>}
+                  <span className="ps-mini">PDF, imagem, planilha ou documento, até 20 MB.</span>
+                </div>
+              )}
               {q.tipo === "aberta" && <textarea style={{ ...ui.input, minHeight: 120 }} maxLength={2000} value={r[q.id] || ""} onChange={(e) => setR({ ...r, [q.id]: e.target.value })} placeholder="Escreva aqui" />}
             </>)}
             {msg && <div style={{ ...ui.erro, marginTop: 14 }}>{msg}</div>}

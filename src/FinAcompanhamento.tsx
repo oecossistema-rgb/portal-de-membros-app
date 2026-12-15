@@ -151,15 +151,16 @@ export default function FinAcompanhamento() {
         <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} value={sitF} onChange={(e) => setSitF(e.target.value as Sit | "")} aria-label="Situação">
           <option value="">Todas as situações</option>{(["em_dia", "a_vencer", "vencido", "inadimplente", "quitado", "sem_plano", "encerrada"] as Sit[]).map((k) => <option key={k} value={k}>{SIT[k].t}</option>)}
         </select></div>
-      <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 170px 130px 140px" }}>
-        <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
+      <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 170px 120px 130px 130px" }}>
+        <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>A receber</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
         {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
           <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => setAbertoId(c.id)} onKeyDown={(e) => { if (e.key === "Enter") setAbertoId(c.id); }}>
-            <div className="dl-c1"><div className="dl-nome">{c.nome}</div><div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)}</div>
+            <div className="dl-c1"><div className="dl-nome">{c.nome}</div><div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)} · a receber {brl(faltaReceber(c))}</div>
               {!!c.greenn_aberto?.length && <div className="dl-meta" style={{ color: "var(--warning-text, var(--warning))" }}>Greenn: {textoAberto(c.greenn_aberto[0])}</div>}</div>
             <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
             <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
             <span className="dl-txt dl-sec">{dt(c.proximo)}</span>
+            <span className="dl-txt dl-sec dl-dir fa-num">{faltaReceber(c) ? brl(faltaReceber(c)) : "—"}</span>
             <span className={`dl-txt dl-sec dl-dir${c.em_atraso ? " fa-atraso" : ""}`}>{c.em_atraso ? brl(c.em_atraso) : "—"}</span>
           </div>))}
       </div>

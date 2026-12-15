@@ -171,7 +171,6 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
   const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string } | null>(null);
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
-  if (editando) return <EditorPlano c={c} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
   async function receber() {
     if (!recebendo) return;
     const v = Number(recebendo.valor.replace(/\./g, "").replace(",", "."));
@@ -218,6 +217,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     }
     return out;
   }, [c.pagamentos, c.parcelas]);
+  if (editando) return <EditorPlano c={c} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
   return (
     <div>
       <style>{CSS}</style>

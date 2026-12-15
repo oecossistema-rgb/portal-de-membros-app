@@ -606,8 +606,8 @@ function ObsEManual({ c, podeEditar, hoje, onMudou }: { c: Cob; podeEditar: bool
           <textarea style={{ ...ui.input, minHeight: 44, padding: "8px 12px", fontSize: 14, resize: "vertical" }} value={obs} disabled={!podeEditar}
             placeholder={podeEditar ? "Anotações sobre o financeiro deste membro" : ""} onChange={(e) => setObs(e.target.value)} onBlur={salvarObs} />
         </div>
-        {podeEditar && !c.encerrada_em && !nova && <button style={{ ...ui.botaoSecundario, marginTop: 24 }} onClick={() => { setMsg(""); setNova({ tipo: "patrocinio", valor: "", venc: hoje, desc: "" }); }}>+ Cobrança manual</button>}
       </div>
+      {podeEditar && !c.encerrada_em && !nova && <div><button style={ui.botaoSecundario} onClick={() => { setMsg(""); setNova({ tipo: "patrocinio", valor: "", venc: hoje, desc: "" }); }}>+ Cobrança manual</button></div>}
       {nova && (
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
           <div className="fa-sec-tit" style={{ margin: 0 }}>Cobrança manual</div>

@@ -8,7 +8,7 @@ import { confirmar } from "./confirmar";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer";
 type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade"; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null };
-type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean };
+type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null };
 type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
 type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string } | null;
 type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
@@ -17,7 +17,7 @@ type Cob = { id: string; membro_id: string; nome: string; empresa: string | null
 type Aberto = { tipo: "recusado" | "aguardando"; metodo: string | null; oferta: string | null; desde: string; ultima: string; tentativas: number };
 type Pend = { sem_membro: { id: number; oferta: string | null; valor: number; pago_em: string; metodo: string | null }[]; sem_dados: { id: string; nome: string; abertas: number }[];
   ligadas_manual: { id: number; oferta: string | null; valor: number; pago_em: string; membro: string | null; nao_membro: boolean }[] };
-type Dados = { mes: string; hoje: string; dias_inadimplente: number; resumo: { a_receber: number; recebido: number; em_atraso: number; em_atraso_conferir: number; membros?: number; ultima_sincronizacao?: string | null; previsao: { mes: string; valor: number }[] }; cobrancas: Cob[] };
+type Dados = { mes: string; hoje: string; dias_inadimplente: number; resumo: { a_receber: number; recebido: number; em_atraso: number; em_atraso_conferir: number; recebido_liquido?: number; recebido_sem_liquido?: number; membros?: number; ultima_sincronizacao?: string | null; previsao: { mes: string; valor: number }[] }; cobrancas: Cob[] };
 
 const brl = (v: number | null | undefined) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -29,6 +29,9 @@ const textoAberto = (a: Aberto) => a.tipo === "recusado"
   ? `cartão recusado${a.tentativas > 1 ? ` (${a.tentativas} tentativas, última ${dt(a.ultima)})` : ` em ${dt(a.ultima)}`}`
   : `${METODO[a.metodo || ""] || "cobrança"} gerado e não pago desde ${dt(a.desde)}`;
 type Kpi = "receber" | "recebido" | "falta" | "atraso";
+// Valor que ficou para a empresa: na Greenn, o seller_balance; marcado pela equipe, o próprio valor.
+const liq = (p: Pag): number | null => p.manual ? Number(p.valor) : p.liquido == null ? null : Number(p.liquido);
+const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.valor_adesao || 0) + Number(p.valor_mensalidade || 0) * Number(p.numero_mensalidades || 0));
 const hojeBA = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
 
 export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
@@ -121,7 +124,7 @@ export default function FinAcompanhamento() {
       </div>
       <div className="fa-kpis">
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>pagamentos que entraram em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>{d.resumo.recebido_liquido != null ? `líquido ${brl(d.resumo.recebido_liquido)}${d.resumo.recebido_sem_liquido ? "*" : ""} (descontada a taxa da Greenn)` : `pagamentos que entraram em ${MESES[Number(mes.slice(5, 7)) - 1]}`}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
           <span>parcelas vencidas sem pagamento</span></div>
@@ -180,6 +183,20 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     await onMudou();
   }
   const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
+  const liqParcela = useMemo(() => {
+    const pags = [...c.pagamentos].sort((a, b) => a.data.localeCompare(b.data) || a.ref.localeCompare(b.ref)).map((p) => { const l = liq(p); return { resto: Number(p.valor), taxa: l == null ? null : l / Number(p.valor) }; });
+    const out: Record<string, number | null> = {}; let i = 0;
+    for (const p of [...c.parcelas].sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero)) {
+      let falta = Number(p.alocado), liq: number | null = 0;
+      while (falta > 0.009 && i < pags.length) {
+        const u = Math.min(falta, pags[i].resto);
+        liq = liq == null || pags[i].taxa == null ? null : liq + u * (pags[i].taxa as number);
+        falta -= u; pags[i].resto -= u; if (pags[i].resto <= 0.009) i++;
+      }
+      out[p.id] = p.alocado > 0 ? liq : 0;
+    }
+    return out;
+  }, [c.pagamentos, c.parcelas]);
   return (
     <div>
       <style>{CSS}</style>
@@ -196,14 +213,22 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
+        <div className="fa-nota" style={{ fontWeight: 600, color: "var(--text-primary)" }}>Contrato</div>
         <div className="fa-kpis" style={{ marginBottom: 0 }}>
-          <div className="fa-kpi"><small>Total combinado</small><b>{brl(c.total_plano)}</b></div>
-          <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b></div>
-          <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
-          <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
+          <div className="fa-kpi"><small>Total do contrato</small><b>{totalContrato(c.plano) ? brl(totalContrato(c.plano)) : "—"}</b></div>
+          <div className="fa-kpi"><small>Adesão</small><b>{c.plano?.valor_adesao ? brl(c.plano.valor_adesao) : "—"}</b>{!!c.plano?.adesao_parcelas && c.plano.adesao_parcelas > 1 && <span>em {c.plano.adesao_parcelas}x</span>}</div>
+          <div className="fa-kpi"><small>Mensalidade</small><b>{c.plano?.valor_mensalidade ? brl(c.plano.valor_mensalidade) : "—"}</b>{!!c.plano?.numero_mensalidades && <span>{c.plano.numero_mensalidades} mensalidades</span>}</div>
+          <div className="fa-kpi"><small>Forma de pagamento</small><b style={{ fontSize: 18, lineHeight: "26px" }}>{c.plano?.forma_pagamento || "—"}</b>{!!c.plano?.dia_vencimento && <span>vence dia {c.plano.dia_vencimento}</span>}</div>
         </div>
         {c.origem === "existente" && <p className="fa-nota">As parcelas vêm do contrato: nenhuma assinatura deste membro foi encontrada na Greenn. Se ele paga por PIX ou boleto direto no banco, marque os recebimentos abaixo.</p>}
         <DadosContrato p={c.plano} greenn={c.origem === "greenn"} />
+        <div className="fa-nota" style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: 4 }}>{c.origem === "greenn" ? "Greenn" : "Greenn e recebimentos"}</div>
+        <div className="fa-kpis" style={{ marginBottom: 0 }}>
+          <div className="fa-kpi"><small>Total combinado</small><b>{brl(c.total_plano)}</b></div>
+          <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b>{(() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
+          <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
+          <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
+        </div>
         {c.obs && <p className="fa-nota"><b>Observação:</b> {c.obs}</p>}
       </div>
 
@@ -211,7 +236,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
         {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Ajustar combinado" para montar.</p> : (
           <div style={{ overflowX: "auto" }}><table className="fa-tab">
-            <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th>Situação</th><th /></tr></thead>
+            <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th className="dir fa-sec" title="O que ficou para a empresa, descontada a taxa da Greenn">Recebido líquido</th><th>Situação</th><th /></tr></thead>
             <tbody>{c.parcelas.map((p) => (
               <tr key={p.id}>
                 <td className="fa-num">{p.numero}</td>
@@ -219,6 +244,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
                 <td className={p.status === "vencida" || (p.status === "parcial" && p.vencimento < hoje) ? "fa-atraso" : ""}>{dt(p.vencimento)}</td>
                 <td className="dir">{brl(p.valor)}</td>
                 <td className="dir fa-sec">{p.alocado ? brl(p.alocado) : "—"}{p.pago_em && <div className="fa-nota">em {dt(p.pago_em)}</div>}</td>
+                <td className="dir fa-sec">{!p.alocado ? "—" : liqParcela[p.id] == null ? <span className="fa-nota">aguardando Greenn</span> : brl(liqParcela[p.id])}{p.alocado > 0 && liqParcela[p.id] != null && p.alocado - (liqParcela[p.id] as number) > 0.009 && <div className="fa-nota">taxa {brl(p.alocado - (liqParcela[p.id] as number))}</div>}</td>
                 <td><Etiqueta cor={ST_P[p.status].cor}>{ST_P[p.status].t}</Etiqueta></td>
                 <td className="dir">{podeEditar && p.status !== "paga" && !c.encerrada_em && <button style={ui.botaoLinha} onClick={() => { setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}` }); }}>Marcar recebido</button>}</td>
               </tr>))}</tbody>
@@ -250,9 +276,11 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
       <div className="fa-card">
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Pagamentos recebidos</h3>
         {!c.pagamentos.length ? <p className="fa-nota">Nenhum pagamento encontrado na Greenn nem marcado pela equipe.</p> : (
-          <table className="fa-tab"><thead><tr><th>Data</th><th className="dir">Valor</th><th>Origem</th><th /></tr></thead>
+          <table className="fa-tab"><thead><tr><th>Data</th><th className="dir">Valor</th><th className="dir">Taxa Greenn</th><th className="dir">Líquido</th><th>Origem</th><th /></tr></thead>
             <tbody>{c.pagamentos.map((p) => (
               <tr key={p.ref}><td>{dt(p.data)}</td><td className="dir">{brl(p.valor)}</td>
+                <td className="dir">{p.manual ? "—" : liq(p) == null ? <span className="fa-nota">—</span> : brl(p.valor - (liq(p) as number))}</td>
+                <td className="dir">{liq(p) == null ? <span className="fa-nota">aguardando</span> : brl(liq(p))}</td>
                 <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.includes("·") ? ` · ${p.forma.split("·")[1].trim().replace("credit_card", "cartão").replace("boleto", "boleto").replace("pix", "PIX")}` : ""}`}</td>
                 <td className="dir">{podeEditar && p.manual && <button style={ui.botaoGhost} onClick={() => desfazer(p)}>Desfazer</button>}</td></tr>))}</tbody></table>)}
       </div>

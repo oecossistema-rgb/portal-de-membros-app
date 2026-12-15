@@ -121,9 +121,11 @@ Deno.serve(async (req) => {
         const r = await get(`/sales/${x.id}`);
         await new Promise((ok) => setTimeout(ok, 650));
         if (r.status !== 200) continue;
-        const d = r.corpo as { client?: { email?: string; document?: string; cellphone?: string }; subscription_id?: string | null; charge?: number | null; status?: string };
+        const d = r.corpo as { client?: { email?: string; document?: string; cellphone?: string }; subscription_id?: string | null; charge?: number | null; status?: string; fee?: number | null; seller_balance?: number | null };
         const [m] = await sql`select membro, ligacao from private.membro_por_contato(${d.client?.email ?? null}, ${d.client?.document ?? null}, ${d.client?.cellphone ?? null})`;
+        // 15/12/2026: taxa da Greenn e valor líquido que fica para a empresa (seller_balance).
         await sql`update public.greenn_vendas set assinatura_id = ${d.subscription_id ? String(d.subscription_id) : null}, cobranca_num = ${d.charge ?? null},
+          taxa = ${d.fee == null ? null : Number(d.fee)}, liquido = ${d.seller_balance == null ? null : Number(d.seller_balance)},
           membro_id = coalesce(${m?.membro ?? null}::uuid, membro_id), ligacao = coalesce(${m?.ligacao ?? null}, ligacao), detalhado_em = now() where id = ${x.id}`;
         nDet++; if (m?.membro) nLig++;
       }

@@ -142,7 +142,7 @@ export default function FinAcompanhamento() {
       </div>
       <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
       {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
-      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Contrato x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
+      <Abas itens={[["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
       {aba === "contrato" ? <ContratoGreenn onAbrir={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); }} /> : aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
       <div className="fa-filtros"><input style={{ ...ui.input, width: "auto", flex: "1 1 240px", maxWidth: 360, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} value={sitF} onChange={(e) => setSitF(e.target.value as Sit | "")} aria-label="Situação">
@@ -533,11 +533,11 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
   const plano = (p: Plano) => !p ? "—" : [p.valor_adesao ? `adesão ${brl(p.valor_adesao)}` : "", p.valor_mensalidade ? `${p.numero_mensalidades || "?"}x ${brl(p.valor_mensalidade)}` : "", p.valor_total ? `total ${brl(p.valor_total)}` : ""].filter(Boolean).join(" · ") || "—";
   return (
     <div>
-      <p className="fa-nota" style={{ marginBottom: 10 }}>Compara o que está escrito no contrato de cada membro com o que existe na Greenn. Só leitura: nada muda nem é enviado.
+      <p className="fa-nota" style={{ marginBottom: 10 }}>Compara o combinado no contrato de cada membro com o que existe na Greenn. Só leitura: nada muda nem é enviado.
         {r.a_ler > 0 ? ` ${r.a_ler} contrato(s) ainda sendo lido(s).` : ""}</p>
       <Abas itens={[["div", "Com divergência", r.membros.filter((m) => m.divergencias.length).length], ["ok", "Batendo", r.membros.filter((m) => !m.divergencias.length).length], ["todos", "Todos", r.membros.length]] as const} ativa={so} onTrocar={setSo} />
       <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)" }}>
-        <div className="dl-cab"><span>Membro e divergências</span><span>Contrato</span><span>Greenn</span></div>
+        <div className="dl-cab"><span>Membro e divergências</span><span>Combinado</span><span>Greenn</span></div>
         {!vis.length ? <div className="dl-vazio">Nada aqui.</div> : vis.map((m) => (
           <div key={m.membro_id} className={`dl-l${m.acompanhamento ? " clicavel" : ""}`} role={m.acompanhamento ? "button" : undefined} tabIndex={m.acompanhamento ? 0 : undefined} onClick={() => m.acompanhamento && onAbrir(m.membro_id)}>
             <div className="dl-c1"><div className="dl-nome">{m.nome}</div>
@@ -552,29 +552,19 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
 
 const dtc = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 function BlocoContrato({ c }: { c: Cob; podeEditar: boolean; onMudou: () => Promise<void> }) {
+  // 15/12/2026: o bloco de cima mostra só o COMBINADO (condição negociada do contrato). Sem condição negociada, o que o contrato escreve.
   const k = c.contrato; const pc = k?.plano || null; const esp = pc?.condicao_especial?.existe ? pc.condicao_especial : null;
-  const pad = { adesao: Number(pc?.valor_adesao || 0), mens: Number(pc?.valor_mensalidade || 0), n: Number(pc?.numero_mensalidades || 0), total: totalContrato(pc) };
-  const neg = esp ? { adesao: Number(esp.valor_adesao || 0), mens: Number(esp.valor_mensalidade || 0), n: Number(esp.numero_mensalidades || 0), total: 0 } : null;
-  if (neg) neg.total = neg.adesao + neg.mens * neg.n;
-  const mensG = [...c.parcelas].reverse().find((p) => p.tipo === "mensalidade")?.valor;
-  const bate = (m?: number) => !!m && !!mensG && Math.abs(Number(m) - Number(mensG)) < 1;
+  const v = esp ? { adesao: Number(esp.valor_adesao || 0), mens: Number(esp.valor_mensalidade || 0), n: Number(esp.numero_mensalidades || 0), total: 0 }
+    : { adesao: Number(pc?.valor_adesao || 0), mens: Number(pc?.valor_mensalidade || 0), n: Number(pc?.numero_mensalidades || 0), total: totalContrato(pc) };
+  if (esp) v.total = v.adesao + v.mens * v.n;
   const meses = k?.vigencia_fim ? Math.max(0, Math.round((new Date(k.vigencia_fim).getTime() - Date.now()) / (30.44 * 864e5))) : null;
-  const ok = <span className="fa-ok" title="Mensalidade igual à da Greenn">✓ Greenn</span>;
   return (<>
-    <div className="fa-sec-tit">Contrato <span>{k ? (k.status === "assinado" ? `assinado ${dtc(k.assinado_em)}` : k.status) : "sem contrato"}</span>{bate(pad.mens) && ok}</div>
+    <div className="fa-sec-tit">Combinado <span>{k ? [k.status === "assinado" ? `contrato assinado ${dtc(k.assinado_em)}` : `contrato ${k.status}`, esp?.clausula ? `cláusula ${esp.clausula}` : ""].filter(Boolean).join(" · ") : "sem contrato"}</span></div>
     <div className="fa-kpis fa-kpis-c">
-      <div className="fa-kpi"><small>Total</small><b>{pad.total ? brl(pad.total) : "—"}</b></div>
-      <div className="fa-kpi"><small>Adesão</small><b>{pad.adesao ? brl(pad.adesao) : "—"}</b></div>
-      <div className="fa-kpi"><small>Mensalidade{pad.n ? ` · ${pad.n}x` : ""}</small><b>{pad.mens ? brl(pad.mens) : "—"}</b></div>
+      <div className="fa-kpi"><small>Total</small><b>{v.total ? brl(v.total) : "—"}</b></div>
+      <div className="fa-kpi"><small>Adesão</small><b>{v.adesao ? brl(v.adesao) : "—"}</b></div>
+      <div className="fa-kpi"><small>Mensalidade{v.n ? ` · ${v.n}x` : ""}</small><b>{v.mens ? brl(v.mens) : "—"}</b></div>
       <div className="fa-kpi"><small>Vigência</small><b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}</span>}</div>
     </div>
-    {neg && <div className="fa-neg">
-      <span className="fa-neg-t">Negociado{esp?.clausula ? <small> · cláusula {esp.clausula}</small> : null}</span>
-      {!!neg.total && <span className="fa-pill">Total {brl(neg.total)}</span>}
-      {!!neg.adesao && <span className="fa-pill">Adesão {brl(neg.adesao)}</span>}
-      {!!neg.mens && <span className="fa-pill">{neg.n ? `${neg.n}x ` : ""}{brl(neg.mens)}</span>}
-      {!!esp?.valor_avista && <span className="fa-pill">À vista {brl(neg.adesao + Number(esp.valor_avista))}</span>}
-      {bate(neg.mens) && ok}
-    </div>}
   </>);
 }

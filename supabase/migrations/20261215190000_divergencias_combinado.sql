@@ -1,0 +1,1 @@
+-- 15/12/2026: financeiro_divergencias compara só com o combinado (condição negociada do contrato; sem ela, o padrão). Aplicado pelo painel.

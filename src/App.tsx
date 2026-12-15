@@ -874,6 +874,9 @@ function PortalConteudo({ membro, onSair }) {
   const eventosComVaga = useMemo(() => eventos.map((e) => ({ ...e, vaga: vagas[e.id] })), [eventos, vagas]);
   const [avisoEvento, setAvisoEvento] = useState("");
   const [secao, setSecao] = useState<Secao>(secoesValidas.includes(hashInicial) ? hashInicial : (membro.equipe ? "admin" : "visao"));
+  // Link de pesquisa (#pesquisas/<id>, mandado pelo WhatsApp): o item do menu só existe depois que o portal confere se
+  // há pesquisa para a pessoa; quando confere, abre a pesquisa que veio no link.
+  useEffect(() => { if (verPesquisas && hashInicial === "pesquisas") setSecao("pesquisas"); }, [verPesquisas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Administração com submenu na barra lateral (visual novo, 01/12/2026): #admin/<aba>.
   const abaDoHash = window.location.hash.replace("#", "").split("/");

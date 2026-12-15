@@ -89,6 +89,15 @@ export function AdminPesquisas() {
     supabase.from("eventos").select("id,titulo").order("id", { ascending: false }).limit(40).then(({ data }) => setEventos((data as { id: string; titulo: string }[]) || []));
   }, []);
 
+  // Link da pesquisa para mandar à mão pelo WhatsApp (Rodrigo, 14/12/2026). Abre o portal na pesquisa; quem não
+  // estiver logado entra primeiro e depois cai nela. Só funciona para quem está no público da pesquisa.
+  const linkDe = (p: Pesquisa) => `https://portal.oecossistemabusiness.com/#pesquisas/${p.id.slice(0, 8)}`;
+  const mensagemDe = (p: Pesquisa) => `*${p.titulo.replace(/^Exemplo · /, "")}*\n${p.descricao ? `${p.descricao}\n` : ""}${p.prazo ? `Responda até ${data(p.prazo)}.\n` : ""}\n${linkDe(p)}`;
+  async function copiar(texto: string, aviso: string) {
+    try { await navigator.clipboard.writeText(texto); setOk(aviso); }
+    catch { window.prompt("Copie o texto abaixo:", texto); }
+  }
+
   function nova(m?: typeof MODELOS[number]) {
     setMsg(""); setOk("");
     setEditando({ titulo: m?.titulo || "", descricao: m?.descricao || "", anonima: m?.anonima ?? false, publico: { tipo: "todos" }, prazo: null, perguntas: m ? m.perguntas.map((q) => ({ ...q, opcoes: [...q.opcoes] })) : [{ tipo: "nota", texto: "", opcoes: [], obrigatoria: true }] });
@@ -182,6 +191,10 @@ export function AdminPesquisas() {
                 {p.status === "rascunho" ? <button style={ui.botaoLinha} onClick={() => editar(p)}>Editar</button> : <button style={ui.botaoLinha} onClick={() => setVendo(p)}>Ver resultados</button>}
                 <MaisAcoes pequeno itens={[
                   ...(p.status === "rascunho" ? [{ t: "Publicar", f: () => pedir(`Publicar "${p.titulo}"? Os membros passam a ver e responder.`, "Publicar", () => acao(p, "publicar")) }] : []),
+                  ...(p.status === "publicada" ? [
+                    { t: "Copiar link", f: () => copiar(linkDe(p), "Link copiado. Ao abrir, o membro entra no portal e cai direto na pesquisa.") },
+                    { t: "Copiar mensagem para o WhatsApp", f: () => copiar(mensagemDe(p), "Mensagem copiada, com o link. É só colar no WhatsApp.") },
+                  ] : []),
                   ...(p.status === "publicada" ? [{ t: "Encerrar", f: () => pedir(`Encerrar "${p.titulo}"? Ninguém mais consegue responder.`, "Encerrar", () => acao(p, "encerrar")) }] : []),
                   ...(p.status === "rascunho" ? [{ t: "Apagar", f: () => pedir(`Apagar "${p.titulo}"? Essa ação não pode ser desfeita.`, "Apagar", () => acao(p, "apagar"), true), perigo: true }] : []),
                 ]} />

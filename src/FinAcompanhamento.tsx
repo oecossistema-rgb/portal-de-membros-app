@@ -34,6 +34,8 @@ type Kpi = "receber" | "recebido" | "falta" | "atraso";
 const liq = (p: Pag): number | null => p.manual ? Number(p.valor) : p.liquido == null ? null : Number(p.liquido);
 const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.valor_adesao || 0) + Number(p.valor_mensalidade || 0) * Number(p.numero_mensalidades || 0));
 const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade", patrocinio: "Patrocínio", permuta: "Permuta", servico: "Serviço", evento: "Evento", outro: "Outro" };
+// Quanto ainda falta receber de um acompanhamento: parcelas em aberto (sem as pagas, isentas e canceladas).
+const faltaReceber = (c: { parcelas: Parcela[] }) => c.parcelas.reduce((t, p) => ["paga", "paga_equipe", "isenta", "cancelada"].includes(p.status) ? t : t + Math.max(0, Number(p.valor) - Number(p.alocado)), 0);
 const hojeBA = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
 
 export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
@@ -135,7 +137,7 @@ export default function FinAcompanhamento() {
         {mes.slice(0, 7) !== d.hoje.slice(0, 7) && <button style={ui.botaoGhost} onClick={() => setMes(d.hoje.slice(0, 8) + "01")}>Mês atual</button>}
       </div>
       <div className="fa-kpis">
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span><span>total a receber (todos os meses): {brl(ativos.reduce((t, c) => t + faltaReceber(c), 0))}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>{d.resumo.recebido_liquido != null ? `líquido ${brl(d.resumo.recebido_liquido)}${d.resumo.recebido_sem_liquido ? "*" : ""} (descontada a taxa da Greenn)` : `pagamentos que entraram em ${MESES[Number(mes.slice(5, 7)) - 1]}`}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
@@ -243,7 +245,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
         {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
         <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Pagamentos"}</div>
         <div className="fa-kpis fa-kpis-c">
-          <div className="fa-kpi"><small>Total</small><b>{brl(c.total_plano)}</b></div>
+          <div className="fa-kpi"><small>Total</small><b>{brl(c.total_plano)}</b><span>a receber {brl(faltaReceber(c))}</span></div>
           <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b>{(() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
           <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>

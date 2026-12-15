@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Bell, BriefcaseBusiness, CalendarDays, ChartNoAxesColumn, Check, ChevronDown, CircleHelp, Eye, Handshake, House, Info, LayoutGrid, LogOut, MapPin, Moon, Network, Play, Rocket, Search, Settings, ShieldCheck, Star, Sun, Tag, User, Users, Wrench, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, BriefcaseBusiness, CalendarDays, ChartNoAxesColumn, Check, ChevronDown, CircleHelp, Eye, Handshake, House, Info, LayoutGrid, LogOut, Menu, X, MapPin, Moon, Network, Play, Rocket, Search, Settings, ShieldCheck, Star, Sun, Tag, User, Users, Wrench, Zap, type LucideIcon } from "lucide-react";
 import { Sino, pedirAbrir } from "./Sino";
 import type { CSSProperties, ReactNode } from "react";
 import { supabase } from "./supabase";
@@ -106,6 +106,27 @@ export const CSS_V = `
 .pv-tema{ width:36px; height:36px; border-radius:50%; border:1px solid var(--p-line2); background:var(--p-card); color:var(--p-text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer }
 .pv-tema:hover{ background:var(--p-hover) }
 @media (max-width:1180px){ .pv-meio{ grid-template-columns:1fr } .pv-ops{ grid-template-columns:repeat(2,1fr) } }
+.pv-barra, .pv-folha-fundo{ display:none }
+@media (max-width:900px){
+  .pv-side{ display:none !important }
+  .pv-barra{ display:flex; position:fixed; left:0; right:0; bottom:0; z-index:60; height:calc(60px + env(safe-area-inset-bottom)); padding:0 4px env(safe-area-inset-bottom); background:var(--surface-card); border-top:1px solid var(--border) }
+  .pv-barra button{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:0; background:none; font:inherit; color:var(--text-secondary); cursor:pointer; padding:0 2px; -webkit-tap-highlight-color:transparent }
+  .pv-barra button.on{ color:var(--accent-text, var(--p-accent-text)) }
+  .pv-barra-ic{ position:relative; display:flex }
+  .pv-barra-n{ position:absolute; top:-5px; left:14px; min-width:16px; height:16px; padding:0 4px; box-sizing:border-box; border-radius:999px; background:var(--accent); color:var(--text-on-accent); font-size:10px; font-weight:600; line-height:16px; text-align:center }
+  .pv-barra-t{ font-size:11px; line-height:14px; font-weight:500; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pv-folha-fundo{ display:block; position:fixed; inset:0; z-index:80; background:color-mix(in srgb, #000 45%, transparent) }
+  .pv-folha{ position:absolute; left:0; right:0; bottom:0; max-height:82dvh; overflow-y:auto; background:var(--surface-card); border-top:1px solid var(--border); border-radius:var(--radius-md) var(--radius-md) 0 0; padding:8px 12px calc(16px + env(safe-area-inset-bottom)) }
+  .pv-folha-topo{ display:flex; align-items:center; justify-content:space-between; padding:6px 4px 10px; font-size:16px }
+  .pv-folha-topo b{ font-weight:600 }
+  .pv-folha-x{ width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:var(--radius-sm); background:none; color:var(--text-secondary); cursor:pointer }
+  .pv-folha-grupo{ padding:2px 0 }
+  .pv-folha-tit{ font-size:12px; line-height:16px; font-weight:500; color:var(--text-secondary); padding:10px 8px 4px }
+  .pv-folha .pv-item{ height:44px; font-size:15px; width:100% }
+  .pv-folha .pv-modo{ margin:0 0 8px } .pv-folha .pv-modo button{ height:36px; font-size:14px }
+  .pv-conteudo{ padding-bottom:calc(84px + env(safe-area-inset-bottom)) !important }
+  .sc-bolha{ bottom:calc(72px + env(safe-area-inset-bottom)) !important } .sc-painel{ bottom:calc(72px + env(safe-area-inset-bottom)) !important; height:min(620px, calc(100dvh - 140px)) !important }
+}
 @media (max-width:900px){
   .pv{ grid-template-columns:1fr; grid-template-rows:auto 1fr } .pv-side{ position:static; height:auto; flex-direction:row; overflow-x:auto; padding:10px }
   .pv-side > div:not(.pv-logo):not(.pv-promo){ display:contents !important } .pv-side .pv-logo, .pv-side .pv-promo, .pv-kbd{ display:none !important } .pv-side{ flex-wrap:nowrap; gap:4px } .pv-grafico{ grid-template-columns:1fr !important }
@@ -127,13 +148,13 @@ export const CSS_V = `
   .pv-busca{ min-width:0; flex:1 1 auto } .pv-busca input{ min-width:0; width:100% } .pv-kbd{ display:none !important } .pv-top{ gap:10px } .pv-seg{ max-width:100%; overflow-x:auto } .pv-meio > *, .pv > * { min-width:0 }
 }`;
 
-export type IconeV = "casa" | "aperto" | "pessoas" | "rede" | "cal" | "dados" | "ferramenta" | "eu" | "engrenagem" | "ajuda" | "sino" | "busca" | "grafico" | "raio" | "estrela" | "pino" | "maleta" | "info" | "foguete" | "seta" | "check" | "escudo" | "play" | "seta-baixo" | "tag" | "sair" | "sol" | "lua" | "olho";
+export type IconeV = "casa" | "aperto" | "pessoas" | "rede" | "cal" | "dados" | "ferramenta" | "eu" | "engrenagem" | "ajuda" | "sino" | "busca" | "grafico" | "raio" | "estrela" | "pino" | "maleta" | "info" | "foguete" | "seta" | "check" | "escudo" | "play" | "seta-baixo" | "tag" | "sair" | "sol" | "lua" | "olho" | "menu" | "fechar";
 // Ícones (02/12/2026): família profissional Lucide, todos na mesma grade e espessura (como no Linear).
 const ICONES: Record<IconeV, LucideIcon> = {
   casa: House, aperto: Handshake, pessoas: Users, rede: Network, cal: CalendarDays, dados: LayoutGrid, ferramenta: Wrench, eu: User,
   olho: Eye, engrenagem: Settings, ajuda: CircleHelp, sino: Bell, busca: Search, grafico: ChartNoAxesColumn, raio: Zap, estrela: Star,
   pino: MapPin, maleta: BriefcaseBusiness, info: Info, foguete: Rocket, seta: ArrowRight, check: Check, escudo: ShieldCheck, play: Play,
-  "seta-baixo": ChevronDown, tag: Tag, sair: LogOut, sol: Sun, lua: Moon,
+  "seta-baixo": ChevronDown, tag: Tag, sair: LogOut, sol: Sun, lua: Moon, menu: Menu, fechar: X,
 };
 export function Ic({ n, t = 18 }: { n: IconeV; t?: number }) {
   const C = ICONES[n] || Info;
@@ -170,7 +191,8 @@ export type GrupoMenu = { titulo: string; icone: IconeV; itens: ItemMenu[]; seca
 // para os dois menus não se misturarem (nomes repetidos como Membros, Eventos e Conteúdo).
 export type ModoMenu = { atual: "portal" | "equipe"; onTrocar: (m: "portal" | "equipe") => void; avisoEquipe?: number };
 // "acaoTopo": botão de destaque no topo, visível em todas as telas (ex.: "Agendar reunião", 02/12/2026).
-export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, modo, acaoTopo, children }: {
+export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, busca, onBusca, modo, acaoTopo, principais, children }: {
+  principais?: string[]; // celular: os 4 itens da barra inferior (o resto fica em "Mais")
   itens: GrupoMenu[]; ativo: string; onIr: (id: string) => void; nome: string; papel: string; foto?: string | null; modo?: ModoMenu; acaoTopo?: { rotulo: string; onClick: () => void };
   onSair: () => void; busca?: string; onBusca?: (t: string) => void; children: ReactNode;
 }) {
@@ -187,9 +209,70 @@ export function PortalShell({ itens, ativo, onIr, nome, papel, foto, onSair, bus
     if (window.innerWidth > 900) return;
     document.querySelector(".pv-side .pv-item.on")?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [ativo]);
+  // Celular (Design System etapa 5, 15/12/2026): barra inferior com 4 itens + "Mais" (o menu completo abre por baixo).
+  const [maisAberto, setMaisAberto] = useState(false);
+  useEffect(() => { setMaisAberto(false); }, [ativo]);
+  useEffect(() => {
+    if (!maisAberto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMaisAberto(false); };
+    document.addEventListener("keydown", esc); return () => document.removeEventListener("keydown", esc);
+  }, [maisAberto]);
+  const todos = itens.flatMap((g) => g.itens.filter((i) => i.pronto !== false));
+  const barra = [...(principais || []).map((id) => todos.find((i) => i.id === id)).filter((i): i is ItemMenu => !!i), ...todos]
+    .filter((i, k, a) => a.findIndex((x) => x.id === i.id) === k).slice(0, 4);
+  const naBarra = barra.some((i) => i.id === ativo);
+  const badgeMais = todos.filter((i) => !barra.includes(i)).reduce((s, i) => s + (i.badge || 0), 0) + (modo && modo.atual !== "equipe" ? modo.avisoEquipe || 0 : 0);
+  const curto = (t: string) => t.replace("Cadastro de membros", "Membros").replace("Carteiras e reuniões", "Carteiras").replace("Indicações e Cashback", "Indicações").replace("Oportunidades", "Conexões");
   return (
     <div className="pv">
       <style>{CSS_V}</style>
+      <nav className="pv-barra" aria-label="Menu principal">
+        {barra.map((it) => (
+          <button key={it.id} className={ativo === it.id ? "on" : ""} aria-current={ativo === it.id ? "page" : undefined} onClick={() => onIr(it.id)}>
+            <span className="pv-barra-ic"><Ic n={it.icone} t={22} />{!!it.badge && <span className="pv-barra-n">{it.badge > 99 ? "99+" : it.badge}</span>}</span>
+            <span className="pv-barra-t">{curto(it.titulo)}</span>
+          </button>
+        ))}
+        <button className={!naBarra || maisAberto ? "on" : ""} aria-expanded={maisAberto} onClick={() => setMaisAberto(!maisAberto)}>
+          <span className="pv-barra-ic"><Ic n="menu" t={22} />{badgeMais > 0 && <span className="pv-barra-n">{badgeMais > 99 ? "99+" : badgeMais}</span>}</span>
+          <span className="pv-barra-t">Mais</span>
+        </button>
+      </nav>
+      {maisAberto && (
+        <div className="pv-folha-fundo" onClick={() => setMaisAberto(false)}>
+          <div className="pv-folha" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+            <div className="pv-folha-topo">
+              <b>Menu</b>
+              <button className="pv-folha-x" aria-label="Fechar menu" onClick={() => setMaisAberto(false)}><Ic n="fechar" t={20} /></button>
+            </div>
+            {modo && (
+              <div className="pv-modo" role="tablist" aria-label="Área">
+                <button role="tab" aria-selected={modo.atual === "portal"} className={modo.atual === "portal" ? "on" : ""} onClick={() => { modo.onTrocar("portal"); setMaisAberto(false); }}>Portal</button>
+                <button role="tab" aria-selected={modo.atual === "equipe"} className={modo.atual === "equipe" ? "on" : ""} onClick={() => { modo.onTrocar("equipe"); setMaisAberto(false); }}>
+                  Equipe{!!modo.avisoEquipe && modo.atual !== "equipe" && <span className="pv-modo-n" />}
+                </button>
+              </div>
+            )}
+            {itens.map((g, gi) => {
+              const vis = g.itens.filter((i) => i.pronto !== false);
+              if (!vis.length) return null;
+              return (
+                <div key={gi} className="pv-folha-grupo">
+                  {vis.length > 1 && <div className="pv-folha-tit">{g.titulo}</div>}
+                  {vis.map((it) => (
+                    <button key={it.id} className={`pv-item${ativo === it.id ? " on" : ""}`} onClick={() => { setMaisAberto(false); onIr(it.id); }}>
+                      <Ic n={it.icone} t={18} />
+                      <span style={{ flex: 1 }}>{it.titulo}</span>
+                      {!!it.badge && <span className={`pv-n${it.badgeCor ? " alerta" : ""}`}>{it.badge}</span>}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+            <button className="pv-item" onClick={() => { setMaisAberto(false); onSair(); }}><Ic n="sair" t={18} /><span style={{ flex: 1 }}>Sair</span></button>
+          </div>
+        </div>
+      )}
       <aside className="pv-side">
         <div className="pv-logo" style={{ textAlign: "center", padding: "6px 4px 18px" }}>
           <img src="/logo-ecossistema-redondo.png" alt="Ecossistema Master Business" className="pv-logo-led" style={{ width: 60, height: 60, margin: "4px auto 12px" }} />

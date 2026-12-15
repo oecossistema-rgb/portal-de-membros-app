@@ -1018,6 +1018,9 @@ function PortalConteudo({ membro, onSair }) {
   }
   return (
     <PortalShell
+      principais={membro.isAdmin && !verComo && secao === "admin"
+        ? ["admin:visao", "admin:chamados", "admin:contratos", "admin:financeiro"]
+        : ["visao", "agenda", "membros", ...(membro.equipe && !verComo ? ["conteudo"] : ["painel"])]}
       modo={membro.isAdmin && !verComo ? {
         atual: secao === "admin" ? "equipe" : "portal",
         avisoEquipe: contagens.problemas + contagens.naoLidas + solicitacoesAbertas,

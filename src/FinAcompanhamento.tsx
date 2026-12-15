@@ -7,7 +7,7 @@ import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { confirmar } from "./confirmar";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
-type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade"; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
+type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
 type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null };
 type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
 type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string;
@@ -33,6 +33,7 @@ type Kpi = "receber" | "recebido" | "falta" | "atraso";
 // Valor que ficou para a empresa: na Greenn, o seller_balance; marcado pela equipe, o próprio valor.
 const liq = (p: Pag): number | null => p.manual ? Number(p.valor) : p.liquido == null ? null : Number(p.liquido);
 const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.valor_adesao || 0) + Number(p.valor_mensalidade || 0) * Number(p.numero_mensalidades || 0));
+const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade", patrocinio: "Patrocínio", permuta: "Permuta", servico: "Serviço", evento: "Evento", outro: "Outro" };
 const hojeBA = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
 
 export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
@@ -194,6 +195,10 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
   }
   const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
   async function mudarStatus(p: Parcela, st: string) {
+    if (st === "excluir") {
+      if (!(await confirmar(`Excluir a cobrança manual de ${brl(p.valor)} (${TIPO[p.tipo] || p.tipo}, ${dt(p.vencimento)})?`, { ok: "Excluir", perigo: true }))) return;
+      await supabase.rpc("financeiro_extra_excluir", { p_id: p.id }); await onMudou(); return;
+    }
     const nome = { paga_equipe: "Paga (confirmada pela equipe)", isenta: "Isenta", cancelada: "Cancelada", automatico: "automático (Greenn e recebimentos)" }[st] || st;
     const txt = st === "automatico" ? `Voltar a parcela ${p.numero} (${dt(p.vencimento)}) para o cálculo automático?`
       : `Marcar a parcela ${p.numero} (${dt(p.vencimento)}, ${brl(p.valor)}) como ${nome}?${st === "paga_equipe" ? " Ela fica paga sem registrar valor recebido." : " Ela deixa de contar no total, no a receber e no atraso."}`;
@@ -243,8 +248,9 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
           <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
         </div>
-        {c.obs && <p className="fa-nota"><b>Observação:</b> {c.obs}</p>}
       </div>
+
+      <ObsEManual c={c} podeEditar={podeEditar} hoje={hoje} onMudou={onMudou} />
 
       <div className="fa-card">
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
@@ -253,8 +259,8 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
             <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th className="dir fa-sec" title="O que ficou para a empresa, descontada a taxa da Greenn">Recebido líquido</th><th>Situação</th><th /></tr></thead>
             <tbody>{c.parcelas.map((p) => (
               <tr key={p.id}>
-                <td className="fa-num">{p.numero}</td>
-                <td>{p.tipo === "adesao" ? "Adesão" : "Mensalidade"}{p.obs && <div className="fa-nota">{p.obs}</div>}</td>
+                <td className="fa-num">{p.extra ? "+" : p.numero}</td>
+                <td>{TIPO[p.tipo] || p.tipo}{p.extra && <span className="fa-nota"> · manual</span>}{p.obs && <div className="fa-nota">{p.obs}</div>}</td>
                 <td className={p.status === "vencida" || (p.status === "parcial" && p.vencimento < hoje) ? "fa-atraso" : ""}>{dt(p.vencimento)}</td>
                 <td className="dir">{brl(p.valor)}</td>
                 <td className="dir fa-sec">{p.alocado ? brl(p.alocado) : "—"}{p.pago_em && <div className="fa-nota">em {dt(p.pago_em)}</div>}</td>
@@ -266,11 +272,12 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
                       if (v === "receber") { setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}` }); }
                       else if (v) mudarStatus(p, v); }}>
                     <option value="">Alterar situação…</option>
-                    {!p.ajuste && p.status !== "paga" && <option value="receber">Registrar recebimento (valor)</option>}
+                    {!p.extra && !p.ajuste && p.status !== "paga" && <option value="receber">Registrar recebimento (valor)</option>}
                     {p.ajuste !== "paga_equipe" && <option value="paga_equipe">Paga (confirmada pela equipe)</option>}
                     {p.ajuste !== "isenta" && <option value="isenta">Isenta</option>}
                     {p.ajuste !== "cancelada" && <option value="cancelada">Cancelada</option>}
-                    {!!p.ajuste && <option value="automatico">Voltar ao automático</option>}
+                    {!!p.ajuste && <option value="automatico">{p.extra ? "Voltar para em aberto" : "Voltar ao automático"}</option>}
+                    {p.extra && <option value="excluir">Excluir cobrança manual</option>}
                   </select>)}</td>
               </tr>))}</tbody>
           </table></div>)}
@@ -326,13 +333,13 @@ function gerar(g: { adesao: string; adesaoN: string; adesaoIni: string; mens: st
 
 function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; onSalvo: () => Promise<void> }) {
   const p = c.plano || {};
-  const ades = c.parcelas.filter((x) => x.tipo === "adesao"), mens = c.parcelas.filter((x) => x.tipo === "mensalidade");
+  const ades = c.parcelas.filter((x) => !x.extra && x.tipo === "adesao"), mens = c.parcelas.filter((x) => !x.extra && x.tipo === "mensalidade");
   const fmt = (n?: number) => (n ? String(n).replace(".", ",") : "");
   const [g, setG] = useState({
     adesao: fmt(ades.length ? ades.reduce((t, x) => t + Number(x.valor), 0) : p.valor_adesao), adesaoN: String(ades.length || p.adesao_parcelas || (p.valor_adesao ? 1 : 0) || ""), adesaoIni: ades[0]?.vencimento || "",
     mens: fmt(mens[0]?.valor || p.valor_mensalidade), mensN: String(mens.length || p.numero_mensalidades || ""), mensIni: mens[0]?.vencimento || "",
   });
-  const [linhas, setLinhas] = useState<Linha[]>(() => c.parcelas.map((x) => ({ tipo: x.tipo, vencimento: x.vencimento, valor: Number(x.valor).toFixed(2).replace(".", ","), obs: x.obs || "" })));
+  const [linhas, setLinhas] = useState<Linha[]>(() => c.parcelas.filter((x) => !x.extra).map((x) => ({ tipo: x.tipo as "adesao" | "mensalidade", vencimento: x.vencimento, valor: Number(x.valor).toFixed(2).replace(".", ","), obs: x.obs || "" })));
   const [obs, setObs] = useState(c.obs || "");
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -493,7 +500,7 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
         info: p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.includes("·") ? ` · ${METODO[p.forma.split("·")[1].trim()] || p.forma.split("·")[1].trim()}` : ""}` })))
     : ativos.flatMap((c) => c.parcelas.filter((p) => (kpi === "receber" ? !["isenta", "cancelada"].includes(p.ajuste || "") : !p.ajuste) && (kpi === "atraso" ? p.vencimento < d.hoje && p.valor - p.alocado > 0.009
         : noMes(p.vencimento) && (kpi === "receber" || p.valor - p.alocado > 0.009))).map((p) => ({ cid: c.id, nome: c.nome, data: p.vencimento, valor: kpi === "receber" ? p.valor : p.valor - p.alocado, pago: p.alocado, status: p.status,
-        info: `${p.tipo === "adesao" ? "Adesão" : "Mensalidade"} ${p.numero}` })));
+        info: p.extra ? `${TIPO[p.tipo] || p.tipo} · manual` : `${TIPO[p.tipo] || p.tipo} ${p.numero}` })));
   const vis = linhas.filter((l) => !st || l.status === st).sort((a, b) => a.data.localeCompare(b.data) || a.nome.localeCompare(b.nome));
   const cont = (k: StP) => linhas.filter((l) => l.status === k).length;
   const total = vis.reduce((t, l) => t + l.valor, 0);
@@ -567,4 +574,55 @@ function BlocoContrato({ c }: { c: Cob; podeEditar: boolean; onMudou: () => Prom
       <div className="fa-kpi"><small>Vigência</small><b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}</span>}</div>
     </div>
   </>);
+}
+
+// Observação do membro + cobrança manual (patrocínio, permuta, serviço, evento, outro). A sincronização da Greenn não mexe nelas.
+function ObsEManual({ c, podeEditar, hoje, onMudou }: { c: Cob; podeEditar: boolean; hoje: string; onMudou: () => Promise<void> }) {
+  const [obs, setObs] = useState(c.obs || "");
+  const [salvoObs, setSalvoObs] = useState(false);
+  const [nova, setNova] = useState<{ tipo: string; valor: string; venc: string; desc: string } | null>(null);
+  const [msg, setMsg] = useState("");
+  async function salvarObs() {
+    if ((c.obs || "") === obs) return;
+    await supabase.rpc("financeiro_obs", { p_cobranca: c.id, p_obs: obs });
+    setSalvoObs(true); setTimeout(() => setSalvoObs(false), 2000); await onMudou();
+  }
+  async function salvarNova() {
+    if (!nova) return;
+    const v = Number(nova.valor.replace(/\./g, "").replace(",", "."));
+    if (!(v >= 0) || !nova.valor.trim()) return setMsg("Informe o valor.");
+    if (!nova.venc) return setMsg("Informe o vencimento.");
+    const { data } = await supabase.rpc("financeiro_extra_salvar", { p_cobranca: c.id, p_tipo: nova.tipo, p_vencimento: nova.venc, p_valor: v, p_obs: nova.desc || null });
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) return setMsg(r?.erro || "Não foi possível salvar.");
+    setNova(null); setMsg(""); await onMudou();
+  }
+  const ctl: React.CSSProperties = { ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 };
+  return (
+    <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 360px", minWidth: 0 }}>
+          <div className="fa-sec-tit" style={{ margin: "0 0 6px" }}>Observação {salvoObs && <span>· salva</span>}</div>
+          <textarea style={{ ...ui.input, minHeight: 44, padding: "8px 12px", fontSize: 14, resize: "vertical" }} value={obs} disabled={!podeEditar}
+            placeholder={podeEditar ? "Anotações sobre o financeiro deste membro" : ""} onChange={(e) => setObs(e.target.value)} onBlur={salvarObs} />
+        </div>
+        {podeEditar && !c.encerrada_em && !nova && <button style={{ ...ui.botaoSecundario, marginTop: 24 }} onClick={() => { setMsg(""); setNova({ tipo: "patrocinio", valor: "", venc: hoje, desc: "" }); }}>+ Cobrança manual</button>}
+      </div>
+      {nova && (
+        <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="fa-sec-tit" style={{ margin: 0 }}>Cobrança manual</div>
+          <div className="fa-linha">
+            <select style={ctl} value={nova.tipo} onChange={(e) => setNova({ ...nova, tipo: e.target.value })} aria-label="Tipo">
+              {["patrocinio", "permuta", "servico", "evento", "outro"].map((t) => <option key={t} value={t}>{TIPO[t]}</option>)}
+            </select>
+            <input style={{ ...ctl, width: 130 }} inputMode="decimal" placeholder="Valor (R$)" value={nova.valor} onChange={(e) => setNova({ ...nova, valor: e.target.value })} aria-label="Valor" />
+            <input type="date" style={ctl} value={nova.venc} onChange={(e) => setNova({ ...nova, venc: e.target.value })} aria-label="Vencimento" />
+            <input style={{ ...ctl, flex: "1 1 220px" }} placeholder="Descrição (opcional)" value={nova.desc} onChange={(e) => setNova({ ...nova, desc: e.target.value })} />
+            <button style={ui.botao} onClick={salvarNova}>Adicionar</button>
+            <button style={ui.botaoGhost} onClick={() => setNova(null)}>Cancelar</button>
+          </div>
+          {msg && <div style={ui.erro}>{msg}</div>}
+        </div>)}
+    </div>
+  );
 }

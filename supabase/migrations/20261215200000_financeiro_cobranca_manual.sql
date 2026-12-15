@@ -1,0 +1,3 @@
+-- 15/12/2026: cobrança manual (patrocínio, permuta, serviço, evento, outro) em public.cobranca_extras, fora da sincronização da Greenn;
+-- RPCs financeiro_extra_salvar, financeiro_extra_excluir, financeiro_obs; financeiro_status_parcela vale para elas;
+-- financeiro_acompanhamento soma as cobranças manuais nas parcelas (sem receber baixa automática dos pagamentos). Aplicado pelo painel.

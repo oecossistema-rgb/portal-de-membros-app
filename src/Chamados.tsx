@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { pedirAbrir } from "./Sino";
+import { confirmar } from "./confirmar";
 
 type Status = "aberto" | "andamento" | "aguardando_membro" | "resolvido";
 type Assunto = "acesso" | "contrato" | "financeiro" | "eventos" | "outros";
@@ -14,7 +15,7 @@ type Chamado = {
   responsavel_id: string | null; responsavel: string | null; prazo: string | null; criado_em: string; atualizado_em: string;
   resolvido_em: string | null; criado_por: string | null; comentarios: number;
 };
-type Comentario = { id: string; autor_id: string | null; tipo: "comentario" | "sistema"; texto: string; criado_em: string };
+type Comentario = { id: string; autor_id: string | null; tipo: "comentario" | "sistema" | "mensagem"; texto: string; criado_em: string };
 type Pessoa = { id: string; nome: string; equipe: boolean; is_admin: boolean; empresa: string | null };
 
 const STATUS: Record<Status, { t: string; cor: string }> = {
@@ -178,6 +179,7 @@ function Detalhe({ c, equipe, podeEditar, onVoltar, onMudou }: { c: Chamado; equ
   const [texto, setTexto] = useState("");
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [paraMembro, setParaMembro] = useState(false);
   const nomeDe = (id: string | null) => equipe.find((p) => p.id === id)?.nome || (id ? "Equipe" : "Portal");
   async function carregarHist() {
     const { data } = await supabase.from("chamado_comentarios").select("id,autor_id,tipo,texto,criado_em").eq("chamado_id", c.id).order("criado_em");
@@ -199,6 +201,17 @@ function Detalhe({ c, equipe, podeEditar, onVoltar, onMudou }: { c: Chamado; equ
     const { error } = await supabase.from("chamado_comentarios").insert({ chamado_id: c.id, autor_id: autor, tipo: "comentario", texto: texto.trim() });
     setSalvando(false);
     if (error) return setMsg("Não foi possível salvar o comentário.");
+    setTexto(""); await carregarHist(); await onMudou();
+  }
+  // Mensagem ao membro (16/12/2026): sai no WhatsApp do portal assinada com o nome de quem envia e fica no histórico do chamado.
+  async function enviarAoMembro() {
+    if (!texto.trim() || !c.membro_id) return;
+    if (!(await confirmar(`Enviar esta mensagem para ${c.membro || "o membro"} no WhatsApp?`, { ok: "Enviar" }))) return;
+    setSalvando(true); setMsg("");
+    const { data, error } = await supabase.functions.invoke("whatsapp", { body: { acao: "chamado_mensagem", chamado_id: c.id, texto: texto.trim() } });
+    setSalvando(false);
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (error || !r?.ok) return setMsg(r?.erro || "Não foi possível enviar a mensagem.");
     setTexto(""); await carregarHist(); await onMudou();
   }
   const sel = { ...ui.input, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 10px" };
@@ -240,13 +253,20 @@ function Detalhe({ c, equipe, podeEditar, onVoltar, onMudou }: { c: Chamado; equ
           {!hist.length && <div className="dl-txt">Nada registrado ainda.</div>}
           {hist.map((h) => h.tipo === "sistema"
             ? <div key={h.id} className="ch-com sis">{h.texto}<small>{primeiro(nomeDe(h.autor_id))} · {quando(h.criado_em)}</small></div>
-            : <div key={h.id} className="ch-com"><b>{nomeDe(h.autor_id)}</b><small>{quando(h.criado_em)}</small><p className="ch-desc" style={{ marginTop: 4 }}>{h.texto}</p></div>)}
+            : <div key={h.id} className="ch-com"><b>{nomeDe(h.autor_id)}{h.tipo === "mensagem" ? " · enviado ao membro no WhatsApp" : ""}</b><small>{quando(h.criado_em)}</small><p className="ch-desc" style={{ marginTop: 4 }}>{h.texto}</p></div>)}
         </div>
         {podeEditar && (
           <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-            <textarea style={{ ...ui.input, minHeight: 80, padding: "10px 12px", lineHeight: "22px", resize: "vertical" }} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva o que foi feito ou o que falta. Fica só para a equipe; nada vai para o membro." />
+            {c.membro_id && <div style={{ display: "flex", gap: 8 }}>
+              <button style={paraMembro ? ui.botaoGhost : ui.botaoSecundario} onClick={() => setParaMembro(false)}>Comentário da equipe</button>
+              <button style={paraMembro ? ui.botaoSecundario : ui.botaoGhost} onClick={() => setParaMembro(true)}>Mensagem ao membro</button>
+            </div>}
+            <textarea style={{ ...ui.input, minHeight: 80, padding: "10px 12px", lineHeight: "22px", resize: "vertical" }} value={texto} onChange={(e) => setTexto(e.target.value)}
+              placeholder={paraMembro ? `Mensagem para ${c.membro || "o membro"}. Sai no WhatsApp do portal com o seu nome e fica registrada aqui.` : "Escreva o que foi feito ou o que falta. Fica só para a equipe; nada vai para o membro."} />
             {msg && <div style={ui.erro}>{msg}</div>}
-            <div style={{ display: "flex", justifyContent: "flex-end" }}><button style={ui.botao} disabled={salvando || !texto.trim()} onClick={comentar}>{salvando ? "Salvando…" : "Comentar"}</button></div>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>{paraMembro
+              ? <button style={ui.botao} disabled={salvando || !texto.trim()} onClick={enviarAoMembro}>{salvando ? "Enviando…" : "Enviar no WhatsApp"}</button>
+              : <button style={ui.botao} disabled={salvando || !texto.trim()} onClick={comentar}>{salvando ? "Salvando…" : "Comentar"}</button>}</div>
           </div>
         )}
       </div>

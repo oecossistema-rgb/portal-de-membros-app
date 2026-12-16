@@ -6,6 +6,7 @@
 //   { acao: "disparar", titulo, texto, publico, midia_url?, midia_tipo?, midia_nome?, agendado_para? } -> cria o disparo
 //   { acao: "parar" | "retomar" | "cancelar", id }  -> controla um disparo
 //   { acao: "responder", membro_id, texto }         -> responde o membro na tela de conversas (sai assinado: "*Nome:* texto")
+//   { acao: "chamado_mensagem", chamado_id, texto } -> manda ao membro do chamado e registra no histórico do chamado
 // Banco (cabeçalho x-portal-interno): { fila: true } -> envia os próximos da fila (um por vez, com intervalo aleatório).
 //   { oferta_nova: id } -> aviso curto no grupo dos MEMBROS (portal_config.grupo_membros_whatsapp): quem publicou uma
 //                         oportunidade no portal e o link. Desde 11/12/2026 sai como card (imagem) clicável: card.ts.
@@ -368,6 +369,24 @@ async function recebido(tipo: string, p: Reg): Promise<Reg> {
   return { ok: true };
 }
 
+// Mensagem ao membro pelo chamado (16/12/2026): sai no WhatsApp do portal, fica na conversa do membro e no histórico do chamado.
+async function mensagemChamado(chamadoId: string, texto: string, autor: { id: string; nome: string } | null) {
+  texto = String(texto || "").trim();
+  if (!texto) return { status: 400, corpo: { erro: "escreva a mensagem" } };
+  const { data: ch } = await db.from("chamados").select("id, numero, membro_id, status").eq("id", chamadoId).maybeSingle();
+  if (!ch?.membro_id) return { status: 404, corpo: { erro: "chamado sem membro" } };
+  const { data: m } = await db.from("membros").select("id, telefone_whatsapp").eq("id", ch.membro_id).eq("ativo", true).maybeSingle();
+  if (!m?.telefone_whatsapp) return { status: 409, corpo: { erro: "membro sem WhatsApp no cadastro" } };
+  const quem = autor ? primeiro(autor.nome) : "Equipe Ecossistema";
+  const r = await enviar(m.telefone_whatsapp, quem ? `*${quem}:* ${texto}` : texto);
+  if (!r.ok) return { status: 502, corpo: { erro: r.erro } };
+  await db.from("wa_mensagens").upsert({ membro_id: m.id, direcao: "saida", texto, zapi_id: r.id || null, status: "enviado", origem: "chat",
+    enviado_por: autor?.id || null, lida: true }, { onConflict: "zapi_id" });
+  await db.from("chamado_comentarios").insert({ chamado_id: ch.id, autor_id: autor?.id || null, tipo: "mensagem", texto: `Mensagem enviada ao membro no WhatsApp (${quem}):\n${texto}` });
+  await db.from("chamados").update({ atualizado_em: new Date().toISOString() }).eq("id", ch.id);
+  return { status: 200, corpo: { ok: true } };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return resp(405, { erro: "método não permitido" });
@@ -395,6 +414,7 @@ Deno.serve(async (req) => {
         if (!eu?.telefone_whatsapp) return resp(409, { erro: "destinatário do teste sem WhatsApp" });
         return resp(200, await ofertaNova(String(c.oferta_teste), eu.telefone_whatsapp));
       }
+      if (c.chamado_mensagem) { const x = await mensagemChamado(String(c.chamado_mensagem), String(c.texto || ""), null); return resp(x.status, x.corpo); }
       if (c.pedido_ajuda) return resp(200, await pedidoAjuda(String(c.pedido_ajuda)));
       if (c.aviso_claude) return resp(200, await avisoClaude(String(c.aviso_claude)));
       if (c.aviso_one) return resp(200, await avisoOne(String(c.aviso_one), Array.isArray(c.pessoas) ? c.pessoas.map(String) : []));
@@ -487,6 +507,7 @@ Deno.serve(async (req) => {
       if (novo === "cancelado") await db.from("wa_envios").update({ status: "pulado", motivo: "disparo cancelado" }).eq("disparo_id", d.id).eq("status", "pendente");
       return resp(200, { ok: true, status: novo });
     }
+    if (c.acao === "chamado_mensagem") { const x = await mensagemChamado(String(c.chamado_id), String(c.texto || ""), { id: admin.id, nome: String(admin.nome || "") }); return resp(x.status, x.corpo); }
     if (c.acao === "responder") {
       const texto = String(c.texto || "").trim();
       if (!texto && !midia) return resp(400, { erro: "escreva a mensagem" });

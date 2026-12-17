@@ -72,7 +72,7 @@ async function analisar(membroId: string, chamado: Reg | null) {
   const entrada = `ARTIGOS DA CENTRAL DE AJUDA:\n${arts}\n\nSITUAÇÃO DO MEMBRO NO PORTAL:\n${JSON.stringify({
     nome: sit.nome, ativo: sit.ativo, tem_login: sit.tem_login, preso_na_tela_do_contrato: sit.contrato_pendente, onboarding_concluido: sit.onboarding_ok,
     ultimo_acesso: sit.ultimo_acesso, contrato: sit.contrato_status, mentor: sit.mentor })}\n\n` +
-    (chamado ? `CHAMADO ABERTO #${chamado.numero} (${chamado.assunto}): ${chamado.titulo}\nHistórico:\n${hist}\n\n` : "SEM CHAMADO ABERTO.\n\n") +
+    (chamado ? `CHAMADO ABERTO #${chamado.numero} (${chamado.assunto}, responsável atual: ${chamado.responsavel || "sem responsável"}): ${chamado.titulo}\nDescrição:\n${String(chamado.descricao || "").slice(0, 1500)}\nHistórico (mais recente por último; o responsável atual é o que vale):\n${hist}\n\n` : "SEM CHAMADO ABERTO.\n\n") +
     `CONVERSA NO WHATSAPP (mais recente por último):\n${conv}`;
   return await ia(entrada);
 }
@@ -80,7 +80,7 @@ async function analisar(membroId: string, chamado: Reg | null) {
 async function porMensagem(waId: string) {
   const [w] = await sql`select id, membro_id, direcao from public.wa_mensagens where id = ${waId}`;
   if (!w?.membro_id || w.direcao !== "entrada") return { ok: true, ignorado: "sem membro" };
-  const [ch] = await sql`select id, numero, assunto, titulo, status from public.chamados where membro_id = ${w.membro_id} and status <> 'resolvido' order by atualizado_em desc limit 1`;
+  const [ch] = await sql`select c.id, c.numero, c.assunto, c.titulo, c.status, c.descricao, (select nome from public.membros where id = c.responsavel_id) responsavel from public.chamados c where c.membro_id = ${w.membro_id} and c.status <> 'resolvido' order by c.atualizado_em desc limit 1`;
   const r = await analisar(w.membro_id, ch || null);
   const ASS = ["acesso", "contrato", "financeiro", "eventos", "mentoria", "tecnico", "outros"];
   const assunto = ASS.includes(r.assunto) ? r.assunto : "outros";
@@ -103,7 +103,7 @@ async function porMensagem(waId: string) {
 }
 
 async function porChamado(chamadoId: string) {
-  const [ch] = await sql`select id, numero, assunto, titulo, membro_id from public.chamados where id = ${chamadoId}`;
+  const [ch] = await sql`select c.id, c.numero, c.assunto, c.titulo, c.membro_id, c.descricao, (select nome from public.membros where id = c.responsavel_id) responsavel from public.chamados c where c.id = ${chamadoId}`;
   if (!ch?.membro_id) return { ok: false, erro: "chamado sem membro" };
   const r = await analisar(ch.membro_id, ch);
   const resumo = `${String(r.em_que_pe || "").trim()}\nPróximo passo: ${String(r.proximo_passo || "").trim()}`.slice(0, 800);

@@ -22,6 +22,8 @@ Regras:
 - Assuntos: acesso (login, senha, cadastro, onboarding), contrato, financeiro (pagamento, boleto, PIX), eventos (inscrição, presença), mentoria (reunião com mentor, acompanhamento), tecnico (erro no portal), outros.
 - Prioridade: alta = membro bloqueado/sem acesso, cobrança, reclamação ou urgência; media = dúvida que trava algo; baixa = informação geral.
 - Saudação, agradecimento, "ok", figurinha ou conversa social NÃO é chamado.
+- Quando há chamado aberto, o assunto dele (título e descrição) é o principal: o "em que pé está" fala do andamento desse assunto.
+- "AVISO AUTOMÁTICO" são mensagens de eventos e avisos enviadas pelo portal: não são o assunto do chamado. Só cite se o membro respondeu sobre elas.
 Responda SOMENTE com um JSON válido, sem texto antes ou depois:
 {"precisa_chamado": true|false, "assunto": "...", "prioridade": "alta|media|baixa", "titulo": "até 80 caracteres",
  "em_que_pe": "até 2 linhas: o que o membro quer e a situação atual", "proximo_passo": "1 linha: o que a equipe deve fazer agora",
@@ -56,8 +58,8 @@ async function situacao(membroId: string) {
 }
 
 async function conversa(membroId: string) {
-  const l = await sql`select direcao, texto, momento from public.wa_mensagens where membro_id = ${membroId} order by momento desc limit 15`;
-  return l.reverse().map((x: Reg) => `${x.direcao === "entrada" ? "MEMBRO" : "EQUIPE"} (${new Date(x.momento).toLocaleString("pt-BR", { timeZone: "America/Bahia" })}): ${String(x.texto || "[mídia]").slice(0, 600)}`).join("\n");
+  const l = await sql`select direcao, texto, momento, origem from public.wa_mensagens where membro_id = ${membroId} order by momento desc limit 15`;
+  return l.reverse().map((x: Reg) => `${x.direcao === "entrada" ? "MEMBRO" : x.origem === "disparo" || x.origem === "portal" ? "AVISO AUTOMÁTICO" : "EQUIPE"} (${new Date(x.momento).toLocaleString("pt-BR", { timeZone: "America/Bahia" })}): ${String(x.texto || "[mídia]").slice(0, 600)}`).join("\n");
 }
 
 async function artigos() {

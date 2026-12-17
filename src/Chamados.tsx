@@ -8,14 +8,16 @@ import { pedirAbrir } from "./Sino";
 import { confirmar } from "./confirmar";
 
 type Status = "aberto" | "andamento" | "aguardando_membro" | "resolvido";
-type Assunto = "acesso" | "contrato" | "financeiro" | "eventos" | "outros";
+type Assunto = "acesso" | "contrato" | "financeiro" | "eventos" | "mentoria" | "tecnico" | "outros";
+type Prioridade = "alta" | "media" | "baixa";
 type Chamado = {
   id: string; numero: number; membro_id: string | null; membro: string | null; empresa: string | null; assunto: Assunto;
   titulo: string; descricao: string | null; origem: "membro" | "equipe" | "automatico"; status: Status;
   responsavel_id: string | null; responsavel: string | null; prazo: string | null; criado_em: string; atualizado_em: string;
   resolvido_em: string | null; criado_por: string | null; comentarios: number;
+  prioridade?: Prioridade; motivo_responsavel?: string | null; agente_resumo?: string | null; agente_resumo_em?: string | null; mensagens?: number;
 };
-type Comentario = { id: string; autor_id: string | null; tipo: "comentario" | "sistema" | "mensagem"; texto: string; criado_em: string };
+type Comentario = { id: string; autor_id: string | null; tipo: "comentario" | "sistema" | "mensagem" | "entrada" | "agente"; texto: string; criado_em: string };
 type Pessoa = { id: string; nome: string; equipe: boolean; is_admin: boolean; empresa: string | null };
 
 const STATUS: Record<Status, { t: string; cor: string }> = {
@@ -24,7 +26,8 @@ const STATUS: Record<Status, { t: string; cor: string }> = {
   aguardando_membro: { t: "Aguardando o membro", cor: "var(--text-secondary)" },
   resolvido: { t: "Resolvido", cor: "var(--success)" },
 };
-const ASSUNTOS: Record<Assunto, string> = { acesso: "Acesso", contrato: "Contrato", financeiro: "Financeiro", eventos: "Eventos", outros: "Outros" };
+const ASSUNTOS: Record<Assunto, string> = { acesso: "Acesso", contrato: "Contrato", financeiro: "Financeiro", eventos: "Eventos", mentoria: "Mentoria", tecnico: "Técnico", outros: "Outros" };
+const PRIORIDADE: Record<Prioridade, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
 const ORIGEM: Record<Chamado["origem"], string> = { membro: "aberto pelo membro", equipe: "aberto pela equipe", automatico: "aberto pelo portal" };
 
 const hoje = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
@@ -48,6 +51,14 @@ const CSS = `
 .ch-campo{display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary)}
 .ch-hist{display:flex;flex-direction:column;gap:12px}
 .ch-com{border-left:2px solid var(--border);padding:2px 0 2px 12px}
+.ch-motivo{font-size:12px;color:var(--text-secondary);font-weight:400}
+.ch-agente{border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 14px;background:var(--surface-raised)}
+.ch-agente b{font-size:13px;font-weight:600}.ch-agente small{font-size:12px;color:var(--text-secondary);margin-left:6px}.ch-agente .ch-desc{margin-top:4px}
+.ch-com.ag{border-left-color:var(--accent)}
+.ch-wa{max-width:78%;padding:8px 12px;border-radius:var(--radius-md);font-size:14px;line-height:21px}
+.ch-wa p{margin:2px 0 0;white-space:pre-wrap}.ch-wa small{font-size:12px;color:var(--text-secondary)}
+.ch-wa.in{align-self:flex-start;background:var(--surface-raised);border:1px solid var(--border)}
+.ch-wa.out{align-self:flex-end;background:color-mix(in srgb, var(--accent) 14%, var(--surface-card));border:1px solid color-mix(in srgb, var(--accent) 30%, var(--border))}
 .ch-com.sis{color:var(--text-secondary);font-size:13px}
 .ch-com b{font-weight:600;color:var(--text-primary)}
 .ch-com small{color:var(--text-secondary);font-size:12px;margin-left:6px}
@@ -114,7 +125,7 @@ export default function Chamados() {
             <div key={c.id} className="dl-l clicavel" onClick={() => setAberto(c)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setAberto(c); }}>
               <div className="dl-c1">
                 <div className="dl-nome"><span className="ch-num">#{c.numero}</span> {c.titulo}</div>
-                <div className="dl-meta">{c.membro || "Sem membro"}{c.empresa ? ` · ${c.empresa}` : ""} · {ORIGEM[c.origem]} {haQuanto(c.criado_em)}{c.comentarios ? ` · ${c.comentarios} comentário${c.comentarios === 1 ? "" : "s"}` : ""}</div>
+                <div className="dl-meta">{c.membro || "Sem membro"}{c.empresa ? ` · ${c.empresa}` : ""} · {ORIGEM[c.origem]} {haQuanto(c.criado_em)}{c.comentarios ? ` · ${c.comentarios} comentário${c.comentarios === 1 ? "" : "s"}` : ""}{c.mensagens ? ` · ${c.mensagens} mensage${c.mensagens === 1 ? "m" : "ns"} no WhatsApp` : ""}{c.prioridade === "alta" ? " · prioridade alta" : ""}</div>
               </div>
               <span className="dl-txt dl-sec">{ASSUNTOS[c.assunto]}</span>
               <span className="dl-txt dl-sec">{c.responsavel || "Sem responsável"}</span>
@@ -186,7 +197,7 @@ function Detalhe({ c, equipe, podeEditar, onVoltar, onMudou }: { c: Chamado; equ
     setHist((data as Comentario[]) || []);
   }
   useEffect(() => { carregarHist(); }, [c.id, c.atualizado_em]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function mudar(campos: Partial<Pick<Chamado, "status" | "responsavel_id" | "prazo">>) {
+  async function mudar(campos: Partial<Pick<Chamado, "status" | "responsavel_id" | "prazo" | "prioridade">>) {
     setMsg("");
     const { error } = await supabase.from("chamados").update(campos).eq("id", c.id);
     if (error) return setMsg("Não foi possível salvar.");
@@ -242,9 +253,14 @@ function Detalhe({ c, equipe, podeEditar, onVoltar, onMudou }: { c: Chamado; equ
           <label className="ch-campo">Responsável
             <select style={sel} disabled={!podeEditar} value={c.responsavel_id || ""} onChange={(e) => mudar({ responsavel_id: e.target.value || null })}>
               <option value="">Sem responsável</option>{equipe.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>{c.motivo_responsavel && <small className="ch-motivo">{c.motivo_responsavel}</small>}</label>
+          <label className="ch-campo">Prioridade
+            <select style={sel} disabled={!podeEditar} value={c.prioridade || "media"} onChange={(e) => mudar({ prioridade: e.target.value as Prioridade })}>
+              {(Object.keys(PRIORIDADE) as Prioridade[]).map((x) => <option key={x} value={x}>{PRIORIDADE[x]}</option>)}
             </select></label>
           <label className="ch-campo">Prazo<input type="date" style={sel} disabled={!podeEditar} value={c.prazo || ""} onChange={(e) => mudar({ prazo: e.target.value || null })} /></label>
         </div>
+        {c.agente_resumo && <div className="ch-agente"><b>Agente de suporte · em que pé está</b><small>{c.agente_resumo_em ? quando(c.agente_resumo_em) : ""}</small><p className="ch-desc">{c.agente_resumo}</p></div>}
         {c.descricao && <p className="ch-desc">{c.descricao}</p>}
       </div>
       <div className="ch-card">
@@ -253,7 +269,11 @@ function Detalhe({ c, equipe, podeEditar, onVoltar, onMudou }: { c: Chamado; equ
           {!hist.length && <div className="dl-txt">Nada registrado ainda.</div>}
           {hist.map((h) => h.tipo === "sistema"
             ? <div key={h.id} className="ch-com sis">{h.texto}<small>{primeiro(nomeDe(h.autor_id))} · {quando(h.criado_em)}</small></div>
-            : <div key={h.id} className="ch-com"><b>{nomeDe(h.autor_id)}{h.tipo === "mensagem" ? " · enviado ao membro no WhatsApp" : ""}</b><small>{quando(h.criado_em)}</small><p className="ch-desc" style={{ marginTop: 4 }}>{h.texto}</p></div>)}
+            : h.tipo === "entrada" || h.tipo === "mensagem"
+              ? <div key={h.id} className={`ch-wa ${h.tipo === "entrada" ? "in" : "out"}`}><small>{h.tipo === "entrada" ? `${c.membro || "Membro"} no WhatsApp` : `${h.autor_id ? nomeDe(h.autor_id) : "Equipe"} → WhatsApp do membro`} · {quando(h.criado_em)}</small><p>{h.tipo === "mensagem" ? h.texto.replace(/^Mensagem enviada ao membro no WhatsApp \([^)]*\):\n/, "") : h.texto}</p></div>
+              : h.tipo === "agente"
+                ? <div key={h.id} className="ch-com ag"><b>Agente de suporte</b><small>{quando(h.criado_em)}</small><p className="ch-desc" style={{ marginTop: 4 }}>{h.texto}</p></div>
+                : <div key={h.id} className="ch-com"><b>{nomeDe(h.autor_id)}</b><small>{quando(h.criado_em)}</small><p className="ch-desc" style={{ marginTop: 4 }}>{h.texto}</p></div>)}
         </div>
         {podeEditar && (
           <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>

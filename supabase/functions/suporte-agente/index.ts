@@ -28,15 +28,19 @@ Responda SOMENTE com um JSON válido, sem texto antes ou depois:
  "diagnostico": "o que a situação do membro no portal mostra sobre o caso (1-3 linhas)",
  "resposta_sugerida": "mensagem curta para a equipe enviar ao membro, só com informações do portal; vazio se não couber resposta"}`;
 
+// O modelo pensa por padrão: esforço baixo e folga de tokens para a resposta caber.
 async function ia(texto: string) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const chamar = (extra: Reg) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO, max_tokens: 1200, system: PAPEL, messages: [{ role: "user", content: texto }] }),
+    body: JSON.stringify({ model: MODELO, max_tokens: 6000, system: PAPEL, messages: [{ role: "user", content: texto }], ...extra }),
   });
+  let r = await chamar({ thinking: { type: "adaptive" }, output_config: { effort: "low" } });
+  if (r.status === 400) r = await chamar({});
   if (!r.ok) throw new Error(`ia_${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const j = await r.json() as { content: { type: string; text?: string }[] };
+  const j = await r.json() as { stop_reason?: string; content: { type: string; text?: string }[] };
   const t = j.content.filter((x) => x.type === "text").map((x) => x.text).join("\n");
+  if (!t.includes("{")) throw new Error(`ia_sem_json (${j.stop_reason}; ${j.content.map((x) => x.type).join(",")})`);
   return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)) as Reg;
 }
 

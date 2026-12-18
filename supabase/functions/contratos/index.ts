@@ -706,6 +706,7 @@ async function souAdmin(req: Request): Promise<string | null> {
 //   { acao: "aditivo_reenviar", aditivo_id }          -> reenvia os links de quem ainda não assinou
 //   { acao: "aditivo_verificar", aditivo_id }         -> confere as assinaturas agora
 //   { acao: "aditivo_cancelar", aditivo_id }          -> cancela (e apaga na Autentique, se já foi)
+//   { acao: "aditivo_reabrir", aditivo_id }           -> tira da assinatura (apaga na Autentique) e volta para revisão, para editar, salvar e reenviar
 const TITULO_CONTRATO = "Contrato de Adesão à Comunidade Empresarial Privada Ecossistema Master Business";
 const limparAlteracoes = (t: unknown) => String(t ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20000);
 const dataDoTextoIso = (t?: string | null): string | null => {
@@ -985,6 +986,13 @@ async function acaoAditivo(c: Reg, admin: string | null): Promise<Response> {
     return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length, sem_whatsapp: a.filter((x) => !x.avisado).map((x) => x.nome) });
   }
   if (c.acao === "aditivo_verificar") return resp(200, { ok: true, aditivo: await verificarAditivo(ad) });
+  if (c.acao === "aditivo_reabrir") {
+    if (ad.status !== "enviado") return resp(409, { erro: "só dá para reabrir um aditivo que está aguardando assinaturas" });
+    if (ad.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${ad.autentique_id}") }`); } catch (e) { console.error("apagar na Autentique", e); } }
+    const { error } = await db.from("contrato_aditivos").update({ status: "revisao", autentique_id: null, autentique_teste: false, assinaturas: null, arquivo_path: null }).eq("id", ad.id);
+    if (error) return resp(500, { erro: error.message });
+    return resp(200, { ok: true });
+  }
   if (c.acao === "aditivo_cancelar") {
     if (ad.status === "assinado") return resp(409, { erro: "aditivo já assinado" });
     if (ad.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${ad.autentique_id}") }`); } catch (e) { console.error("apagar na Autentique", e); } }

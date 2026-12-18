@@ -116,7 +116,7 @@ function NovoAditivo({ contratoId, setMsg, onCriado }: { contratoId: string; set
     const r = await chamar({ acao: "aditivo_criar", id: contratoId, alteracoes: texto });
     setCriando(false);
     if (r.erro) { setMsg({ tipo: "erro", texto: r.erro }); return; }
-    setMsg({ tipo: "ok", texto: `Aditivo nº ${r.numero} gerado. Confira as partes e o texto e envie para assinatura.` });
+    setMsg({ tipo: "ok", texto: `Aditivo nº ${r.numero} salvo. Confira o termo abaixo e, quando estiver certo, envie para assinatura.` });
     await onCriado(String(r.id));
   }
 
@@ -124,7 +124,7 @@ function NovoAditivo({ contratoId, setMsg, onCriado }: { contratoId: string; set
     <div>
       <p style={{ fontSize: 14, color: "var(--p-muted)", margin: "0 0 12px" }}>
         Escreva o que o aditivo acrescenta ou altera. O portal monta o termo com as partes do contrato, a referência ao contrato original
-        e a cláusula de que o resto continua valendo. Nada é enviado ao membro antes de você conferir e clicar em <b>Enviar para assinatura</b>.</p>
+        e a cláusula de que o resto continua valendo. Clique em <b>Salvar</b> para guardar o aditivo. Nada vai para o membro antes de você conferir e clicar em <b>Enviar para assinatura</b>.</p>
       <label style={ui.label} htmlFor="ad-pedido">O que você quer negociar (opcional)</label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <input id="ad-pedido" style={{ ...ui.input, flex: "1 1 260px", marginBottom: 0 }} value={pedido} onChange={(e) => setPedido(e.target.value)}
@@ -139,7 +139,7 @@ function NovoAditivo({ contratoId, setMsg, onCriado }: { contratoId: string; set
       <textarea id="ad-texto" style={{ ...ui.input, minHeight: 240, fontFamily: "inherit", lineHeight: 1.55 }} value={sugerindo ? "Preparando o texto sugerido com as datas e a negociação…" : texto}
         disabled={sugerindo} onChange={(e) => { setTexto(e.target.value); setMexeu(true); }} />
       <div style={{ fontSize: 12.5, color: "var(--p-muted)", margin: "4px 0 14px" }}>Onde estiver ____, complete antes de enviar. Datas e valores são sugestões: confira com o que foi combinado.</div>
-      <button className="cta-btn" style={ui.botao} disabled={sugerindo || criando || !texto.trim()} onClick={gerar}>{criando ? "Gerando…" : "Gerar aditivo"}</button>
+      <button className="cta-btn" style={ui.botao} disabled={sugerindo || criando || !texto.trim()} onClick={gerar}>{criando ? "Salvando…" : "Salvar"}</button>
     </div>
   );
 }
@@ -197,16 +197,16 @@ function TelaAditivo({ a, setMsg, onMudou, onCancelado }: { a: Aditivo; setMsg: 
               {socio && <Pessoa p={p2} onChange={setP2} titulo="2º participante" />}
             </div>
           )}
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
-            <button className="cta-btn" style={ui.botao} disabled={!!ocupado || !sujo} onClick={async () => {
+          <div style={{ position: "sticky", bottom: -1, zIndex: 2, background: "var(--p-card, var(--surface-1))", padding: "10px 0", borderTop: "1px solid var(--p-line)", display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+            <button className={sujo ? "cta-btn" : undefined} style={sujo ? ui.botao : ui.botaoSecundario} disabled={!!ocupado || !sujo} title={sujo ? undefined : "Nada novo para salvar"} onClick={async () => {
               const r = await fazer("aditivo_salvar", { alteracoes, participantes: socio ? [p1, p2] : [p1] }, "Salvo. Confira o termo abaixo.");
               if (!r.erro && !faltaDado) setPartesAbertas(false);
-            }}>{ocupado === "aditivo_salvar" ? "Salvando…" : "Salvar"}</button>
-            <button style={ui.botaoSecundario} disabled={!!ocupado || sujo || brancos} title={sujo ? "Salve antes de enviar" : brancos ? "Complete os campos em branco (____)" : undefined} onClick={async () => {
+            }}>{ocupado === "aditivo_salvar" ? "Salvando…" : sujo ? "Salvar" : "Salvo"}</button>
+            <button className={!sujo && !brancos ? "cta-btn" : undefined} style={!sujo && !brancos ? ui.botao : ui.botaoSecundario} disabled={!!ocupado || sujo || brancos} title={sujo ? "Salve antes de enviar" : brancos ? "Complete os campos em branco (____)" : undefined} onClick={async () => {
               const nomes = [p1, ...(socio ? [p2] : [])].map((p) => p.nome).filter(Boolean).join(" e ");
               if (!(await confirmar(`Enviar o termo aditivo nº ${a.numero} para assinatura?\n\nO documento vai para a Autentique e cada assinante recebe o link no WhatsApp: ${nomes || "o participante"} e a equipe (contratada e testemunhas), como no contrato.`, { ok: "Enviar para assinatura" }))) return;
               await fazer("aditivo_enviar", {}, "Aditivo enviado para assinatura.");
-            }}>{ocupado === "aditivo_enviar" ? "Enviando…" : "Enviar para assinatura"}</button>
+            }}>{ocupado === "aditivo_enviar" ? "Enviando…" : a.enviado_em ? "Reenviar para assinatura" : "Enviar para assinatura"}</button>
             <button style={ui.botaoPerigo} disabled={!!ocupado} onClick={async () => {
               if (!(await confirmar(`Cancelar o termo aditivo nº ${a.numero}?`, { ok: "Cancelar aditivo", cancelar: "Voltar", perigo: true }))) return;
               const r = await fazer("aditivo_cancelar", {}, "Aditivo cancelado.");
@@ -229,6 +229,11 @@ function TelaAditivo({ a, setMsg, onMudou, onCancelado }: { a: Aditivo; setMsg: 
             </div>
           ))}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+            <button style={ui.botaoSecundario} disabled={!!ocupado} onClick={async () => {
+              const assinou = (a.assinaturas || []).some((s) => s.assinado_em);
+              if (!(await confirmar(`Editar o termo aditivo nº ${a.numero}?\n\nO documento sai da Autentique e os links enviados param de funcionar.${assinou ? " Quem já assinou vai precisar assinar de novo." : ""} Depois de editar, clique em Salvar e em Reenviar para assinatura.`, { ok: "Editar aditivo", cancelar: "Voltar" }))) return;
+              await fazer("aditivo_reabrir", {}, "Aditivo de volta para edição. Ajuste o texto, salve e reenvie para assinatura.");
+            }}>{ocupado === "aditivo_reabrir" ? "Abrindo…" : "Editar e reenviar"}</button>
             <button style={ui.botaoSecundario} disabled={!!ocupado} onClick={() => fazer("aditivo_verificar", {}, "Assinaturas conferidas na Autentique.")}>{ocupado === "aditivo_verificar" ? "Conferindo…" : "Verificar assinaturas"}</button>
             <button style={ui.botaoSecundario} disabled={!!ocupado} onClick={async () => {
               if (!(await confirmar("Reenviar pelo WhatsApp o link de quem ainda não assinou?", { ok: "Reenviar links" }))) return;

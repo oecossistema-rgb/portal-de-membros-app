@@ -8,6 +8,7 @@ import { confirmar } from "./confirmar";
 import { AgentePainel, AgenteResumo } from "./FinAgente";
 import { GRUPO_LINK, linksDoMembro, type GrupoLink, type LinkGreenn } from "./greennLinks";
 import { AlterarValor, HistoricoValor, SugestaoAditivo, carregarValorContrato, type AditivoV, type ValorContrato } from "./AlterarValor";
+import { JanelaAnular, carregarAnulacoes, desfazerAnulacao, textoMotivo, type Anulacao } from "./Anular";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
 type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
@@ -100,7 +101,9 @@ export default function FinAcompanhamento() {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
   const [podeEditar, setPodeEditar] = useState(false);
-  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados" | "vinculo" | "contrato" | "agente">("todos");
+  const [aba, setAba] = useState<"todos" | "atraso" | "em_dia" | "quitado" | "encerrados" | "anulados" | "vinculo" | "contrato" | "agente">("todos");
+  // Anulados (18/12/2026): saem de todas as listas e totais; ficam na aba Anulados, com o motivo, e dá para desfazer.
+  const [anul, setAnul] = useState<Anulacao[]>([]);
   const [pend, setPend] = useState<Pend | null>(null);
   const [kpi, setKpi] = useState<Kpi | null>(null);
   const [sitF, setSitF] = useState<Sit | "">("");
@@ -112,6 +115,7 @@ export default function FinAcompanhamento() {
     const { data, error } = await supabase.rpc("financeiro_acompanhamento", { p_mes: m });
     if (error) return setErro("Não foi possível carregar o acompanhamento.");
     setErro(""); setD(data as Dados);
+    carregarAnulacoes().then((r) => setAnul(r.lista.filter((a) => a.tipo === "acompanhamento")));
     supabase.rpc("financeiro_pendencias").then(({ data: p }) => setPend(p && !(p as { erro?: string }).erro ? (p as Pend) : null));
   }
   useEffect(() => { carregar(mes); }, [mes]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,12 +124,13 @@ export default function FinAcompanhamento() {
   if (erro) return <div style={ui.erro}>{erro}</div>;
   if (!d) return <div style={ui.aviso}>Carregando…</div>;
   const aberto = abertoId ? d.cobrancas.find((c) => c.id === abertoId) : null;
-  if (aberto) return <Detalhe c={aberto} podeEditar={podeEditar} hoje={d.hoje} onVoltar={() => setAbertoId(null)} onMudou={() => carregar()} />;
+  const anulacaoDe = (id: string) => anul.find((a) => a.cobranca_id === id) || null;
+  if (aberto) return <Detalhe c={aberto} anulacao={anulacaoDe(aberto.id)} podeEditar={podeEditar} hoje={d.hoje} onVoltar={() => setAbertoId(null)} onMudou={() => carregar()} />;
   if (kpi) return <KpiLista d={d} kpi={kpi} mes={mes} onVoltar={() => setKpi(null)} onAbrir={(id) => setAbertoId(id)} />;
   if (adicionando) return <Adicionar ja={d.cobrancas.filter((c) => !c.encerrada_em).map((c) => c.membro_id)} onVoltar={() => setAdicionando(false)} onCriado={async (id) => { setAdicionando(false); await carregar(); setAbertoId(id); }} />;
 
   const ativos = d.cobrancas.filter((c) => !c.encerrada_em);
-  const grupo = (c: Cob) => c.encerrada_em ? "encerrados" : c.situacao === "vencido" || c.situacao === "inadimplente" ? "atraso" : c.situacao === "quitado" ? "quitado" : "em_dia";
+  const grupo = (c: Cob) => anulacaoDe(c.id) ? "anulados" : c.encerrada_em ? "encerrados" : c.situacao === "vencido" || c.situacao === "inadimplente" ? "atraso" : c.situacao === "quitado" ? "quitado" : "em_dia";
   const cont = (g: string) => d.cobrancas.filter((c) => grupo(c) === g).length;
   const vis = d.cobrancas.filter((c) => (aba === "todos" ? !c.encerrada_em : grupo(c) === aba) && (!sitF || c.situacao === sitF) && (!busca.trim() || `${c.nome} ${c.empresa || ""}`.toLowerCase().includes(busca.trim().toLowerCase())))
     .sort((a, b) => b.em_atraso - a.em_atraso || (a.proximo || "9").localeCompare(b.proximo || "9"));
@@ -151,7 +156,7 @@ export default function FinAcompanhamento() {
       </div>
       <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
       {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
-      <Abas itens={[["agente", "Agente"], ["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
+      <Abas itens={[["agente", "Agente"], ["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ...(cont("anulados") ? [["anulados", "Anulados", cont("anulados")] as const] : []), ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
       {aba === "agente" ? <AgentePainel podeEditar={podeEditar} onAbrirMembro={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid && !x.encerrada_em) || d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); else window.location.hash = "#admin/contratos"; }} />
         : aba === "contrato" ? <ContratoGreenn onAbrir={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); }} /> : aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
       <div className="fa-filtros"><input style={{ ...ui.input, width: "auto", flex: "1 1 240px", maxWidth: 360, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13 }} placeholder="Buscar membro ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -162,7 +167,7 @@ export default function FinAcompanhamento() {
         <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>A receber</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
         {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
           <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => setAbertoId(c.id)} onKeyDown={(e) => { if (e.key === "Enter") setAbertoId(c.id); }}>
-            <div className="dl-c1"><div className="dl-nome">{c.nome}</div><div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)} · a receber {brl(faltaReceber(c))}</div>
+            <div className="dl-c1"><div className="dl-nome">{c.nome}</div>{anulacaoDe(c.id) && <div className="dl-meta">Anulado: {textoMotivo(anulacaoDe(c.id) as Anulacao)}</div>}<div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)} · a receber {brl(faltaReceber(c))}</div>
               {!!c.greenn_aberto?.length && <div className="dl-meta" style={{ color: "var(--warning-text, var(--warning))" }}>Greenn: {textoAberto(c.greenn_aberto[0])}</div>}</div>
             <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
             <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
@@ -177,8 +182,15 @@ export default function FinAcompanhamento() {
   );
 }
 
-function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEditar: boolean; hoje: string; onVoltar: () => void; onMudou: () => Promise<void> }) {
+function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; anulacao: Anulacao | null; podeEditar: boolean; hoje: string; onVoltar: () => void; onMudou: () => Promise<void> }) {
   const [editando, setEditando] = useState(false);
+  const [anulando, setAnulando] = useState(false);
+  async function desfazer_anulacao() {
+    if (!anulacao || !(await confirmar(`Desfazer a anulação do acompanhamento de ${c.nome}? Ele volta para as listas e os totais.`, { ok: "Desfazer anulação" }))) return;
+    const e = await desfazerAnulacao(anulacao.id);
+    if (e) return setMsg(e);
+    await onMudou();
+  }
   // Alterar o valor do contrato (18/12/2026): pelo aditivo (valor lido do texto) ou à mão. Ver AlterarValor.tsx.
   const [vc, setVc] = useState<ValorContrato | null>(null);
   const [alterando, setAlterando] = useState<{ aditivo: AditivoV | null } | null>(null);
@@ -313,9 +325,15 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-linha">
             {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Editar informações</button>}
             <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
-            {podeEditar && <MaisAcoes itens={[...(c.encerrada_em || !vc ? [] : [{ t: "Alterar valor do contrato", f: () => setAlterando({ aditivo: null }) }]), c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
+            {podeEditar && <MaisAcoes itens={anulacao ? [{ t: "Desfazer anulação", f: desfazer_anulacao }] : [...(c.encerrada_em || !vc ? [] : [{ t: "Alterar valor do contrato", f: () => setAlterando({ aditivo: null }) }]), c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }, { t: "Anular acompanhamento", f: () => setAnulando(true), perigo: true }]} />}
           </div>
         </div>
+        {anulacao && <div style={{ ...ui.aviso, textAlign: "left", margin: 0 }}><b style={{ color: "var(--p-text)" }}>Acompanhamento anulado em {dt(anulacao.criado_em)}.</b> Motivo: {textoMotivo(anulacao)}. Ele não conta em nenhum total do financeiro.
+          {podeEditar && <> <button style={{ ...ui.botaoLinha, marginLeft: 8 }} onClick={desfazer_anulacao}>Desfazer anulação</button></>}</div>}
+        {msg && !recebendo && !link && <div style={{ ...ui.erro, margin: 0 }}>{msg}</div>}
+        {anulando && <JanelaAnular tipo="acompanhamento" id={c.id} titulo={`Anular o acompanhamento de ${c.nome}?`}
+          texto="Use para duplicado, acompanhamento que não faz sentido ou membro que desistiu. Ele sai de todos os totais do financeiro, inclusive da Visão do ano. As parcelas e os pagamentos continuam guardados."
+          onFechar={() => setAnulando(false)} onFeito={async () => { setAnulando(false); await onMudou(); }} />}
         <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} vc={vc} />
         {!c.encerrada_em && <SugestaoAditivo vc={vc} podeEditar={podeEditar} onUsar={(a) => setAlterando({ aditivo: a })} />}
         {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}

@@ -5,12 +5,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
-import { Etiqueta } from "./Cabecalho";
+import { Etiqueta, MaisAcoes } from "./Cabecalho";
+import { confirmar } from "./confirmar";
+import { JanelaAnular, carregarAnulacoes, desfazerAnulacao, textoMotivo, type Anulacao } from "./Anular";
 
 type PlanoK = { valor_total?: number; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; sem_leitura?: boolean;
   condicao_especial?: { existe?: boolean; valor_adesao?: number; valor_avista?: number; valor_mensalidade?: number; numero_mensalidades?: number } | null } | null;
 type Contrato = { id: string; membro_id: string; status: string; origem: string | null; renovacao_de: string | null; assinado_em: string | null; vigencia_inicio: string | null; vigencia_fim: string | null; criado_em: string; plano_pagamento: PlanoK };
-type Parcela = { vencimento: string; valor: number; alocado: number; status: string; extra?: boolean };
+type Parcela = { id: string; vencimento: string; valor: number; alocado: number; status: string; extra?: boolean };
 type Pag = { data: string; valor: number; ref: string; manual: boolean; liquido?: number | null };
 type Cob = { id: string; membro_id: string; contrato_id: string | null; encerrada_em: string | null; contrato: unknown; parcelas: Parcela[]; pagamentos: Pag[] };
 
@@ -58,8 +60,13 @@ const CSS = `
 export default function FinAno() {
   const hoje = diaBA(new Date().toISOString());
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)));
-  const [d, setD] = useState<{ cobs: Cob[]; contratos: Contrato[]; alterado: Record<string, number>; nomes: Record<string, { nome: string; empresa: string | null }> } | null>(null);
+  const [d, setD] = useState<{ cobs: Cob[]; contratos: Contrato[]; alterado: Record<string, number>; nomes: Record<string, { nome: string; empresa: string | null }>; anul: Anulacao[] } | null>(null);
   const [erro, setErro] = useState("");
+  const [podeEditar, setPodeEditar] = useState(false);
+  const [anulando, setAnulando] = useState<Contrato | null>(null);
+  const [aviso, setAviso] = useState("");
+  const [versao, setVersao] = useState(0);
+  useEffect(() => { supabase.rpc("financeiro_pode_editar").then(({ data }) => setPodeEditar(data === true)); }, []);
 
   useEffect(() => {
     (async () => {
@@ -86,28 +93,33 @@ export default function FinAno() {
       const ids = [...new Set(contratos.map((x) => x.membro_id))];
       const { data: ms } = ids.length ? await supabase.from("membros").select("id,nome,empresa").in("id", ids) : { data: [] };
       const nomes = Object.fromEntries(((ms as { id: string; nome: string; empresa: string | null }[]) || []).map((x) => [x.id, { nome: x.nome, empresa: x.empresa }]));
-      setD({ cobs, contratos, alterado, nomes });
+      const { lista: anul } = await carregarAnulacoes();
+      setD({ cobs, contratos, alterado, nomes, anul });
     })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [versao]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const r = useMemo(() => {
     if (!d) return null;
     const y = String(ano);
     const mes = (iso: string) => Number(iso.slice(5, 7)) - 1;
     const meses = MESES.map(() => ({ fechado: 0, recebido: 0, previsto: 0 }));
+    // Anulados no financeiro (duplicado, não faz sentido, membro desistiu): saem de tudo.
+    const kAnulado = new Set(d.anul.filter((a) => a.tipo === "contrato").map((a) => a.contrato_id));
+    const cAnulado = new Set(d.anul.filter((a) => a.tipo === "acompanhamento").map((a) => a.cobranca_id));
+    const contratos = d.contratos.filter((k) => !kAnulado.has(k.id));
     // 1) Contratos fechados no ano: conta pelo início da vigência escrito no contrato (cláusula de vigência), não pela assinatura
     // Contrato trocado por uma renovação assinada antes do fim da vigência: vale só a renovação (é o que o financeiro segue).
-    const substituto = (k: Contrato) => d.contratos.find((r) => r.renovacao_de === k.id && r.status === "assinado" && r.vigencia_inicio && k.vigencia_fim && r.vigencia_inicio < k.vigencia_fim);
-    const substituidos = d.contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y) && substituto(k))
+    const substituto = (k: Contrato) => contratos.find((r) => r.renovacao_de === k.id && r.status === "assinado" && r.vigencia_inicio && k.vigencia_fim && r.vigencia_inicio < k.vigencia_fim);
+    const substituidos = contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y) && substituto(k))
       .map((k) => ({ k, por: substituto(k) as Contrato }));
-    const fechados = d.contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y) && !substituto(k))
+    const fechados = contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y) && !substituto(k))
       .map((k) => ({ k, data: k.vigencia_inicio as string, valor: valorContrato(k, d.alterado[k.id]) }))
       .sort((a, b) => a.data.localeCompare(b.data));
     fechados.forEach((f) => { meses[mes(f.data)].fechado += f.valor; });
-    const pendentes = d.contratos.filter((k) => ["enviado", "revisao"].includes(k.status) && k.vigencia_inicio?.startsWith(y));
-    const semVigencia = d.contratos.filter((k) => k.status === "assinado" && !k.vigencia_inicio).length;
+    const pendentes = contratos.filter((k) => ["enviado", "revisao"].includes(k.status) && k.vigencia_inicio?.startsWith(y));
+    const semVigencia = contratos.filter((k) => k.status === "assinado" && !k.vigencia_inicio).length;
     // Acompanhamentos que vêm de contrato (o membro tem contrato no portal)
-    const comContrato = d.cobs.filter((c) => c.contrato_id || c.contrato);
+    const comContrato = d.cobs.filter((c) => (c.contrato_id || c.contrato) && !cAnulado.has(c.id));
     // 2) Faturamento: o que entrou no ano (Greenn + marcado pela equipe), sem vendas avulsas (extras)
     let recebido = 0, liquido = 0, pags = 0;
     for (const c of comContrato) for (const p of c.pagamentos) {
@@ -126,7 +138,9 @@ export default function FinAno() {
         meses[mes(p.vencimento)].previsto += n(p.valor);
       }
     }
-    return { fechados, total: fechados.reduce((t, f) => t + f.valor, 0), renov: fechados.filter((f) => f.k.origem === "renovacao" || f.k.renovacao_de).length,
+    const anulados = d.anul.map((a) => ({ a, k: d.contratos.find((k) => k.id === a.contrato_id) }))
+      .filter((x) => x.a.tipo === "contrato" ? (x.k?.vigencia_inicio || x.a.criado_em).startsWith(y) : true);
+    return { anulados, fechados, total: fechados.reduce((t, f) => t + f.valor, 0), renov: fechados.filter((f) => f.k.origem === "renovacao" || f.k.renovacao_de).length,
       pendentes, pendTotal: pendentes.reduce((t, k) => t + valorContrato(k, d.alterado[k.id]), 0),
       semVigencia, substituidos, recebido, liquido, pags, previsto, aberto, nPar, meses };
   }, [d, ano]);
@@ -135,6 +149,18 @@ export default function FinAno() {
   if (!d || !r) return <div style={ui.aviso}>Carregando…</div>;
   const anoAtual = Number(hoje.slice(0, 4));
   const passou = ano < anoAtual, futuro = ano > anoAtual;
+  // Parcelas do financeiro do mesmo membro que vencem na vigência do contrato (oferecidas para cancelar junto).
+  const parcelasDo = (k: Contrato) => d.cobs.filter((c) => c.membro_id === k.membro_id && !c.encerrada_em)
+    .flatMap((c) => c.parcelas.filter((p) => !p.extra && (!k.vigencia_inicio || p.vencimento >= k.vigencia_inicio) && (!k.vigencia_fim || p.vencimento < k.vigencia_fim)))
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  const acoes = (k: Contrato) => podeEditar ? <MaisAcoes pequeno itens={[{ t: "Anular contrato", perigo: true, f: () => { setAviso(""); setAnulando(k); } }]} /> : null;
+  async function desfazer(a: Anulacao) {
+    const nome = d?.nomes[a.membro_id || ""]?.nome || "este membro";
+    if (!(await confirmar(`Desfazer a anulação de ${nome}?\n\nVolta a contar nos totais${a.tipo === "contrato" && (a.estado_antes?.ajustes?.length || 0) > 0 ? " e as parcelas canceladas junto voltam a valer" : ""}.`, { ok: "Desfazer anulação" }))) return;
+    const e = await desfazerAnulacao(a.id);
+    if (e) return setAviso(e);
+    setVersao((v) => v + 1);
+  }
 
   return (
     <div>
@@ -170,15 +196,42 @@ export default function FinAno() {
         <h3>Contratos fechados em {ano}</h3>
         {!r.fechados.length ? <p className="fy-nota" style={{ padding: "8px 20px 16px" }}>Nenhum contrato assinado neste ano ainda.</p> : (
           <table className="fy-tab">
-            <thead><tr><th>Membro</th><th>Vigência</th><th className="fy-sec">Tipo</th><th className="dir">Valor</th></tr></thead>
+            <thead><tr><th>Membro</th><th>Vigência</th><th className="fy-sec">Tipo</th><th className="dir">Valor</th><th aria-label="Ações"></th></tr></thead>
             <tbody>{r.fechados.map((f) => (
               <tr key={f.k.id}><td><b>{d.nomes[f.k.membro_id]?.nome || "—"}</b>{d.nomes[f.k.membro_id]?.empresa && <div className="fy-nota">{d.nomes[f.k.membro_id]?.empresa}</div>}</td>
                 <td>{dt(f.k.vigencia_inicio)} a {dt(f.k.vigencia_fim)}</td>
                 <td className="fy-sec">{f.k.origem === "renovacao" || f.k.renovacao_de ? <Etiqueta cor="var(--accent-text)">Renovação</Etiqueta> : "Novo"}{d.alterado[f.k.id] != null && <div className="fy-nota">valor do financeiro</div>}</td>
-                <td className="dir">{f.valor ? brl(f.valor) : "sem valor lido"}</td></tr>))}</tbody>
+                <td className="dir">{f.valor ? brl(f.valor) : "sem valor lido"}</td><td className="dir">{acoes(f.k)}</td></tr>))}</tbody>
           </table>)}
       </section>
-      <p className="fy-nota">Tudo sai dos contratos do portal. Contratos fechados: contratos assinados cuja vigência escrita no contrato começa no ano, com o mesmo valor que aparece no financeiro de cada membro (inclui alterações feitas no financeiro e acordos especiais do contrato). Faturamento: pagamentos que entraram no ano, da Greenn e os marcados pela equipe, só de membros com contrato. Previsto: parcelas que vencem no ano nos acompanhamentos ativos, sem as isentas e canceladas. Membros com contrato e sem acompanhamento no financeiro não entram no faturamento nem no previsto.</p>
+      {r.pendentes.length > 0 && <section className="fy-lista">
+        <h3>Aguardando assinatura em {ano}</h3>
+        <table className="fy-tab">
+          <thead><tr><th>Membro</th><th>Vigência</th><th className="fy-sec">Situação</th><th className="dir">Valor</th><th aria-label="Ações"></th></tr></thead>
+          <tbody>{r.pendentes.map((k) => (
+            <tr key={k.id}><td><b>{d.nomes[k.membro_id]?.nome || "—"}</b>{d.nomes[k.membro_id]?.empresa && <div className="fy-nota">{d.nomes[k.membro_id]?.empresa}</div>}</td>
+              <td>{dt(k.vigencia_inicio)} a {dt(k.vigencia_fim)}</td>
+              <td className="fy-sec">{k.status === "revisao" ? "Em revisão" : "Enviado, sem assinatura"}{k.origem === "renovacao" || k.renovacao_de ? " · renovação" : ""}</td>
+              <td className="dir">{valorContrato(k, d.alterado[k.id]) ? brl(valorContrato(k, d.alterado[k.id])) : "sem valor lido"}</td><td className="dir">{acoes(k)}</td></tr>))}</tbody>
+        </table>
+      </section>}
+      {r.anulados.length > 0 && <section className="fy-lista">
+        <h3>Anulados</h3>
+        <table className="fy-tab">
+          <thead><tr><th>Membro</th><th>O que</th><th className="fy-sec">Motivo</th><th aria-label="Ações"></th></tr></thead>
+          <tbody>{r.anulados.map(({ a, k }) => (
+            <tr key={a.id}><td><b>{d.nomes[a.membro_id || ""]?.nome || "—"}</b></td>
+              <td>{a.tipo === "contrato" ? `Contrato ${k ? `${dt(k.vigencia_inicio)} a ${dt(k.vigencia_fim)}` : ""}` : "Acompanhamento inteiro"}<div className="fy-nota">anulado em {dt(a.criado_em)}</div></td>
+              <td className="fy-sec">{textoMotivo(a)}</td>
+              <td className="dir">{podeEditar && <button style={ui.botaoLinha} onClick={() => desfazer(a)}>Desfazer</button>}</td></tr>))}</tbody>
+        </table>
+      </section>}
+      {aviso && <div style={{ ...ui.erro, marginBottom: 16 }}>{aviso}</div>}
+      {anulando && <JanelaAnular tipo="contrato" id={anulando.id} parcelas={parcelasDo(anulando)}
+        titulo={`Anular o contrato de ${d.nomes[anulando.membro_id]?.nome || "este membro"}?`}
+        texto={`Contrato com vigência de ${dt(anulando.vigencia_inicio)} a ${dt(anulando.vigencia_fim)}. Use para contrato duplicado, que não faz sentido ou de membro que desistiu. Ele sai da Visão do ano. O contrato continua guardado em Gestão de membros.`}
+        onFechar={() => setAnulando(null)} onFeito={() => { setAnulando(null); setVersao((v) => v + 1); }} />}
+      <p className="fy-nota">Tudo sai dos contratos do portal. Contratos fechados: contratos assinados cuja vigência escrita no contrato começa no ano, com o mesmo valor que aparece no financeiro de cada membro (inclui alterações feitas no financeiro e acordos especiais do contrato). Faturamento: pagamentos que entraram no ano, da Greenn e os marcados pela equipe, só de membros com contrato. Previsto: parcelas que vencem no ano nos acompanhamentos ativos, sem as isentas e canceladas. Membros com contrato e sem acompanhamento no financeiro não entram no faturamento nem no previsto. Anulados não contam em nada.</p>
     </div>
   );
 }

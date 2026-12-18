@@ -1,0 +1,170 @@
+// Financeiro · Visão do ano (18/12/2026). Só lê o que o portal já tem a partir dos contratos:
+// 1) contratos fechados no ano (valor do contrato lido do PDF, ou o valor alterado no financeiro);
+// 2) faturamento = pagamentos que entraram no ano nos acompanhamentos ligados a contrato;
+// 3) previsto = parcelas do sistema que vencem no ano (sem isentas e canceladas; sem acompanhamentos encerrados).
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabase";
+import { ui } from "./ui";
+import { Etiqueta } from "./Cabecalho";
+
+type PlanoK = { valor_total?: number; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; sem_leitura?: boolean;
+  condicao_especial?: { valor_adesao?: number; valor_avista?: number } | null } | null;
+type Contrato = { id: string; membro_id: string; status: string; origem: string | null; renovacao_de: string | null; assinado_em: string | null; vigencia_inicio: string | null; criado_em: string; plano_pagamento: PlanoK };
+type Parcela = { vencimento: string; valor: number; alocado: number; status: string; extra?: boolean };
+type Pag = { data: string; valor: number; ref: string; manual: boolean; liquido?: number | null };
+type Cob = { id: string; membro_id: string; contrato_id: string | null; encerrada_em: string | null; contrato: unknown; parcelas: Parcela[]; pagamentos: Pag[] };
+type Regra = "assinatura" | "contrato";
+
+const brl = (v: number) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+const diaBA = (iso: string) => iso.length === 10 ? iso : new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Bahia" });
+const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const n = (v: unknown) => Number(v) || 0;
+const FORA = ["isenta", "cancelada"];
+const QUITADA = ["paga", "paga_equipe", "isenta", "cancelada"];
+
+// Valor do contrato: o alterado no financeiro (mais recente) ou o total lido do contrato.
+function valorContrato(k: Contrato, alterado?: number) {
+  if (alterado != null) return alterado;
+  const p = k.plano_pagamento;
+  if (!p || p.sem_leitura) return 0;
+  return n(p.valor_total) || (n(p.valor_adesao) + n(p.valor_mensalidade) * n(p.numero_mensalidades)) || (n(p.condicao_especial?.valor_adesao) + n(p.condicao_especial?.valor_avista));
+}
+
+const CSS = `
+.fy-ano{display:flex;align-items:center;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.fy-ano b{font-size:16px;font-weight:600;min-width:70px;text-align:center}
+.fy-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:820px){.fy-kpis{grid-template-columns:1fr}}
+.fy-kpi{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--card-pad, 20px)}
+.fy-kpi small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
+.fy-kpi b{font-size:26px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.fy-kpi span{display:block;font-size:12px;color:var(--text-secondary);margin-top:4px}
+.fy-nota{font-size:13px;color:var(--text-secondary);line-height:20px;margin:0}
+.fy-lista{background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:16px;overflow-x:auto}
+.fy-lista h3{margin:0;padding:14px 20px 4px;font-size:15px;font-weight:600}
+.fy-tab{width:100%;border-collapse:collapse;font-size:14px;color:var(--text-primary)}
+.fy-tab th{text-align:left;font-weight:500;font-size:12px;color:var(--text-secondary);padding:10px 20px;border-bottom:1px solid var(--border);white-space:nowrap}
+.fy-tab td{padding:10px 20px;border-top:1px solid var(--border);vertical-align:middle}
+.fy-tab tbody tr:first-child td{border-top:0}
+.fy-tab .dir{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fy-tab tfoot td{font-weight:600;border-top:1px solid var(--border-strong, var(--border))}
+@media (max-width:767px){.fy-tab .fy-sec{display:none}}
+`;
+
+export default function FinAno() {
+  const hoje = diaBA(new Date().toISOString());
+  const [ano, setAno] = useState(Number(hoje.slice(0, 4)));
+  const [regra, setRegra] = useState<Regra>("assinatura");
+  const [d, setD] = useState<{ cobs: Cob[]; contratos: Contrato[]; alterado: Record<string, number>; nomes: Record<string, { nome: string; empresa: string | null }> } | null>(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      const [a, k, v] = await Promise.all([
+        supabase.rpc("financeiro_acompanhamento", { p_mes: hoje.slice(0, 8) + "01" }),
+        supabase.from("contratos").select("id,membro_id,status,origem,renovacao_de,assinado_em,vigencia_inicio,criado_em,plano_pagamento,autentique_teste").neq("status", "cancelado"),
+        supabase.from("contrato_valor_alteracoes").select("contrato_id,valor_novo,criado_em").order("criado_em", { ascending: true }),
+      ]);
+      if (a.error || k.error) return setErro("Não foi possível carregar a visão do ano.");
+      const contratos = ((k.data as (Contrato & { autentique_teste: boolean | null })[]) || []).filter((x) => x.autentique_teste !== true);
+      const alterado: Record<string, number> = {};
+      for (const x of (v.data as { contrato_id: string | null; valor_novo: number }[]) || []) if (x.contrato_id) alterado[x.contrato_id] = n(x.valor_novo);
+      const ids = [...new Set(contratos.map((x) => x.membro_id))];
+      const { data: ms } = ids.length ? await supabase.from("membros").select("id,nome,empresa").in("id", ids) : { data: [] };
+      const nomes = Object.fromEntries(((ms as { id: string; nome: string; empresa: string | null }[]) || []).map((x) => [x.id, { nome: x.nome, empresa: x.empresa }]));
+      setD({ cobs: ((a.data as { cobrancas: Cob[] }).cobrancas) || [], contratos, alterado, nomes });
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const r = useMemo(() => {
+    if (!d) return null;
+    const y = String(ano);
+    const mes = (iso: string) => Number(iso.slice(5, 7)) - 1;
+    const meses = MESES.map(() => ({ fechado: 0, recebido: 0, previsto: 0 }));
+    // 1) Contratos fechados no ano
+    const dataFech = (k: Contrato) => regra === "assinatura" ? (k.assinado_em ? diaBA(k.assinado_em) : null) : k.vigencia_inicio;
+    const fechados = d.contratos.filter((k) => k.status === "assinado" && dataFech(k)?.startsWith(y))
+      .map((k) => ({ k, data: dataFech(k) as string, valor: valorContrato(k, d.alterado[k.id]) }))
+      .sort((a, b) => a.data.localeCompare(b.data));
+    fechados.forEach((f) => { meses[mes(f.data)].fechado += f.valor; });
+    const pendentes = d.contratos.filter((k) => ["enviado", "revisao"].includes(k.status) && (k.vigencia_inicio || diaBA(k.criado_em)).startsWith(y));
+    // Acompanhamentos que vêm de contrato (o membro tem contrato no portal)
+    const comContrato = d.cobs.filter((c) => c.contrato_id || c.contrato);
+    // 2) Faturamento: o que entrou no ano (Greenn + marcado pela equipe), sem vendas avulsas (extras)
+    let recebido = 0, liquido = 0, pags = 0;
+    for (const c of comContrato) for (const p of c.pagamentos) {
+      if (p.ref.startsWith("extra:") || !p.data.startsWith(y)) continue;
+      recebido += n(p.valor); liquido += p.liquido == null ? n(p.valor) : n(p.liquido); pags++;
+      meses[mes(p.data)].recebido += n(p.valor);
+    }
+    // 3) Previsto pelas parcelas que vencem no ano
+    let previsto = 0, aberto = 0, nPar = 0;
+    for (const c of comContrato) {
+      if (c.encerrada_em) continue;
+      for (const p of c.parcelas) {
+        if (p.extra || !p.vencimento.startsWith(y) || FORA.includes(p.status)) continue;
+        previsto += n(p.valor); nPar++;
+        if (!QUITADA.includes(p.status)) aberto += Math.max(0, n(p.valor) - n(p.alocado));
+        meses[mes(p.vencimento)].previsto += n(p.valor);
+      }
+    }
+    return { fechados, total: fechados.reduce((t, f) => t + f.valor, 0), renov: fechados.filter((f) => f.k.origem === "renovacao" || f.k.renovacao_de).length,
+      pendentes, pendTotal: pendentes.reduce((t, k) => t + valorContrato(k, d.alterado[k.id]), 0),
+      recebido, liquido, pags, previsto, aberto, nPar, meses };
+  }, [d, ano, regra]);
+
+  if (erro) return <div style={ui.erro}>{erro}</div>;
+  if (!d || !r) return <div style={ui.aviso}>Carregando…</div>;
+  const anoAtual = Number(hoje.slice(0, 4));
+  const passou = ano < anoAtual, futuro = ano > anoAtual;
+
+  return (
+    <div>
+      <style>{CSS}</style>
+      <div className="fy-ano">
+        <button style={ui.botaoLinha} onClick={() => setAno(ano - 1)} aria-label="Ano anterior">‹</button>
+        <b>{ano}</b>
+        <button style={ui.botaoLinha} onClick={() => setAno(ano + 1)} aria-label="Próximo ano">›</button>
+        {ano !== anoAtual && <button style={ui.botaoGhost} onClick={() => setAno(anoAtual)}>Ano atual</button>}
+        <span style={{ flex: 1 }} />
+        <label className="fy-nota">Contrato fechado pela{" "}
+          <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, display: "inline-block" }} value={regra} onChange={(e) => setRegra(e.target.value as Regra)}>
+            <option value="assinatura">data da assinatura</option>
+            <option value="contrato">data de início do contrato</option>
+          </select></label>
+      </div>
+      <div className="fy-kpis">
+        <div className="fy-kpi"><small>Contratos fechados em {ano}</small><b>{brl(r.total)}</b>
+          <span>{r.fechados.length} contrato(s) assinado(s){r.renov ? `, ${r.renov} renovação(ões)` : ""}</span>
+          {r.pendentes.length > 0 && <span>mais {r.pendentes.length} aguardando assinatura: {brl(r.pendTotal)}</span>}</div>
+        <div className="fy-kpi"><small>Faturamento {futuro ? "recebido até agora" : passou ? "recebido" : "recebido até hoje"} em {ano}</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(r.recebido)}</b>
+          <span>{r.pags} pagamento(s) · líquido {brl(r.liquido)} (descontada a taxa da Greenn)</span></div>
+        <div className="fy-kpi"><small>Recebimento previsto em {ano}</small><b>{brl(r.previsto)}</b>
+          <span>{r.nPar} parcela(s) que vencem no ano</span><span>ainda a receber: {brl(r.aberto)}</span></div>
+      </div>
+      <section className="fy-lista">
+        <h3>Mês a mês em {ano}</h3>
+        <table className="fy-tab">
+          <thead><tr><th>Mês</th><th className="dir">Contratos fechados</th><th className="dir">Faturamento</th><th className="dir">Previsto nas parcelas</th></tr></thead>
+          <tbody>{r.meses.map((m, i) => (
+            <tr key={i}><td>{MESES[i]}</td><td className="dir">{m.fechado ? brl(m.fechado) : "—"}</td><td className="dir">{m.recebido ? brl(m.recebido) : "—"}</td><td className="dir">{m.previsto ? brl(m.previsto) : "—"}</td></tr>))}</tbody>
+          <tfoot><tr><td>Total</td><td className="dir">{brl(r.total)}</td><td className="dir">{brl(r.recebido)}</td><td className="dir">{brl(r.previsto)}</td></tr></tfoot>
+        </table>
+      </section>
+      <section className="fy-lista">
+        <h3>Contratos fechados em {ano}</h3>
+        {!r.fechados.length ? <p className="fy-nota" style={{ padding: "8px 20px 16px" }}>Nenhum contrato assinado neste ano ainda.</p> : (
+          <table className="fy-tab">
+            <thead><tr><th>Membro</th><th>{regra === "assinatura" ? "Assinado em" : "Início"}</th><th className="fy-sec">Tipo</th><th className="dir">Valor</th></tr></thead>
+            <tbody>{r.fechados.map((f) => (
+              <tr key={f.k.id}><td><b>{d.nomes[f.k.membro_id]?.nome || "—"}</b>{d.nomes[f.k.membro_id]?.empresa && <div className="fy-nota">{d.nomes[f.k.membro_id]?.empresa}</div>}</td>
+                <td>{dt(f.data)}</td>
+                <td className="fy-sec">{f.k.origem === "renovacao" || f.k.renovacao_de ? <Etiqueta cor="var(--accent-text)">Renovação</Etiqueta> : "Novo"}{d.alterado[f.k.id] != null && <div className="fy-nota">valor alterado no financeiro</div>}</td>
+                <td className="dir">{f.valor ? brl(f.valor) : "sem valor lido"}</td></tr>))}</tbody>
+          </table>)}
+      </section>
+      <p className="fy-nota">Tudo sai dos contratos do portal. Contratos fechados: valor total lido de cada contrato assinado (ou o valor alterado no financeiro). Faturamento: pagamentos que entraram no ano, da Greenn e os marcados pela equipe, só de membros com contrato. Previsto: parcelas que vencem no ano nos acompanhamentos ativos, sem as isentas e canceladas. Membros com contrato e sem acompanhamento no financeiro não entram no faturamento nem no previsto.</p>
+    </div>
+  );
+}

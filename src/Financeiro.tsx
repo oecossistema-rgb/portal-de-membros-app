@@ -6,6 +6,7 @@ import { Abas, Etiqueta } from "./Cabecalho";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 import FinAcompanhamento from "./FinAcompanhamento";
+import FinAno from "./FinAno";
 
 const brl = (v: number | null) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dia = (iso?: string | null) => iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("pt-BR") : "—";
@@ -54,12 +55,13 @@ const CSS = `
 `;
 
 export function AdminFinanceiro() {
-  const [parte, setParte] = useLembrar<"acompanhamento" | "cobrancas" | "ofertas" | "regras">("fin-parte2", "acompanhamento");
+  const [parte, setParte] = useLembrar<"acompanhamento" | "ano" | "cobrancas" | "ofertas" | "regras">("fin-parte2", "acompanhamento");
   return (
     <div>
       <style>{CSS}</style>
-      <Abas itens={[["acompanhamento", "Acompanhamento"], ["ofertas", "Ofertas da Greenn"], ["regras", "Regras e envios"]] as const} ativa={parte} onTrocar={setParte} />
+      <Abas itens={[["acompanhamento", "Acompanhamento"], ["ano", "Visão do ano"], ["ofertas", "Ofertas da Greenn"], ["regras", "Regras e envios"]] as const} ativa={parte} onTrocar={setParte} />
       {parte === "acompanhamento" && <FinAcompanhamento />}
+      {parte === "ano" && <FinAno />}
       {parte === "cobrancas" && <Cobrancas />}
       {parte === "ofertas" && <Ofertas />}
       {parte === "regras" && <RegrasEnvio />}

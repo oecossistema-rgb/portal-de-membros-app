@@ -468,6 +468,13 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
     adesao: fmt(ades.length ? ades.reduce((t, x) => t + Number(x.valor), 0) : p.valor_adesao), adesaoN: String(ades.length || p.adesao_parcelas || (p.valor_adesao ? 1 : 0) || ""), adesaoIni: ades[0]?.vencimento || "",
     mens: fmt(mens[0]?.valor || p.valor_mensalidade), mensN: String(mens.length || p.numero_mensalidades || ""), mensIni: mens[0]?.vencimento || "",
   });
+  const AVISTA = "Pagamento único à vista";
+  const base = c.parcelas.filter((x) => !x.extra);
+  const [modo, setModo] = useState<"parcelado" | "avista">(base.length === 1 && (base[0].obs || "").startsWith(AVISTA) ? "avista" : "parcelado");
+  const [av, setAv] = useState(() => ({
+    valor: fmt(base.length === 1 && (base[0].obs || "").startsWith(AVISTA) ? Number(base[0].valor) : Number(p.condicao_especial?.valor_avista || 0) || totalContrato(p) || undefined),
+    venc: base.length === 1 ? base[0].vencimento : ades[0]?.vencimento || "",
+  }));
   const [linhas, setLinhas] = useState<Linha[]>(() => c.parcelas.filter((x) => !x.extra).map((x) => ({ tipo: x.tipo as "adesao" | "mensalidade", vencimento: x.vencimento, valor: Number(x.valor).toFixed(2).replace(".", ","), obs: x.obs || "" })));
   const [obs, setObs] = useState(c.obs || "");
   const [msg, setMsg] = useState("");
@@ -496,7 +503,27 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
         </div>
         {p.observacao && <div style={{ ...ui.aviso, margin: 0 }}><b>Lido do contrato:</b> {p.observacao}</div>}
         <div>
-          <b style={{ fontSize: 14 }}>1. Gerar as parcelas</b>
+          <div className="fa-linha">
+            <b style={{ fontSize: 14 }}>1. Gerar as parcelas</b>
+            <div className="fa-seg" style={{ marginLeft: 8 }} role="group" aria-label="Forma de pagamento">
+              <button className={modo === "parcelado" ? "on" : ""} onClick={() => setModo("parcelado")}>Parcelado</button>
+              <button className={modo === "avista" ? "on" : ""} onClick={() => setModo("avista")}>À vista (pagamento único)</button>
+            </div>
+          </div>
+          {modo === "avista" ? (<>
+          <div className="fa-linha" style={{ marginTop: 8 }}>
+            <span className="fa-nota" style={{ minWidth: 90 }}>Valor total</span>
+            <input style={{ ...inp, width: 120 }} placeholder="Valor à vista" inputMode="decimal" value={av.valor} onChange={(e) => setAv({ ...av, valor: e.target.value })} />
+            <span className="fa-nota">Vencimento</span><input type="date" style={{ ...inp, width: "auto" }} value={av.venc} onChange={(e) => setAv({ ...av, venc: e.target.value })} />
+            <button style={ui.botaoSecundario} onClick={async () => {
+              const v = Number(av.valor.replace(/\./g, "").replace(",", ".")) || 0;
+              if (!(v > 0) || !av.venc) return setMsg("Informe o valor à vista e o vencimento.");
+              if (linhas.length && !(await confirmar("Gerar de novo troca as parcelas da lista abaixo por um pagamento único. Continuar?", { ok: "Gerar" }))) return;
+              setMsg(""); setLinhas([{ tipo: "adesao", vencimento: av.venc, valor: v.toFixed(2).replace(".", ","), obs: AVISTA }]);
+            }}>Gerar pagamento único</button>
+          </div>
+          <p className="fa-nota" style={{ marginTop: 6 }}>Quando o membro paga o contrato inteiro de uma vez, à vista. Vira uma parcela só, com o valor total.{p.condicao_especial?.valor_avista ? ` O contrato prevê ${brl(Number(p.condicao_especial.valor_avista))} à vista.` : ""}</p>
+          </>) : (<>
           <div className="fa-linha" style={{ marginTop: 8 }}>
             <span className="fa-nota" style={{ minWidth: 90 }}>Adesão</span>
             <input style={{ ...inp, width: 120 }} placeholder="Valor total" inputMode="decimal" value={g.adesao} onChange={(e) => setG({ ...g, adesao: e.target.value })} />
@@ -511,6 +538,7 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
             <button style={ui.botaoSecundario} onClick={async () => { if (linhas.length && !(await confirmar("Gerar de novo troca as parcelas da lista abaixo. Continuar?", { ok: "Gerar" }))) return; setLinhas(gerar(g)); }}>Gerar parcelas</button>
           </div>
           <p className="fa-nota" style={{ marginTop: 6 }}>Ex.: adesão em 3x a partir de novembro e mensalidade só a partir de janeiro: cada uma com o seu 1º vencimento.</p>
+          </>)}
         </div>
         <div>
           <b style={{ fontSize: 14 }}>2. Ajustar o que for diferente</b>

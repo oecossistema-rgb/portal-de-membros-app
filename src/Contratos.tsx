@@ -9,6 +9,7 @@ import { Avatar } from "./Visao";
 import { AcaoTopo, Abas, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { CAMPOS as CAMPOS_FORM, PAGAMENTOS as PAG_NOVO, PAGAMENTOS_RENOVACAO as PAG_RENOV, Pessoa, VAZIO, pessoaComErro, erroCampo, type P } from "./FormularioContrato";
 import { Aviso } from "./Aviso";
+import { Aditivos, ROTULO_ADITIVO, type Aditivo } from "./Aditivos";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 
@@ -150,6 +151,9 @@ export function AdminContratos() {
   const [novo, setNovo] = useState<string | null>(null); // membro escolhido para receber o formulário
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState("");
+  // Aditivo de contrato (18/12/2026): lista dos aditivos e o contrato cujo painel de aditivos está aberto.
+  const [aditivos, setAditivos] = useState<Aditivo[]>([]);
+  const [aditivoDe, setAditivoDe] = useState<string | null>(null);
   // O que precisa de ação nos contratos (revisar, assinatura parada, recusa...). Vencimento não entra: aparece no próprio contrato.
   const [pendencias, setPendencias] = useState<{ nivel: string; titulo: string; quem?: string; como?: string; detalhe?: string }[]>([]);
 
@@ -162,6 +166,9 @@ export function AdminContratos() {
     ]);
     setMembros((m as Membro[]) || []);
     setContratos((c as Contrato[]) || []);
+    // Sem a tabela de aditivos (antes da migração), a consulta só volta vazia e a lista segue normal.
+    const { data: ad } = await supabase.from("contrato_aditivos").select("*").neq("autentique_teste", true).order("criado_em");
+    setAditivos((ad as Aditivo[]) || []);
   }
   useEffect(() => { carregar(); }, []);
 
@@ -250,6 +257,7 @@ export function AdminContratos() {
             const atual = c.status !== "assinado" ? atualDe[c.membro_id] : undefined;
             const v = c.status === "assinado" ? vigencia(c) : atual ? vigencia(atual) : c.status === "enviado" ? vigencia(c) : null;
             const antigos = anteriores[c.membro_id] || [];
+            const ultimoAditivo = aditivos.filter((x) => x.contrato_id === c.id && x.status !== "cancelado").at(-1);
             const renovacaoParada = !!renovacao && renovacao.status === "aguardando_formulario" && !c.texto;
             // Contrato trazido da Autentique ainda sem assinatura do membro também renova (05/12/2026, pedido do Rodrigo).
             // Renovar fica sempre disponível no contrato que vale (05/12/2026, pedido do Rodrigo): não espera faltar 60 dias.
@@ -276,6 +284,8 @@ export function AdminContratos() {
               : ["Abrir", () => setAberto(c.id)];
             const extras = [
               ...(podeRenovar && !renovarAgora ? [{ t: ocupado === c.id ? "Lendo o contrato…" : "Renovar", f: renovar, desligado: ocupado === c.id }] : []),
+              // Aditivo de contrato (18/12/2026, pedido do Mennandro): em contrato assinado ou aguardando assinaturas.
+              ...(c.status === "assinado" || c.status === "enviado" ? [{ t: "Aditivo de contrato", f: () => { setMsg(null); setAditivoDe(c.id); } }] : []),
               ...(c.status === "aguardando_formulario" ? [{ t: "Copiar link do formulário", f: () => copiar(`${PORTAL}/#contrato/${c.token}`) }] : []),
               ...(principal?.[0] !== "Abrir" && principal?.[0] !== "Revisar" ? [{ t: "Abrir contrato", f: () => setAberto(c.id) }] : []),
               ...(c.assinado_path ? [{ t: c.status === "assinado" ? "PDF assinado" : "PDF do contrato", f: () => abrirPdfAssinado(c.assinado_path!) }] : []),
@@ -306,6 +316,7 @@ export function AdminContratos() {
                     <div className={`ct-falta t-${tom}`}>{v.dias < 0 ? v.falta : `faltam ${v.dias} dias`}</div>
                   </> : <span className="ct-sub">{c.status === "assinado" || (c.status === "enviado" && !c.texto) ? "sem data de vigência no documento" : "—"}</span>}
                   {renovacao && <div className="ct-sub">renovação: {ROTULO[renovacao.status].t.toLowerCase()}</div>}
+                  {ultimoAditivo && <div className="ct-sub">aditivo nº {ultimoAditivo.numero}: {ROTULO_ADITIVO[ultimoAditivo.status].t.toLowerCase()}</div>}
                 </div>
                 <div className="ct-acoes" onClick={(e) => e.stopPropagation()}>
                   {principal && <button className={`ct-btn${renovarAgora || c.status === "revisao" ? " forte" : ""}`} disabled={ocupado === c.id} onClick={principal[1]}>{principal[0]}</button>}
@@ -350,6 +361,11 @@ export function AdminContratos() {
         <TelaContrato c={contratoAberto} nome={membro(contratoAberto.membro_id)?.nome || "Membro"} foto={membro(contratoAberto.membro_id)?.foto_url} empresa={membro(contratoAberto.membro_id)?.empresa} msg={msg} ocupado={ocupado === contratoAberto.id}
           onFechar={() => { setAberto(null); setMsg(null); }} onAcao={acao} onCopiar={copiar} onSalvo={carregar} setMsg={setMsg} />
       )}
+      {aditivoDe && (() => {
+        const ca = contratos.find((x) => x.id === aditivoDe);
+        const ma = ca ? membro(ca.membro_id) : undefined;
+        return ca ? <Aditivos contratoId={ca.id} nome={ma?.nome || "Membro"} empresa={ma?.empresa} aditivos={aditivos} onFechar={() => setAditivoDe(null)} onMudou={carregar} /> : null;
+      })()}
       {/* Todo aviso (erro ou sucesso) aparece fixo no rodapé, à vista mesmo com a tela rolada. */}
       <Aviso msg={msg} onFechar={fecharAviso} />
     </main>

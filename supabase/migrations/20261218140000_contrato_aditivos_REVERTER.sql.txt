@@ -1,0 +1,4 @@
+-- Desfaz a migração 20261218140000_contrato_aditivos.sql (aditivos de contrato).
+-- Apaga a tabela e os aditivos já gerados. Os PDFs no bucket "contratos" (aditivo-*.pdf) ficam e podem ser apagados à mão.
+drop table if exists public.contrato_aditivos;
+drop function if exists private.contrato_aditivo_atualizado();

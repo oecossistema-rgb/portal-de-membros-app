@@ -159,13 +159,13 @@ export function montarModelo(bruto: string): string {
   return out.join("\n\n");
 }
 
-function cabecalho(ps: Participante[]): string {
+function cabecalho(ps: Participante[], titulo = "CONTRATO DE ADESÃO À COMUNIDADE EMPRESARIAL PRIVADA\nECOSSISTEMA MASTER BUSINESS"): string {
   const bloco = (p: Participante) => [
     `Nome Completo: ${p.nome}`, `Contato: ${p.whatsapp}`, `E-mail: ${p.email}`, `Nacionalidade: ${p.nacionalidade}`,
     `Estado Civil: ${p.estado_civil}`, `Profissão/Ocupação: ${p.profissao}`, `CPF/ME: ${p.documento}`, `RG/Identidade: ${p.rg}`,
     `Órgão Emissor: ${p.orgao_emissor}`, `Endereço: ${p.endereco}${p.cep ? `, CEP ${p.cep}` : ""}`, `Cidade: ${p.cidade}`, `Estado: ${p.estado}`,
   ].join("\n");
-  const partes = ["CONTRATO DE ADESÃO À COMUNIDADE EMPRESARIAL PRIVADA\nECOSSISTEMA MASTER BUSINESS", "De um lado PARTICIPANTE / CONTRATANTE:"];
+  const partes = [titulo, "De um lado PARTICIPANTE / CONTRATANTE:"];
   if (ps.length > 1) ps.forEach((p, i) => { partes.push(`${i + 1}º PARTICIPANTE`); partes.push(bloco(p)); });
   else partes.push(bloco(ps[0]));
   return partes.join("\n\n");
@@ -566,7 +566,9 @@ async function avisarAssinantes(c: Reg, assinaturas: Assinatura[]): Promise<Assi
     if (repetido(fone)) { a.aviso = "Mesmo WhatsApp de outro assinante: o link não foi pelo WhatsApp (só por e-mail)."; continue; }
     // Mensagem de 04/12/2026 (pedido do Rodrigo): chama cada pessoa pelo nome e diz em que papel ela assina.
     // Membro: nome completo (o cadastro não diz Sr./Sra.). Equipe: tratamento cadastrado em contrato_assinantes (Sr./Sra.).
-    const msg = part
+    // Termo aditivo (18/12/2026): mesmas pessoas e mesmo caminho, só muda o nome do documento na mensagem.
+    const msg = c.aditivo ? mensagemAditivo(c, a, part, eq, nomeMembro)
+      : part
       ? `Olá, ${nomeBonito(part.nome)}!\n\nSeu contrato com o Ecossistema Master Business está pronto. Você assina como *contratante*.\n\n` +
         `Abra o link para assinar (a Autentique pede o seu CPF para confirmar que é você):\n${a.link}\n\n` +
         (c.origem === "formulario" ? "Assim que todos assinarem, você recebe o acesso ao portal." : "Seu acesso ao portal continua normal.")
@@ -670,6 +672,11 @@ async function varredura() {
   for (const c of enviados || []) {
     try { const n = await verificar(c); feitos.push({ id: c.id, status: n.status }); } catch (e) { feitos.push({ id: c.id, erro: String(e) }); }
   }
+  // Aditivos aguardando assinatura (18/12/2026). Sem a tabela ainda, a consulta só volta vazia.
+  const { data: aditivos } = await db.from("contrato_aditivos").select("*").eq("status", "enviado").not("autentique_id", "is", null);
+  for (const a of aditivos || []) {
+    try { const n = await verificarAditivo(a); feitos.push({ aditivo: a.id, status: n.status }); } catch (e) { feitos.push({ aditivo: a.id, erro: String(e) }); }
+  }
   const { data: semGoogle } = await db.from("contratos").select("id, dados, observacoes").not("dados", "is", null).is("google_enviado_em", null).neq("status", "cancelado").limit(5);
   for (const c of semGoogle || []) {
     if (c.observacoes === "TESTE") continue;
@@ -686,6 +693,305 @@ async function souAdmin(req: Request): Promise<string | null> {
   if (!u?.user) return null;
   const { data: m } = await db.from("membros").select("id, is_admin, ativo").eq("auth_user_id", u.user.id).maybeSingle();
   return m?.ativo && m.is_admin ? m.id : null;
+}
+
+// ---------- termo aditivo (18/12/2026) ----------
+// Aditivo em texto livre ligado a um contrato assinado ou aguardando assinaturas. Fica na tabela contrato_aditivos para não
+// mexer no contrato que vale (vigência, renovação, boas-vindas). Assinam as mesmas partes do contrato, pela Autentique.
+// Administradores:
+//   { acao: "aditivo_sugerir", id, pedido? }          -> texto sugerido (a IA lê o contrato e a cobrança do membro e propõe datas e negociação)
+//   { acao: "aditivo_criar", id, alteracoes }         -> cria o aditivo "Em revisão" (id = contrato original)
+//   { acao: "aditivo_salvar", aditivo_id, alteracoes, participantes? } -> edita e refaz o texto
+//   { acao: "aditivo_enviar", aditivo_id, teste? }    -> PDF + Autentique; cada assinante recebe o link no WhatsApp
+//   { acao: "aditivo_reenviar", aditivo_id }          -> reenvia os links de quem ainda não assinou
+//   { acao: "aditivo_verificar", aditivo_id }         -> confere as assinaturas agora
+//   { acao: "aditivo_cancelar", aditivo_id }          -> cancela (e apaga na Autentique, se já foi)
+const TITULO_CONTRATO = "Contrato de Adesão à Comunidade Empresarial Privada Ecossistema Master Business";
+const limparAlteracoes = (t: unknown) => String(t ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20000);
+const dataDoTextoIso = (t?: string | null): string | null => {
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const r = [...(t || "").matchAll(/(\d{1,2})\s+de\s+([A-Za-zçÇ]+)\s+de\s+(\d{4})/g)].at(-1);
+  const m = r ? MESES.indexOf(r[2].toLowerCase()) : -1;
+  return r && m >= 0 ? `${r[3]}-${String(m + 1).padStart(2, "0")}-${r[1].padStart(2, "0")}` : null;
+};
+// Como o aditivo cita o contrato original: data do documento e vigência, quando o portal sabe.
+function referenciaOriginal(k: Reg): string {
+  const data = dataOk(k.documento_lido?.data_documento) || dataDoTextoIso(k.texto) || null;
+  const ini = k.vigencia_inicio ? String(k.vigencia_inicio) : null, fim = k.vigencia_fim ? String(k.vigencia_fim) : null;
+  const partes = [data ? `firmado em ${brData(data)}` : k.status === "enviado" && k.enviado_em ? `enviado para assinatura em ${brData(String(k.enviado_em))}` : "",
+    ini && fim ? `com vigência de ${brData(ini)} a ${brData(fim)}` : ""].filter(Boolean);
+  return partes.length ? `, ${partes.join(", ")}` : "";
+}
+export function gerarTextoAditivo(modelo: string, numero: number, ps: Participante[], alteracoes: string, ref: string): string {
+  const blocos = modelo.split("\n\n");
+  const contratada = blocos.find((b) => /^De outro lado/.test(b)) || "De outro lado a CONTRATADA: ECOSSISTEMA MASTER BUSINESS LTDA, doravante denominada simplesmente como CONTRATADA.";
+  const iAss = blocos.findIndex((b) => /^Salvador, capital/.test(b));
+  const assinaturas = iAss >= 0 ? blocos.slice(iAss).join("\n\n").replace("{{DATA}}", dataExtenso())
+    : `Salvador, capital da Bahia, ${dataExtenso()}.\n\n_________________________________________\n\n(CONTRATANTE/PARTICIPANTE)\n\n__________________________________________\n\nECOSSISTEMA MASTER BUSINESS LTDA\n\n(CONTRATADA)`;
+  const titulo = `TERMO ADITIVO Nº ${numero} AO CONTRATO DE ADESÃO À COMUNIDADE EMPRESARIAL PRIVADA\nECOSSISTEMA MASTER BUSINESS`;
+  return [
+    cabecalho(ps, titulo),
+    contratada,
+    `As partes acima qualificadas, que celebraram entre si o ${TITULO_CONTRATO}${ref}, doravante denominado simplesmente CONTRATO ORIGINAL, resolvem firmar o presente Termo Aditivo nº ${numero}, que se regerá pelas cláusulas a seguir.`,
+    "CLÁUSULA PRIMEIRA – DO OBJETO",
+    "1.1. O presente Termo Aditivo acrescenta e/ou altera as seguintes disposições do CONTRATO ORIGINAL:",
+    limparAlteracoes(alteracoes) || "____",
+    "CLÁUSULA SEGUNDA – DA RATIFICAÇÃO",
+    `2.1. Permanecem inalteradas e em pleno vigor todas as demais cláusulas e condições do CONTRATO ORIGINAL que não tenham sido expressamente modificadas por este Termo Aditivo, que passa a fazer parte integrante daquele.`,
+    "E por estarem de acordo, assinam o presente Termo Aditivo eletronicamente.",
+    assinaturas,
+  ].join("\n\n");
+}
+// Partes do aditivo = partes do contrato: dados do portal; contrato antigo (sem dados) -> IA lê o PDF; sem PDF -> cadastro.
+// O que faltar fica "____" e o envio é barrado até a equipe completar.
+async function participantesDe(k: Reg): Promise<Participante[]> {
+  let ps: Participante[] = ((k.dados?.participantes || []) as Participante[]).slice(0, 2);
+  if (!ps.length) {
+    try {
+      const L = await lerDocumento(k);
+      ps = (Array.isArray(L?.participantes) ? L!.participantes : []).filter((p: Reg) => p?.nome).slice(0, 2).map((p: Reg) => {
+        const x = {} as Participante;
+        for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300);
+        return x;
+      });
+    } catch (e) { console.error("leitura do contrato (aditivo)", e); }
+  }
+  const m = await membro(k.membro_id);
+  if (!ps.length) ps = [{ nome: m?.nome || "" } as Participante];
+  return ps.map((p, i) => {
+    const x = { ...p } as Participante;
+    if (i === 0 && !x.whatsapp && m?.telefone_whatsapp) x.whatsapp = m.telefone_whatsapp;
+    if (i === 0 && !x.email && m?.email) x.email = m.email;
+    if (i === 0 && !x.cidade && m?.cidade) x.cidade = m.cidade;
+    if (i === 0 && !x.estado && m?.estado) x.estado = m.estado;
+    for (const f of CAMPOS) if (!String(x[f] ?? "").trim()) x[f] = "____";
+    return x;
+  });
+}
+const limparParticipantes = (bruto: unknown): Participante[] => (Array.isArray(bruto) ? bruto : []).slice(0, 2).map((p: Reg) => {
+  const x = {} as Participante;
+  for (const f of CAMPOS) x[f] = String(p?.[f] ?? "").trim().slice(0, 300) || "____";
+  return x;
+});
+
+function mensagemAditivo(c: Reg, a: Assinatura, part: Participante | undefined, eq: Reg | undefined, nomeMembro: string): string {
+  const doc = `termo aditivo nº ${c.numero}`;
+  if (part) return `Olá, ${nomeBonito(part.nome)}!\n\nO ${doc} ao seu contrato com o Ecossistema Master Business está pronto. Você assina como *contratante*.\n\n` +
+    `Abra o link para assinar (a Autentique pede o seu CPF para confirmar que é você):\n${a.link}\n\nSeu acesso ao portal continua normal.`;
+  const ola = `Olá, ${eq?.tratamento ? eq.tratamento + " " : ""}${primeiro(eq?.nome || a.nome)}!`;
+  return /testemunha/i.test(a.papel)
+    ? `${ola}\n\nVocê vai assinar como *testemunha* o ${doc} ao contrato de *${nomeMembro}* com o Ecossistema Master Business.\n\nAbra o link para assinar como testemunha:\n${a.link}\n\n(O link também foi para o seu e-mail.)`
+    : `${ola}\n\nO ${doc} ao contrato de *${nomeMembro}* está pronto. Você assina pelo *Ecossistema Master Business (contratada)*.\n\nAbra o link para assinar:\n${a.link}\n\n(O link também foi para o seu e-mail.)`;
+}
+
+async function enviarAditivo(ad: Reg, teste: boolean): Promise<Reg> {
+  const ps = (ad.dados?.participantes || []) as Participante[];
+  if (!ad.texto || !ps.length) throw new Error("aditivo sem texto ou sem as partes");
+  const titulo = `${ps.map((p) => p.nome).join(" & ")} - TERMO ADITIVO Nº ${ad.numero} AO CONTRATO DE ECOSSISTEMA MASTER BUSINESS${teste ? " (TESTE)" : ""}`;
+  const pdf = await gerarPdf(ad.texto, titulo);
+  const caminho = `${ad.membro_id}/aditivo-${ad.id}${teste ? "-teste" : ""}.pdf`;
+  await db.storage.from("contratos").upload(caminho, pdf, { contentType: "application/pdf", upsert: true });
+  const equipe = await equipeAssinantes();
+  // Mesmas regras do contrato: membro com CPF assina pelo link do WhatsApp com trava de CPF; equipe pelo e-mail.
+  const signer = (nome: string, email: string | null, acao: string) => (email ? { email: email.toLowerCase(), action: acao } : { name: nome, action: acao });
+  const membroSigner = (p: Participante) => {
+    const cpf = (p.documento || "").replace(/\D/g, "");
+    return cpf.length === 11 ? { name: p.nome, action: "SIGN", configs: { cpf } } : signer(p.nome, p.email, "SIGN");
+  };
+  const signers = [...ps.map(membroSigner), ...equipe.map((e) => signer(e.nome, e.email, e.acao))];
+  const doc = await criarDocumento(titulo, pdf, signers, teste);
+  const pessoas = [...ps.map((p) => ({ nome: p.nome, email: p.email, papel: "Participante" })), ...equipe.map((e) => ({ nome: e.nome, email: e.email, papel: e.papel }))];
+  const quem = (s: Reg) => pessoas.find((x) => (s.email && x.email && x.email.toLowerCase() === String(s.email).toLowerCase()) || (s.name && x.nome === s.name));
+  let assinaturas: Assinatura[] = [];
+  for (const s of (doc.signatures || []).filter((x: Reg) => x.action)) {
+    const q = quem(s);
+    assinaturas.push({ nome: q?.nome || s.name || s.email, email: s.email || q?.email || null, papel: q?.papel || "Assinante",
+      link: s.link?.short_link || await linkDe(s.public_id), public_id: s.public_id, assinado_em: null, recusado_em: null, avisado: false });
+  }
+  assinaturas = await avisarAssinantes({ ...ad, aditivo: true }, assinaturas);
+  const { data } = await db.from("contrato_aditivos").update({
+    status: "enviado", autentique_id: doc.id, autentique_teste: teste, arquivo_path: caminho, assinaturas, enviado_em: new Date().toISOString(), verificado_em: null,
+  }).eq("id", ad.id).select("*").single();
+  return data!;
+}
+
+async function verificarAditivo(ad: Reg): Promise<Reg> {
+  if (!ad.autentique_id) return ad;
+  const { document: doc } = await consultarDocumento(ad.autentique_id);
+  if (!doc) return ad;
+  const antes: Assinatura[] = ad.assinaturas || [];
+  const assinaturas: Assinatura[] = (doc.signatures || []).filter((s: Reg) => s.action).map((s: Reg) => {
+    const a = antes.find((x) => x.public_id === s.public_id);
+    return { nome: a?.nome || s.name || s.email, email: a?.email || s.email || null, papel: a?.papel || "Assinante", link: a?.link || s.link?.short_link || null, public_id: s.public_id,
+      assinado_em: s.signed?.created_at || null, recusado_em: s.rejected?.created_at || null, avisado: a?.avisado || false, aviso: a?.aviso || null };
+  });
+  const tudo = assinaturas.length > 0 && assinaturas.every((a) => a.assinado_em);
+  const mud: Reg = { assinaturas, verificado_em: new Date().toISOString() };
+  if (tudo && ad.status !== "assinado") {
+    mud.status = "assinado";
+    mud.assinado_em = new Date().toISOString();
+    if (doc.files?.signed) {
+      try {
+        const b = new Uint8Array(await (await fetch(doc.files.signed)).arrayBuffer());
+        const caminho = `${ad.membro_id}/aditivo-${ad.id}-assinado.pdf`;
+        await db.storage.from("contratos").upload(caminho, b, { contentType: "application/pdf", upsert: true });
+        mud.assinado_path = caminho;
+      } catch (e) { console.error("pdf assinado (aditivo)", e); }
+    }
+  }
+  const { data } = await db.from("contrato_aditivos").update(mud).eq("id", ad.id).select("*").single();
+  if (tudo && ad.status !== "assinado" && !ad.autentique_teste) {
+    const m = await membro(ad.membro_id);
+    await avisarGrupo(`✅ *TERMO ADITIVO ASSINADO*\n\n👤 *${((ad.dados?.participantes || []) as Participante[]).map((p) => p.nome).join(" e ")}*${linhaEmpresa(m?.empresa)}\n` +
+      `📄 Aditivo nº ${ad.numero} ao contrato`);
+  }
+  return data || ad;
+}
+
+// Texto sugerido: a IA lê o contrato (forma de pagamento, vigência) e a cobrança do membro (parcelas, recebido, atraso) e
+// propõe as cláusulas do aditivo, com datas e uma negociação. A equipe edita antes de gerar. Sem IA, sai um modelo simples.
+const FERRAMENTA_ADITIVO = {
+  name: "aditivo_sugerido",
+  description: "Devolve o texto sugerido das cláusulas do termo aditivo e um resumo curto da situação para a equipe.",
+  input_schema: {
+    type: "object",
+    properties: {
+      clausulas: { type: "string", description: "Só o texto das alterações (itens 1.2, 1.3...), em português formal de contrato, um item por parágrafo, separados por linha em branco." },
+      resumo: { type: "string", description: "Uma ou duas frases para a equipe: a situação de pagamento e o que a sugestão propõe." },
+    },
+    required: ["clausulas", "resumo"],
+  },
+};
+const hojeBahia = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+function sugestaoPadrao(): { clausulas: string; resumo: string } {
+  return {
+    clausulas: [
+      "1.2. As partes acordam que, a partir de ____, as parcelas mensais previstas no CONTRATO ORIGINAL passam a vencer no dia ____ de cada mês.",
+      "1.3. O valor em aberto até a data de assinatura deste Termo Aditivo, de R$ ____, será pago em ____ parcela(s) de R$ ____, com vencimento em ____.",
+      "1.4. O atraso no pagamento de qualquer parcela renegociada neste Termo Aditivo sujeita o PARTICIPANTE às penalidades previstas no CONTRATO ORIGINAL.",
+    ].join("\n\n"),
+    resumo: "Modelo em branco: preencha as datas e os valores combinados.",
+  };
+}
+async function sugerirAditivo(k: Reg, pedido: string): Promise<{ clausulas: string; resumo: string; ia: boolean }> {
+  const chave = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!chave) return { ...sugestaoPadrao(), ia: false };
+  const { data: cobs } = await db.from("cobrancas").select("id, tipo, status, primeiro_vencimento, proximo_vencimento, ultimo_pagamento_em, ultimo_valor, dias_atraso, plano, recebido, devido, obs")
+    .or(`contrato_id.eq.${k.id},membro_id.eq.${k.membro_id}`).is("encerrada_em", null).limit(5);
+  const ids = (cobs || []).map((x: Reg) => x.id);
+  const [{ data: parcelas }, { data: receb }, { data: ajustes }] = ids.length ? await Promise.all([
+    db.from("cobranca_parcelas").select("cobranca_id, numero, tipo, vencimento, valor").in("cobranca_id", ids).order("vencimento").limit(60),
+    db.from("cobranca_recebimentos").select("cobranca_id, data, valor, forma").in("cobranca_id", ids).order("data").limit(60),
+    db.from("cobranca_parcela_ajustes").select("cobranca_id, vencimento, status, obs").in("cobranca_id", ids).limit(60),
+  ]) : [{ data: [] }, { data: [] }, { data: [] }];
+  const contexto = {
+    hoje: hojeBahia(),
+    contrato: {
+      situacao: k.status === "assinado" ? "assinado" : "aguardando assinaturas",
+      data_documento: dataOk(k.documento_lido?.data_documento) || dataDoTextoIso(k.texto),
+      vigencia_inicio: k.vigencia_inicio, vigencia_fim: k.vigencia_fim,
+      forma_pagamento: k.dados?.pagamento ? PAGAMENTOS[k.dados.pagamento] || k.dados.pagamento : null,
+      dia_boleto: k.dados?.dia_boleto || null,
+      observacao_do_documento: k.documento_lido?.observacao || null,
+    },
+    cobrancas: cobs || [], parcelas: parcelas || [], recebimentos: receb || [], ajustes_de_parcela: ajustes || [],
+  };
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": chave, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5", max_tokens: 1500, tools: [FERRAMENTA_ADITIVO], tool_choice: { type: "auto" },
+        system: "Você ajuda a equipe do Ecossistema Master Business a redigir termos aditivos de contrato, em português do Brasil, no estilo formal do contrato (PARTICIPANTE, CONTRATADA, CONTRATO ORIGINAL). " +
+          "O texto que você escreve entra logo depois do item \"1.1. O presente Termo Aditivo acrescenta e/ou altera as seguintes disposições do CONTRATO ORIGINAL:\", então comece no item 1.2. " +
+          "Não repita a qualificação das partes, a ratificação das demais cláusulas nem as assinaturas: o portal já coloca. " +
+          "Proponha datas concretas (a partir de hoje) e uma negociação viável com base nos dados de pagamento: por exemplo, nova data de vencimento das parcelas, parcelamento do valor em atraso ou prorrogação. " +
+          "Use só valores que estejam nos dados ou que saiam de conta simples com eles; o que não der para saber, escreva ____ para a equipe completar. Não invente cláusulas de multa novas. " +
+          "Se a equipe disser o que quer, siga o pedido dela.",
+        messages: [{ role: "user", content: `Responda usando a ferramenta aditivo_sugerido.\n\nPedido da equipe: ${pedido || "(nenhum: sugira uma renegociação de datas e pagamento adequada à situação)"}\n\nDados (JSON):\n${JSON.stringify(contexto)}` }],
+      }),
+    });
+    if (!r.ok) throw new Error(`ia_${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const j = await r.json();
+    try {
+      const u = j?.usage || {};
+      await db.from("portal_uso_ia").insert({ funcao: "contratos-aditivo", modelo: j?.model || "", entrada: u.input_tokens || 0, saida: u.output_tokens || 0, cache_leitura: 0, cache_escrita: 0 });
+    } catch { /* */ }
+    const t = (j.content || []).find((c: Reg) => c.type === "tool_use");
+    const clausulas = limparAlteracoes(t?.input?.clausulas);
+    if (!clausulas) return { ...sugestaoPadrao(), ia: false };
+    return { clausulas, resumo: String(t?.input?.resumo || "").slice(0, 600), ia: true };
+  } catch (e) {
+    console.error("sugestão do aditivo", e);
+    return { ...sugestaoPadrao(), ia: false };
+  }
+}
+
+async function acaoAditivo(c: Reg, admin: string | null): Promise<Response> {
+  if (c.acao === "aditivo_sugerir" || c.acao === "aditivo_criar") {
+    const { data: k } = c.id ? await db.from("contratos").select("*").eq("id", c.id).maybeSingle() : { data: null };
+    if (!k) return resp(404, { erro: "contrato não encontrado" });
+    if (k.status !== "assinado" && k.status !== "enviado") return resp(409, { erro: "o aditivo é feito sobre um contrato assinado ou aguardando assinaturas" });
+    if (c.acao === "aditivo_sugerir") return resp(200, { ok: true, ...(await sugerirAditivo(k, String(c.pedido || "").slice(0, 1000))) });
+    const alteracoes = limparAlteracoes(c.alteracoes);
+    if (!alteracoes) return resp(400, { erro: "Escreva o que o aditivo acrescenta ou altera no contrato." });
+    const { data: lista } = await db.from("contrato_aditivos").select("numero, status").eq("contrato_id", k.id);
+    const numero = Math.max(0, ...(lista || []).filter((a: Reg) => a.status !== "cancelado").map((a: Reg) => Number(a.numero) || 0)) + 1;
+    const participantes = await participantesDe(k);
+    const texto = gerarTextoAditivo(await modelo(), numero, participantes, alteracoes, referenciaOriginal(k));
+    const { data: n, error } = await db.from("contrato_aditivos").insert({
+      contrato_id: k.id, membro_id: k.membro_id, numero, alteracoes, dados: { participantes }, texto, criado_por: admin,
+    }).select("id").single();
+    if (error || !n) return resp(500, { erro: error?.message || "não foi possível criar o aditivo" });
+    return resp(200, { ok: true, id: n.id, numero });
+  }
+  const { data: ad } = c.aditivo_id ? await db.from("contrato_aditivos").select("*").eq("id", c.aditivo_id).maybeSingle() : { data: null };
+  if (!ad) return resp(404, { erro: "aditivo não encontrado" });
+  if (c.acao === "aditivo_salvar") {
+    if (ad.status !== "revisao") return resp(409, { erro: "só dá para editar um aditivo em revisão" });
+    const { data: k } = await db.from("contratos").select("*").eq("id", ad.contrato_id).maybeSingle();
+    if (!k) return resp(404, { erro: "contrato original não encontrado" });
+    const alteracoes = c.alteracoes === undefined ? ad.alteracoes : limparAlteracoes(c.alteracoes);
+    const participantes = Array.isArray(c.participantes) && c.participantes.length ? limparParticipantes(c.participantes) : (ad.dados?.participantes || []);
+    const texto = gerarTextoAditivo(await modelo(), ad.numero, participantes, alteracoes, referenciaOriginal(k));
+    const { error } = await db.from("contrato_aditivos").update({ alteracoes, dados: { participantes }, texto }).eq("id", ad.id);
+    if (error) return resp(500, { erro: error.message });
+    return resp(200, { ok: true });
+  }
+  if (c.acao === "aditivo_enviar") {
+    if (ad.status !== "revisao" && !(ad.status === "enviado" && ad.autentique_teste)) return resp(409, { erro: "esse aditivo não está em revisão" });
+    if (!limparAlteracoes(ad.alteracoes)) return resp(409, { erro: "Escreva o que o aditivo acrescenta ou altera antes de enviar." });
+    const brancos = (ad.texto || "").split("\n").filter((l: string) => l.includes("____") && l.replace(/_/g, "").trim() !== "");
+    if (brancos.length) return resp(409, { erro: `Ainda há campos em branco (____) no aditivo, por exemplo: "${brancos[0].trim().slice(0, 80)}". Complete e salve antes de enviar.` });
+    const problemas = ((ad.dados?.participantes || []) as Participante[]).map((p) => {
+      const e = erroParticipante(p);
+      return e ? `${nomeBonito(p.nome || "participante")}: ${e}` : null;
+    }).filter(Boolean);
+    if (problemas.length) return resp(409, { erro: `Não dá para enviar ainda. ${problemas.join("; ")}. Corrija em Dados das partes e clique em Salvar.` });
+    if (ad.status === "enviado" && ad.autentique_teste && ad.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${ad.autentique_id}") }`); } catch { /* */ } }
+    try {
+      return resp(200, { ok: true, aditivo: await enviarAditivo(ad, !!c.teste) });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      if (/validation/i.test(m)) return resp(409, { erro: "A Autentique recusou o documento por dado inválido de algum assinante (CPF, e-mail ou telefone). Confira os dados das partes e da equipe." });
+      throw e;
+    }
+  }
+  if (c.acao === "aditivo_reenviar") {
+    if (ad.status !== "enviado") return resp(409, { erro: "aditivo não está aguardando assinaturas" });
+    const todas: Assinatura[] = ad.assinaturas || [];
+    const a = await avisarAssinantes({ ...ad, aditivo: true }, todas.filter((x: Assinatura) => !x.assinado_em));
+    await db.from("contrato_aditivos").update({ assinaturas: todas }).eq("id", ad.id);
+    return resp(200, { ok: true, avisados: a.filter((x) => x.avisado).length, sem_whatsapp: a.filter((x) => !x.avisado).map((x) => x.nome) });
+  }
+  if (c.acao === "aditivo_verificar") return resp(200, { ok: true, aditivo: await verificarAditivo(ad) });
+  if (c.acao === "aditivo_cancelar") {
+    if (ad.status === "assinado") return resp(409, { erro: "aditivo já assinado" });
+    if (ad.autentique_id) { try { await gql(`mutation { deleteDocument(id: "${ad.autentique_id}") }`); } catch (e) { console.error("apagar na Autentique", e); } }
+    await db.from("contrato_aditivos").update({ status: "cancelado" }).eq("id", ad.id);
+    return resp(200, { ok: true });
+  }
+  return resp(400, { erro: "pedido inválido" });
 }
 
 Deno.serve(async (req) => {
@@ -844,6 +1150,9 @@ Deno.serve(async (req) => {
       if (!kk) return resp(404, { erro: "contrato não encontrado" });
       return resp(200, { ok: true, lido: await lerDocumento(kk, !!c.forcar) });
     }
+
+    // Termo aditivo (18/12/2026): ações próprias, numa tabela à parte.
+    if (typeof c.acao === "string" && c.acao.startsWith("aditivo_")) return await acaoAditivo(c, admin);
 
     if (c.acao === "convidar") {
       const m = c.membro_id ? await membro(c.membro_id) : null;

@@ -204,9 +204,10 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     await onMudou();
   }
   const aberto = (p: Parcela) => Math.max(0, p.valor - p.alocado);
-  // Enviar link de pagamento (15/12/2026): a equipe cola o link, revisa a mensagem e manda pelo próprio WhatsApp.
-  // O portal não envia nada sozinho: só copia o texto ou abre o WhatsApp com a mensagem pronta.
-  const [link, setLink] = useState<{ ids: string[]; url: string; texto: string; fone: string; copiado?: boolean; opcoes?: { rotulo: string; url: string; mesmo_valor: boolean }[]; colar?: boolean } | null>(null);
+  // Enviar link de pagamento (18/12/2026): abre uma janela com a mensagem padrão, que a equipe pode editar,
+  // mandar como teste para um número da equipe e, depois de aprovar, enviar ao membro pelo WhatsApp do portal (Z-API).
+  const [link, setLink] = useState<{ ids: string[]; url: string; texto: string; fone: string; copiado?: boolean; opcoes?: { rotulo: string; url: string; mesmo_valor: boolean }[]; colar?: boolean;
+    teste: string; testeMsg?: { ok: boolean; texto: string }; enviando?: "teste" | "membro"; enviado?: boolean; erro?: string } | null>(null);
   const vencidas = c.parcelas.filter((x) => !["paga", "paga_equipe", "isenta", "cancelada"].includes(x.status) && x.vencimento < hoje && aberto(x) > 0);
   function montarTexto(ps: Parcela[], url: string) {
     const nome = (c.nome || "").trim().split(/\s+/)[0];
@@ -218,12 +219,41 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
   async function abrirLink(p: Parcela) {
     setRecebendo(null);
     const ps = p.vencimento < hoje && vencidas.length > 1 ? vencidas : [p];
-    setLink({ ids: ps.map((x) => x.id), url: "", texto: montarTexto(ps, ""), fone: "" });
-    setTimeout(() => document.getElementById("fa-link")?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+    setLink({ ids: ps.map((x) => x.id), url: "", texto: montarTexto(ps, ""), fone: "", teste: "" });
     const { data } = await supabase.from("membros").select("telefone_whatsapp").eq("id", c.membro_id).maybeSingle();
     const fone = ((data as { telefone_whatsapp?: string } | null)?.telefone_whatsapp || "").replace(/\D/g, "");
     setLink((l) => l && { ...l, fone });
     carregarLinks(ps);
+    // O teste vai, por padrão, para o WhatsApp de quem está usando o portal (pode trocar o número na janela).
+    const { data: u } = await supabase.auth.getUser();
+    if (u?.user) {
+      const { data: eu } = await supabase.from("membros").select("telefone_whatsapp").eq("auth_user_id", u.user.id).maybeSingle();
+      const meu = ((eu as { telefone_whatsapp?: string } | null)?.telefone_whatsapp || "").replace(/\D/g, "");
+      if (meu) setLink((l) => l && !l.teste ? { ...l, teste: meu } : l);
+    }
+  }
+  async function chamarWhats(corpo: Record<string, unknown>): Promise<{ ok?: boolean; erro?: string; resultado?: { ok: boolean; erro?: string }[] }> {
+    const { data, error } = await supabase.functions.invoke("whatsapp", { body: corpo });
+    if (error) {
+      try { const j = await (error as { context?: Response }).context?.json(); if (j?.erro) return { erro: j.erro }; } catch { /* */ }
+      return { erro: "Não foi possível falar com o servidor." };
+    }
+    return data || {};
+  }
+  async function enviarTeste() {
+    if (!link) return;
+    setLink({ ...link, enviando: "teste", testeMsg: undefined, erro: undefined });
+    const r = await chamarWhats({ acao: "teste_equipe", texto: link.texto, numero: link.teste });
+    const ok = !r.erro && r.ok !== false;
+    const erro = r.erro || r.resultado?.find((x) => !x.ok)?.erro;
+    setLink((l) => l && { ...l, enviando: undefined, testeMsg: ok ? { ok: true, texto: "Teste enviado. Confira no WhatsApp antes de aprovar." } : { ok: false, texto: `O teste não foi enviado: ${erro || "erro desconhecido"}.` } });
+  }
+  async function enviarMembro() {
+    if (!link) return;
+    if (!(await confirmar(`Enviar esta mensagem agora para ${c.nome} pelo WhatsApp do portal?`, { ok: "Enviar" }))) return;
+    setLink({ ...link, enviando: "membro", erro: undefined });
+    const r = await chamarWhats({ acao: "responder", membro_id: c.membro_id, texto: link.texto });
+    setLink((l) => l && (r.erro ? { ...l, enviando: undefined, erro: `A mensagem não foi enviada: ${r.erro}.` } : { ...l, enviando: undefined, enviado: true }));
   }
   // Link que já existe na Greenn: o checkout da oferta do membro com o valor em aberto (ou outra oferta com o mesmo valor).
   async function carregarLinks(ps: Parcela[]) {
@@ -324,30 +354,56 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
               </tr>))}</tbody>
           </table></div>)}
         {link && (
-          <div id="fa-link" style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>
-            <b style={{ fontSize: 14 }}>Enviar link de pagamento · {brl(parcelasLink.reduce((t, x) => t + aberto(x), 0))}</b>
-            <span className="fa-nota">{parcelasLink.length === 1 ? `Parcela de ${dt(parcelasLink[0].vencimento)}` : `${parcelasLink.length} parcelas vencidas: ${parcelasLink.map((x) => dt(x.vencimento)).join(", ")}`}</span>
+          <div role="presentation" style={{ position: "fixed", inset: 0, background: "var(--overlay)", backdropFilter: "blur(3px)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "4vh 16px", zIndex: 60, overflowY: "auto" }}>
+          <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Enviar link de pagamento para ${c.nome}`}
+            style={{ background: "var(--p-card)", borderRadius: 10, padding: "22px 20px", maxWidth: 620, width: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <b style={{ fontSize: 16 }}>Enviar link de pagamento · {brl(parcelasLink.reduce((t, x) => t + aberto(x), 0))}</b>
+                <span className="fa-nota">{c.nome}{c.empresa ? ` · ${c.empresa}` : ""} · {parcelasLink.length === 1 ? `parcela de ${dt(parcelasLink[0].vencimento)}` : `${parcelasLink.length} parcelas vencidas: ${parcelasLink.map((x) => dt(x.vencimento)).join(", ")}`}</span>
+              </div>
+              <button style={ui.botaoGhost} aria-label="Fechar" disabled={!!link.enviando} onClick={() => setLink(null)}>✕</button>
+            </div>
+            {link.enviado ? <>
+              <p style={{ margin: "8px 0" }}>Mensagem enviada para {c.nome} pelo WhatsApp do portal. Ela também aparece na conversa do membro em Administração › WhatsApp.</p>
+              <div className="fa-linha"><button style={ui.botao} onClick={() => setLink(null)}>Fechar</button></div>
+            </> : <>
             {vencidas.length > 1 && <div className="fa-linha">
-              <button style={ui.botaoGhost} onClick={() => { const ps = link.ids.length > 1 ? [parcelasLink[0]] : vencidas; setLink({ ...link, ids: ps.map((x) => x.id), opcoes: undefined, texto: montarTexto(ps, link.url), copiado: false }); carregarLinks(ps); }}>
+              <button style={ui.botaoGhost} onClick={() => { const ps = link.ids.length > 1 ? [parcelasLink[0]] : vencidas; setLink({ ...link, ids: ps.map((x) => x.id), opcoes: undefined, texto: montarTexto(ps, link.url), copiado: false, testeMsg: undefined }); carregarLinks(ps); }}>
                 {link.ids.length > 1 ? "Só a primeira parcela" : `Todas as vencidas (${brl(vencidas.reduce((t, x) => t + aberto(x), 0))})`}</button></div>}
             {link.opcoes === undefined ? <span className="fa-nota">Buscando o link na Greenn…</span> : <>
               {!link.opcoes.some((o) => o.mesmo_valor) && <span className="fa-nota" style={{ color: "var(--warning-text, var(--warning))" }}>Não há oferta na Greenn com o valor de {brl(parcelasLink.reduce((t, x) => t + aberto(x), 0))}. Escolha uma oferta do membro ou cole outro link.</span>}
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}><small>Link de pagamento</small>
               <select style={ui.input} aria-label="Link de pagamento" value={link.colar ? "" : link.url}
-                onChange={(e) => { const u = e.target.value; setLink({ ...link, colar: !u, url: u, texto: montarTexto(parcelasLink, u), copiado: false }); }}>
+                onChange={(e) => { const u = e.target.value; setLink({ ...link, colar: !u, url: u, texto: montarTexto(parcelasLink, u), copiado: false, testeMsg: undefined }); }}>
                 {link.opcoes.map((o) => <option key={o.url} value={o.url}>{o.rotulo}</option>)}
                 <option value="">Outro link (colar)</option>
-              </select>
+              </select></label>
               {link.colar && <input style={ui.input} placeholder="Cole aqui o link de pagamento" value={link.url} aria-label="Outro link"
-                onChange={(e) => setLink({ ...link, url: e.target.value, texto: montarTexto(parcelasLink, e.target.value.trim()), copiado: false })} />}
+                onChange={(e) => setLink({ ...link, url: e.target.value, texto: montarTexto(parcelasLink, e.target.value.trim()), copiado: false, testeMsg: undefined })} />}
             </>}
-            <textarea style={{ ...ui.input, minHeight: 120, fontFamily: "inherit" }} value={link.texto} aria-label="Mensagem" onChange={(e) => setLink({ ...link, texto: e.target.value, copiado: false })} />
-            <div className="fa-linha">
-              <button style={ui.botao} disabled={!link.url.trim() || !link.fone} title={!link.fone ? "Membro sem WhatsApp cadastrado" : undefined}
-                onClick={() => window.open(`https://wa.me/${link.fone.startsWith("55") ? link.fone : `55${link.fone}`}?text=${encodeURIComponent(link.texto)}`, "_blank", "noopener")}>Abrir no WhatsApp</button>
-              <button style={ui.botaoSecundario} disabled={!link.url.trim()} onClick={() => { navigator.clipboard?.writeText(link.texto).then(() => setLink((l) => l && { ...l, copiado: true }), () => {}); }}>{link.copiado ? "Copiado" : "Copiar mensagem"}</button>
-              <button style={ui.botaoGhost} onClick={() => setLink(null)}>Cancelar</button>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}><small>Mensagem (pode editar)</small>
+            <textarea style={{ ...ui.input, minHeight: 150, fontFamily: "inherit" }} value={link.texto} aria-label="Mensagem" onChange={(e) => setLink({ ...link, texto: e.target.value, copiado: false, testeMsg: undefined })} /></label>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: 12, borderRadius: 8, background: "var(--p-card2)" }}>
+              <small><b>Envio de teste</b> · a mensagem vai só para este número, nunca para o membro</small>
+              <div className="fa-linha">
+                <input style={{ ...ui.input, flex: 1, minWidth: 160 }} inputMode="tel" placeholder="WhatsApp do teste (com DDD)" aria-label="WhatsApp do teste" value={link.teste}
+                  onChange={(e) => setLink({ ...link, teste: e.target.value, testeMsg: undefined })} />
+                <button style={ui.botaoSecundario} disabled={!!link.enviando || !link.url.trim() || !link.texto.trim() || link.teste.replace(/\D/g, "").length < 10} onClick={enviarTeste}>
+                  {link.enviando === "teste" ? "Enviando teste…" : "Enviar teste"}</button>
+              </div>
+              {link.testeMsg && <span className="fa-nota" style={{ color: link.testeMsg.ok ? "var(--success)" : "var(--danger)" }}>{link.testeMsg.texto}</span>}
             </div>
-            <p className="fa-nota">O portal não envia nada sozinho: "Abrir no WhatsApp" abre a conversa com o membro e a mensagem pronta; quem envia é você.{!link.fone && " Este membro está sem WhatsApp cadastrado: use Copiar mensagem."}</p>
+            {link.erro && <span className="fa-nota" style={{ color: "var(--danger)" }}>{link.erro}</span>}
+            <div className="fa-linha" style={{ justifyContent: "flex-end" }}>
+              <button style={ui.botaoGhost} disabled={!!link.enviando} onClick={() => setLink(null)}>Cancelar</button>
+              <button style={ui.botaoSecundario} disabled={!link.url.trim()} onClick={() => { navigator.clipboard?.writeText(link.texto).then(() => setLink((l) => l && { ...l, copiado: true }), () => {}); }}>{link.copiado ? "Copiado" : "Copiar mensagem"}</button>
+              <button style={ui.botao} disabled={!!link.enviando || !link.url.trim() || !link.texto.trim() || !link.fone} title={!link.fone ? "Membro sem WhatsApp cadastrado" : undefined} onClick={enviarMembro}>
+                {link.enviando === "membro" ? "Enviando…" : "Aprovar e enviar ao membro"}</button>
+            </div>
+            <p className="fa-nota" style={{ margin: 0 }}>Sai pelo WhatsApp do portal com o seu nome no início, como nas conversas.{!link.fone && " Este membro está sem WhatsApp cadastrado: use Copiar mensagem."}</p>
+            </>}
+          </div>
           </div>)}
         {recebendo && (
           <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>

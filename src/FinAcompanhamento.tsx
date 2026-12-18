@@ -7,6 +7,7 @@ import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
 import { confirmar } from "./confirmar";
 import { AgentePainel, AgenteResumo } from "./FinAgente";
 import { GRUPO_LINK, linksDoMembro, type GrupoLink, type LinkGreenn } from "./greennLinks";
+import { AlterarValor, HistoricoValor, SugestaoAditivo, carregarValorContrato, type AditivoV, type ValorContrato } from "./AlterarValor";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
 type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
@@ -178,6 +179,10 @@ export default function FinAcompanhamento() {
 
 function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEditar: boolean; hoje: string; onVoltar: () => void; onMudou: () => Promise<void> }) {
   const [editando, setEditando] = useState(false);
+  // Alterar o valor do contrato (18/12/2026): pelo aditivo (valor lido do texto) ou à mão. Ver AlterarValor.tsx.
+  const [vc, setVc] = useState<ValorContrato | null>(null);
+  const [alterando, setAlterando] = useState<{ aditivo: AditivoV | null } | null>(null);
+  useEffect(() => { let vivo = true; carregarValorContrato(c).then((r) => vivo && setVc(r)).catch(() => {}); return () => { vivo = false; }; }, [c]);
   const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string; comTaxa: boolean; taxa: string } | null>(null);
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -293,6 +298,7 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
     }
     return out;
   }, [c.pagamentos, c.parcelas]);
+  if (alterando && vc) return <div><style>{CSS}</style><AlterarValor c={c} vc={vc} hoje={hoje} aditivo={alterando.aditivo} onVoltar={() => setAlterando(null)} onSalvo={async () => { setAlterando(null); await onMudou(); }} /></div>;
   if (editando) return <EditorPlano c={c} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
   return (
     <div>
@@ -307,10 +313,11 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-linha">
             {podeEditar && !c.encerrada_em && <button style={ui.botaoSecundario} onClick={() => setEditando(true)}>Editar informações</button>}
             <button style={ui.botaoSecundario} onClick={onVoltar}>Voltar</button>
-            {podeEditar && <MaisAcoes itens={[c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
+            {podeEditar && <MaisAcoes itens={[...(c.encerrada_em || !vc ? [] : [{ t: "Alterar valor do contrato", f: () => setAlterando({ aditivo: null }) }]), c.encerrada_em ? { t: "Reabrir acompanhamento", f: () => encerrar(false) } : { t: "Encerrar acompanhamento", f: () => encerrar(true), perigo: true }]} />}
           </div>
         </div>
-        <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} />
+        <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} vc={vc} />
+        {!c.encerrada_em && <SugestaoAditivo vc={vc} podeEditar={podeEditar} onUsar={(a) => setAlterando({ aditivo: a })} />}
         {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
         <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Pagamentos"}</div>
         <div className="fa-kpis fa-kpis-c">
@@ -320,6 +327,8 @@ function Detalhe({ c, podeEditar, hoje, onVoltar, onMudou }: { c: Cob; podeEdita
           <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
         </div>
       </div>
+
+      <HistoricoValor vc={vc} />
 
       <ObsEManual c={c} podeEditar={podeEditar} hoje={hoje} onMudou={onMudou} />
 
@@ -715,7 +724,7 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
 }
 
 const dtc = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
-function BlocoContrato({ c }: { c: Cob; podeEditar: boolean; onMudou: () => Promise<void> }) {
+function BlocoContrato({ c, vc }: { c: Cob; podeEditar: boolean; onMudou: () => Promise<void>; vc?: ValorContrato | null }) {
   // 15/12/2026: o bloco de cima mostra só o COMBINADO (condição negociada do contrato). Sem condição negociada, o que o contrato escreve.
   const k = c.contrato; const pc = k?.plano || null; const esp = pc?.condicao_especial?.existe ? pc.condicao_especial : null;
   const v = esp ? { adesao: Number(esp.valor_adesao || 0), mens: Number(esp.valor_mensalidade || 0), n: Number(esp.numero_mensalidades || 0), total: 0 }
@@ -725,7 +734,8 @@ function BlocoContrato({ c }: { c: Cob; podeEditar: boolean; onMudou: () => Prom
   return (<>
     <div className="fa-sec-tit">Combinado <span>{k ? [k.status === "assinado" ? `contrato assinado ${dtc(k.assinado_em)}` : `contrato ${k.status}`, esp?.clausula ? `cláusula ${esp.clausula}` : ""].filter(Boolean).join(" · ") : "sem contrato"}</span></div>
     <div className="fa-kpis fa-kpis-c">
-      <div className="fa-kpi"><small>Total</small><b>{v.total ? brl(v.total) : "—"}</b></div>
+      {(() => { const h = vc?.historico[0]; return h ? <div className="fa-kpi"><small>Total · alterado</small><b>{brl(h.valor_novo)}</b><span>era {brl(v.total)} · {h.origem === "aditivo" ? `aditivo nº ${h.aditivo_numero ?? "?"}` : "manual"} em {dtc(h.criado_em)}</span></div>
+        : <div className="fa-kpi"><small>Total</small><b>{v.total ? brl(v.total) : "—"}</b></div>; })()}
       <div className="fa-kpi"><small>Adesão</small><b>{v.adesao ? brl(v.adesao) : "—"}</b></div>
       <div className="fa-kpi"><small>Mensalidade{v.n ? ` · ${v.n}x` : ""}</small><b>{v.mens ? brl(v.mens) : "—"}</b></div>
       <div className="fa-kpi"><small>Vigência</small><b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}</span>}</div>

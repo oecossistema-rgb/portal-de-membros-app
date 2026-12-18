@@ -1,0 +1,4 @@
+drop function if exists public.financeiro_alterar_valor(uuid, numeric, text, date, uuid, jsonb);
+drop function if exists public.financeiro_valor_contrato(uuid);
+drop function if exists private.cobranca_valor_combinado(uuid);
+drop table if exists public.contrato_valor_alteracoes;

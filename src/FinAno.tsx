@@ -8,7 +8,7 @@ import { ui } from "./ui";
 import { Etiqueta } from "./Cabecalho";
 
 type PlanoK = { valor_total?: number; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; sem_leitura?: boolean;
-  condicao_especial?: { valor_adesao?: number; valor_avista?: number } | null } | null;
+  condicao_especial?: { existe?: boolean; valor_adesao?: number; valor_avista?: number; valor_mensalidade?: number; numero_mensalidades?: number } | null } | null;
 type Contrato = { id: string; membro_id: string; status: string; origem: string | null; renovacao_de: string | null; assinado_em: string | null; vigencia_inicio: string | null; vigencia_fim: string | null; criado_em: string; plano_pagamento: PlanoK };
 type Parcela = { vencimento: string; valor: number; alocado: number; status: string; extra?: boolean };
 type Pag = { data: string; valor: number; ref: string; manual: boolean; liquido?: number | null };
@@ -22,12 +22,16 @@ const n = (v: unknown) => Number(v) || 0;
 const FORA = ["isenta", "cancelada"];
 const QUITADA = ["paga", "paga_equipe", "isenta", "cancelada"];
 
-// Valor do contrato: o alterado no financeiro (mais recente) ou o total lido do contrato.
+// Valor do contrato com a mesma regra do financeiro (private.cobranca_valor_combinado): o valor alterado no financeiro;
+// senão, a condição especial do contrato (quando existe); senão, o total lido do contrato.
+// Para o contrato que o acompanhamento segue, usa direto o valor atual do financeiro (financeiro_valor_contrato).
 function valorContrato(k: Contrato, alterado?: number) {
   if (alterado != null) return alterado;
   const p = k.plano_pagamento;
   if (!p || p.sem_leitura) return 0;
-  return n(p.valor_total) || Math.max(n(p.valor_adesao) + n(p.valor_mensalidade) * n(p.numero_mensalidades), n(p.condicao_especial?.valor_adesao) + n(p.condicao_especial?.valor_avista));
+  const ce = p.condicao_especial;
+  const especial = ce?.existe ? n(ce.valor_adesao) + n(ce.valor_mensalidade) * n(ce.numero_mensalidades) : 0;
+  return especial || n(p.valor_total) || Math.max(n(p.valor_adesao) + n(p.valor_mensalidade) * n(p.numero_mensalidades), n(ce?.valor_adesao) + n(ce?.valor_avista));
 }
 
 const CSS = `
@@ -68,10 +72,21 @@ export default function FinAno() {
       const contratos = ((k.data as (Contrato & { autentique_teste: boolean | null })[]) || []).filter((x) => x.autentique_teste !== true);
       const alterado: Record<string, number> = {};
       for (const x of (v.data as { contrato_id: string | null; valor_novo: number }[]) || []) if (x.contrato_id) alterado[x.contrato_id] = n(x.valor_novo);
+      // Valor atual no financeiro de cada acompanhamento, ligado ao contrato que ele segue (mesma escolha do banco).
+      const cobs = ((a.data as { cobrancas: Cob[] }).cobrancas) || [];
+      const ordem = (x: Contrato, c: Cob) => [x.id === c.contrato_id ? 0 : 1, x.status === "assinado" ? 0 : 1, -(Date.parse(x.vigencia_inicio || "1900-01-01"))];
+      await Promise.all(cobs.map(async (c) => {
+        const cands = contratos.filter((x) => x.membro_id === c.membro_id && !x.plano_pagamento?.sem_leitura)
+          .sort((x, y) => { const a1 = ordem(x, c), b1 = ordem(y, c); return a1[0] - b1[0] || a1[1] - b1[1] || a1[2] - b1[2]; });
+        if (!cands.length) return;
+        const { data: vc } = await supabase.rpc("financeiro_valor_contrato", { p_cobranca: c.id });
+        const v = (vc as { valor_atual?: number | null } | null)?.valor_atual;
+        if (v != null) alterado[cands[0].id] = n(v);
+      }));
       const ids = [...new Set(contratos.map((x) => x.membro_id))];
       const { data: ms } = ids.length ? await supabase.from("membros").select("id,nome,empresa").in("id", ids) : { data: [] };
       const nomes = Object.fromEntries(((ms as { id: string; nome: string; empresa: string | null }[]) || []).map((x) => [x.id, { nome: x.nome, empresa: x.empresa }]));
-      setD({ cobs: ((a.data as { cobrancas: Cob[] }).cobrancas) || [], contratos, alterado, nomes });
+      setD({ cobs, contratos, alterado, nomes });
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,7 +96,11 @@ export default function FinAno() {
     const mes = (iso: string) => Number(iso.slice(5, 7)) - 1;
     const meses = MESES.map(() => ({ fechado: 0, recebido: 0, previsto: 0 }));
     // 1) Contratos fechados no ano: conta pelo início da vigência escrito no contrato (cláusula de vigência), não pela assinatura
-    const fechados = d.contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y))
+    // Contrato trocado por uma renovação assinada antes do fim da vigência: vale só a renovação (é o que o financeiro segue).
+    const substituto = (k: Contrato) => d.contratos.find((r) => r.renovacao_de === k.id && r.status === "assinado" && r.vigencia_inicio && k.vigencia_fim && r.vigencia_inicio < k.vigencia_fim);
+    const substituidos = d.contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y) && substituto(k))
+      .map((k) => ({ k, por: substituto(k) as Contrato }));
+    const fechados = d.contratos.filter((k) => k.status === "assinado" && k.vigencia_inicio?.startsWith(y) && !substituto(k))
       .map((k) => ({ k, data: k.vigencia_inicio as string, valor: valorContrato(k, d.alterado[k.id]) }))
       .sort((a, b) => a.data.localeCompare(b.data));
     fechados.forEach((f) => { meses[mes(f.data)].fechado += f.valor; });
@@ -109,7 +128,7 @@ export default function FinAno() {
     }
     return { fechados, total: fechados.reduce((t, f) => t + f.valor, 0), renov: fechados.filter((f) => f.k.origem === "renovacao" || f.k.renovacao_de).length,
       pendentes, pendTotal: pendentes.reduce((t, k) => t + valorContrato(k, d.alterado[k.id]), 0),
-      semVigencia, recebido, liquido, pags, previsto, aberto, nPar, meses };
+      semVigencia, substituidos, recebido, liquido, pags, previsto, aberto, nPar, meses };
   }, [d, ano]);
 
   if (erro) return <div style={ui.erro}>{erro}</div>;
@@ -131,6 +150,7 @@ export default function FinAno() {
           <span>{r.fechados.length} contrato(s) assinado(s){r.renov ? `, ${r.renov} renovação(ões)` : ""}</span>
           <span>pela vigência escrita no contrato</span>
           {r.pendentes.length > 0 && <span>mais {r.pendentes.length} aguardando assinatura: {brl(r.pendTotal)}</span>}
+          {r.substituidos.map((x) => <span key={x.k.id}>{d.nomes[x.k.membro_id]?.nome?.split(" ")[0]}: contrato de {dt(x.k.vigencia_inicio)} trocado pela renovação de {dt(x.por.vigencia_inicio)}, conta só a renovação</span>)}
           {r.semVigencia > 0 && <span>{r.semVigencia} assinado(s) sem vigência no contrato não entram</span>}</div>
         <div className="fy-kpi"><small>Faturamento {futuro ? "recebido até agora" : passou ? "recebido" : "recebido até hoje"} em {ano}</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(r.recebido)}</b>
           <span>{r.pags} pagamento(s) · líquido {brl(r.liquido)} (descontada a taxa da Greenn)</span></div>
@@ -154,11 +174,11 @@ export default function FinAno() {
             <tbody>{r.fechados.map((f) => (
               <tr key={f.k.id}><td><b>{d.nomes[f.k.membro_id]?.nome || "—"}</b>{d.nomes[f.k.membro_id]?.empresa && <div className="fy-nota">{d.nomes[f.k.membro_id]?.empresa}</div>}</td>
                 <td>{dt(f.k.vigencia_inicio)} a {dt(f.k.vigencia_fim)}</td>
-                <td className="fy-sec">{f.k.origem === "renovacao" || f.k.renovacao_de ? <Etiqueta cor="var(--accent-text)">Renovação</Etiqueta> : "Novo"}{d.alterado[f.k.id] != null && <div className="fy-nota">valor alterado no financeiro</div>}</td>
+                <td className="fy-sec">{f.k.origem === "renovacao" || f.k.renovacao_de ? <Etiqueta cor="var(--accent-text)">Renovação</Etiqueta> : "Novo"}{d.alterado[f.k.id] != null && <div className="fy-nota">valor do financeiro</div>}</td>
                 <td className="dir">{f.valor ? brl(f.valor) : "sem valor lido"}</td></tr>))}</tbody>
           </table>)}
       </section>
-      <p className="fy-nota">Tudo sai dos contratos do portal. Contratos fechados: contratos assinados cuja vigência escrita no contrato começa no ano, com o valor total lido do contrato (ou o valor alterado no financeiro). Faturamento: pagamentos que entraram no ano, da Greenn e os marcados pela equipe, só de membros com contrato. Previsto: parcelas que vencem no ano nos acompanhamentos ativos, sem as isentas e canceladas. Membros com contrato e sem acompanhamento no financeiro não entram no faturamento nem no previsto.</p>
+      <p className="fy-nota">Tudo sai dos contratos do portal. Contratos fechados: contratos assinados cuja vigência escrita no contrato começa no ano, com o mesmo valor que aparece no financeiro de cada membro (inclui alterações feitas no financeiro e acordos especiais do contrato). Faturamento: pagamentos que entraram no ano, da Greenn e os marcados pela equipe, só de membros com contrato. Previsto: parcelas que vencem no ano nos acompanhamentos ativos, sem as isentas e canceladas. Membros com contrato e sem acompanhamento no financeiro não entram no faturamento nem no previsto.</p>
     </div>
   );
 }

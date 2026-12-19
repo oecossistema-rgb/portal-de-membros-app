@@ -43,15 +43,21 @@ const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalid
 const faltaReceber = (c: { parcelas: Parcela[] }) => c.parcelas.reduce((t, p) => ["paga", "paga_equipe", "isenta", "cancelada"].includes(p.status) ? t : t + Math.max(0, Number(p.valor) - Number(p.alocado)), 0);
 // Uma só conta para todos os números do painel do membro (19/12/2026): pago + em atraso + a vencer = parcelas.
 // "Paga (confirmada pela equipe)" conta como paga pelo valor da parcela, mesmo sem valor recebido registrado.
-// Parcelas "deste contrato" = as que vencem a partir de 45 dias antes da vigência (mesma regra dos pagamentos da Greenn);
-// as anteriores são de contrato antigo e as manuais (patrocínio, permuta…) são cobranças avulsas: nenhuma das duas entra no valor do contrato.
+// Parcelas "deste contrato" = todas, menos as que vencem antes do fim do contrato anterior do membro (quando há um);
+// numa renovação antecipada, o corte é 45 dias antes da vigência nova (mesma regra dos pagamentos da Greenn).
+// As anteriores ao corte são de contrato antigo e as manuais (patrocínio, permuta…) são cobranças avulsas: nenhuma das duas entra no valor do contrato.
 export type Resumo = { total: number; pago: number; equipe: number; atraso: number; nAtraso: number; desde: string | null; aVencer: number; proximo: string | null;
   doContrato: Parcela[]; somaContrato: number; anteriores: number; avulsas: number; foraSoma: number; sobra: number };
 const quitado = (p: Parcela) => p.status === "paga_equipe" ? Number(p.valor) : Math.min(Number(p.valor), Number(p.alocado || 0));
-export const inicioJanela = (vig?: string | null) => { if (!vig) return null; const d = new Date(`${vig.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 45); return d.toISOString().slice(0, 10); };
-export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, vigIni?: string | null): Resumo {
+// 19/12/2026 (caso Matheus Santos): sem contrato anterior, nenhuma parcela fica de fora, mesmo vencendo meses antes da vigência.
+export function corteContrato(vig?: string | null, fimAnterior?: string | null) {
+  if (!vig || !fimAnterior) return null;
+  const d = new Date(`${vig.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 45);
+  const j = d.toISOString().slice(0, 10), f = fimAnterior.slice(0, 10);
+  return f < j ? f : j;
+}
+export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, lim?: string | null): Resumo {
   const fora = (p: Parcela) => p.status === "isenta" || p.status === "cancelada";
-  const lim = inicioJanela(vigIni);
   const r: Resumo = { total: 0, pago: 0, equipe: 0, atraso: 0, nAtraso: 0, desde: null, aVencer: 0, proximo: null, doContrato: [], somaContrato: 0, anteriores: 0, avulsas: 0, foraSoma: 0, sobra: 0 };
   let dinheiro = 0;
   for (const p of c.parcelas) {
@@ -240,7 +246,17 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
     return () => { vivo = false; };
   }, [c.contrato_id]);
   const k = kSeguido ?? c.contrato ?? null;
-  const rs = useMemo(() => resumir(c, hoje, k?.vigencia_inicio), [c, hoje, k?.vigencia_inicio]);
+  // Fim do contrato anterior do membro (o mais recente que começou antes deste): as parcelas antes dele são do contrato antigo.
+  const [fimAnterior, setFimAnterior] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true; setFimAnterior(null);
+    if (!k?.vigencia_inicio) return;
+    supabase.from("contratos").select("vigencia_fim").eq("membro_id", c.membro_id).neq("status", "cancelado").lt("vigencia_inicio", k.vigencia_inicio).not("vigencia_fim", "is", null)
+      .order("vigencia_fim", { ascending: false }).limit(1).then(({ data }) => { if (vivo) setFimAnterior((data?.[0]?.vigencia_fim as string | undefined) || null); });
+    return () => { vivo = false; };
+  }, [c.membro_id, k?.vigencia_inicio]);
+  const corte = corteContrato(k?.vigencia_inicio, fimAnterior);
+  const rs = useMemo(() => resumir(c, hoje, corte), [c, hoje, corte]);
   const [igualando, setIgualando] = useState(false);
   async function igualarAoTotalDasParcelas() {
     if (!vc) return;
@@ -368,8 +384,8 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
     }
     return out;
   }, [c.pagamentos, c.parcelas]);
-  if (alterando && vc) return <div><style>{CSS}</style><AlterarValor c={c} vc={vc} hoje={hoje} aditivo={alterando.aditivo} inicio={inicioJanela(k?.vigencia_inicio)} onVoltar={() => setAlterando(null)} onSalvo={async () => { setAlterando(null); await onMudou(); }} /></div>;
-  if (editando) return <EditorPlano c={c} valorContrato={vc?.valor_atual ?? null} vigIni={k?.vigencia_inicio} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
+  if (alterando && vc) return <div><style>{CSS}</style><AlterarValor c={c} vc={vc} hoje={hoje} aditivo={alterando.aditivo} inicio={corte} onVoltar={() => setAlterando(null)} onSalvo={async () => { setAlterando(null); await onMudou(); }} /></div>;
+  if (editando) return <EditorPlano c={c} valorContrato={vc?.valor_atual ?? null} corte={corte} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
   return (
     <div>
       <style>{CSS}</style>
@@ -556,7 +572,7 @@ function gerar(g: { adesao: string; adesaoN: string; adesaoIni: string; mens: st
   return out;
 }
 
-function EditorPlano({ c, valorContrato, vigIni, onVoltar, onSalvo }: { c: Cob; valorContrato: number | null; vigIni?: string | null; onVoltar: () => void; onSalvo: () => Promise<void> }) {
+function EditorPlano({ c, valorContrato, corte, onVoltar, onSalvo }: { c: Cob; valorContrato: number | null; corte?: string | null; onVoltar: () => void; onSalvo: () => Promise<void> }) {
   const p = c.plano || {};
   const ades = c.parcelas.filter((x) => !x.extra && x.tipo === "adesao"), mens = c.parcelas.filter((x) => !x.extra && x.tipo === "mensalidade");
   const fmt = (n?: number) => (n ? String(n).replace(".", ",") : "");
@@ -577,8 +593,9 @@ function EditorPlano({ c, valorContrato, vigIni, onVoltar, onSalvo }: { c: Cob; 
   const [salvando, setSalvando] = useState(false);
   const total = useMemo(() => linhas.reduce((t, l) => t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0), [linhas]);
   // 19/12/2026: editar as parcelas também atualiza o valor do contrato, para os dois nunca ficarem diferentes.
-  // Conta só as parcelas deste contrato (a partir de 45 dias antes da vigência), sem as isentas e canceladas, como no painel.
-  const lim = inicioJanela(vigIni);
+  // Conta só as parcelas deste contrato (as de contrato anterior ficam fora), sem as isentas e canceladas, como no painel.
+  const lim = corte || null;
+  const deFora = linhas.filter((l) => lim && l.vencimento < lim);
   const foraDaConta = new Set(c.parcelas.filter((x) => !x.extra && (x.status === "isenta" || x.status === "cancelada")).map((x) => x.vencimento));
   const somaContrato = useMemo(() => Math.round(linhas.reduce((t, l) => (lim && l.vencimento < lim) || foraDaConta.has(l.vencimento) ? t : t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0) * 100) / 100, [linhas, lim]); // eslint-disable-line react-hooks/exhaustive-deps
   const muda_valor = valorContrato != null && linhas.length > 0 && Math.abs(somaContrato - valorContrato) > 0.5;
@@ -671,7 +688,7 @@ function EditorPlano({ c, valorContrato, vigIni, onVoltar, onSalvo }: { c: Cob; 
         <label style={ui.label}>Observação (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60, padding: "10px 12px" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: R$ 10.000 em permuta de brindes; mensalidade começa em janeiro." /></label>
         {muda_valor && <label style={{ ...ui.aviso, textAlign: "left", margin: 0, display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer", borderColor: "var(--warning)" }}>
           <input type="checkbox" checked={atualizarValor} onChange={(e) => setAtualizarValor(e.target.checked)} style={{ marginTop: 3 }} />
-          <span style={{ color: "var(--p-text)" }}>Atualizar também o valor do contrato de {brl(valorContrato)} para <b>{brl(somaContrato)}</b>, a soma das parcelas deste contrato. Fica no histórico de alterações e vale na Visão do ano.
+          <span style={{ color: "var(--p-text)" }}>Atualizar também o valor do contrato de {brl(valorContrato)} para <b>{brl(somaContrato)}</b>, a soma das parcelas deste contrato.{deFora.length > 0 && ` Ficam fora ${deFora.length} parcela(s) antes de ${dt(lim)}, do contrato anterior.`} Fica no histórico de alterações e vale na Visão do ano.
             {!atualizarValor && <span className="fa-nota" style={{ display: "block", marginTop: 4 }}>Sem isso, o painel vai mostrar que parcelas e valor do contrato não batem.</span>}</span>
         </label>}
         {msg && <div style={ui.erro}>{msg}</div>}

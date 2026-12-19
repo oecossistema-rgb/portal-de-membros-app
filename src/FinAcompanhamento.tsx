@@ -86,6 +86,48 @@ export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, 
   r.sobra = Math.max(0, Math.round((Number(c.pago || 0) - dinheiro) * 100) / 100);
   return r;
 }
+// Revisão geral (19/12/2026): os cartões do topo, a lista de cada cartão e a linha de cada membro saem desta conta,
+// feita sobre as mesmas parcelas e pagamentos do painel do membro. Assim, qualquer mudança (Greenn, lançamento à mão,
+// parcela editada, isenção, valor alterado) muda tudo junto. Recebido conta também os acompanhamentos encerrados
+// (o dinheiro entrou), menos os anulados. A receber, falta e atraso contam só os ativos.
+type TotMes = { aReceber: number; falta: number; atraso: number; aberto: number; recebido: number; liquido: number; semLiquido: number; previsao: { mes: string; valor: number }[] };
+const FORA_MES = ["isenta", "cancelada"];
+function totaisMes(cobs: Cob[], mes: string, hoje: string, anulados: Set<string>): TotMes {
+  const fim = somaMes(mes, 1);
+  const noMes = (iso: string) => iso >= mes && iso < fim;
+  const t: TotMes = { aReceber: 0, falta: 0, atraso: 0, aberto: 0, recebido: 0, liquido: 0, semLiquido: 0, previsao: [] };
+  const ativos = cobs.filter((c) => !c.encerrada_em);
+  for (const c of ativos) {
+    for (const p of c.parcelas) {
+      if (noMes(p.vencimento) && !FORA_MES.includes(p.ajuste || "")) t.aReceber += Number(p.valor);
+      t.falta += faltaNoMes(p, mes);
+    }
+    t.atraso += resumir(c, hoje).atraso;
+    t.aberto += faltaReceber(c);
+  }
+  for (const c of cobs) {
+    if (anulados.has(c.id)) continue;
+    for (const g of c.pagamentos) {
+      if (!noMes(g.data)) continue;
+      t.recebido += Number(g.valor);
+      const l = liq(g); if (l == null) t.semLiquido++; else t.liquido += l;
+    }
+  }
+  for (let i = 1; i <= 3; i++) {
+    const m = somaMes(hoje.slice(0, 8) + "01", i);
+    const v = ativos.reduce((s2, c) => s2 + c.parcelas.reduce((u, p) => u + faltaNoMes(p, m), 0), 0);
+    if (v > 0.009) t.previsao.push({ mes: m, valor: v });
+  }
+  return t;
+}
+// Linha do membro na lista: mesmas contas do painel dele.
+function linhaMembro(c: Cob, mes: string, hoje: string) {
+  const r = resumir(c, hoje), fim = somaMes(mes, 1);
+  const doMes = c.parcelas.filter((p) => p.vencimento >= mes && p.vencimento < fim && !FORA_MES.includes(p.ajuste || ""));
+  const valorMes = doMes.reduce((t, p) => t + Number(p.valor), 0);
+  const pagoMes = doMes.reduce((t, p) => t + quitado(p), 0);
+  return { r, valorMes, pagoMes };
+}
 const hojeBA = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
 
 export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
@@ -176,7 +218,7 @@ export default function FinAcompanhamento() {
   const aberto = abertoId ? d.cobrancas.find((c) => c.id === abertoId) : null;
   const anulacaoDe = (id: string) => anul.find((a) => a.cobranca_id === id) || null;
   if (aberto) return <Detalhe c={aberto} anulacao={anulacaoDe(aberto.id)} podeEditar={podeEditar} hoje={d.hoje} onVoltar={() => setAbertoId(null)} onMudou={() => carregar()} />;
-  if (kpi) return <KpiLista d={d} kpi={kpi} mes={mes} onVoltar={() => setKpi(null)} onAbrir={(id) => setAbertoId(id)} />;
+  if (kpi) return <KpiLista d={d} kpi={kpi} mes={mes} anulados={new Set(anul.map((a) => a.cobranca_id).filter(Boolean) as string[])} onVoltar={() => setKpi(null)} onAbrir={(id) => setAbertoId(id)} />;
   if (adicionando) return <Adicionar ja={d.cobrancas.filter((c) => !c.encerrada_em).map((c) => c.membro_id)} onVoltar={() => setAdicionando(false)} onCriado={async (id) => { setAdicionando(false); await carregar(); setAbertoId(id); }} />;
 
   const ativos = d.cobrancas.filter((c) => !c.encerrada_em);
@@ -184,7 +226,9 @@ export default function FinAcompanhamento() {
   const cont = (g: string) => d.cobrancas.filter((c) => grupo(c) === g).length;
   const vis = d.cobrancas.filter((c) => (aba === "todos" ? !c.encerrada_em : grupo(c) === aba) && (!sitF || c.situacao === sitF) && (!busca.trim() || `${c.nome} ${c.empresa || ""}`.toLowerCase().includes(busca.trim().toLowerCase())))
     .sort((a, b) => b.em_atraso - a.em_atraso || (a.proximo || "9").localeCompare(b.proximo || "9"));
-  const falta = ativos.reduce((t, c) => t + c.parcelas.reduce((u, p) => u + faltaNoMes(p, mes), 0), 0);
+  const anulados = new Set(anul.map((a) => a.cobranca_id).filter(Boolean) as string[]);
+  const tot = totaisMes(d.cobrancas, mes, d.hoje, anulados);
+  const falta = tot.falta;
 
   return (
     <div>
@@ -198,14 +242,14 @@ export default function FinAcompanhamento() {
         {mes.slice(0, 7) !== d.hoje.slice(0, 7) && <button style={ui.botaoGhost} onClick={() => setMes(d.hoje.slice(0, 8) + "01")}>Mês atual</button>}
       </div>
       <div className="fa-kpis">
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span><span>total a receber (todos os meses): {brl(ativos.reduce((t, c) => t + faltaReceber(c), 0))}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>{d.resumo.recebido_liquido != null ? `líquido ${brl(d.resumo.recebido_liquido)}${d.resumo.recebido_sem_liquido ? "*" : ""} (descontada a taxa da Greenn)` : `pagamentos que entraram em ${MESES[Number(mes.slice(5, 7)) - 1]}`}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round(((d.resumo.a_receber - falta) / d.resumo.a_receber) * 100)}% das parcelas do mês pagas` : "—"}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(tot.aReceber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span><span>total em aberto (todos os meses): {brl(tot.aberto)}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(tot.recebido)}</b><span>líquido {brl(tot.liquido)}{tot.semLiquido ? "*" : ""} (descontadas as taxas)</span><span>todo dinheiro que entrou, de qualquer parcela</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{tot.aReceber ? `${Math.round(((tot.aReceber - falta) / tot.aReceber) * 100)}% das parcelas do mês pagas` : "—"}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: tot.atraso ? "var(--danger)" : undefined }}>{brl(tot.atraso)}</b>
           <span>parcelas vencidas sem pagamento</span></div>
       </div>
       <p className="fa-nota" style={{ margin: "0 0 8px" }}>Pagamentos da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
-      {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
+      {tot.previsao.length > 0 && <div className="fa-prev">Falta receber nos próximos meses: {tot.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
       <Abas itens={[["agente", "Agente"], ["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ...(cont("anulados") ? [["anulados", "Anulados", cont("anulados")] as const] : []), ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
       {aba === "agente" ? <AgentePainel podeEditar={podeEditar} onAbrirMembro={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid && !x.encerrada_em) || d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); else window.location.hash = "#admin/contratos"; }} />
         : aba === "contrato" ? <ContratoGreenn onAbrir={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); }} /> : aba === "vinculo" ? <Vinculos pend={pend} podeEditar={podeEditar} onMudou={() => carregar()} /> : <>
@@ -214,17 +258,17 @@ export default function FinAcompanhamento() {
           <option value="">Todas as situações</option>{(["em_dia", "a_vencer", "vencido", "inadimplente", "quitado", "sem_plano", "encerrada"] as Sit[]).map((k) => <option key={k} value={k}>{SIT[k].t}</option>)}
         </select></div>
       <div className="dl" style={{ ["--dl-cols" as string]: "minmax(0,1fr) 170px 170px 120px 130px 130px" }}>
-        <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>A receber</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
-        {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
+        <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>A vencer</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
+        {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => { const lm = linhaMembro(c, mes, d.hoje); return (
           <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => setAbertoId(c.id)} onKeyDown={(e) => { if (e.key === "Enter") setAbertoId(c.id); }}>
-            <div className="dl-c1"><div className="dl-nome">{c.nome}</div>{anulacaoDe(c.id) && <div className="dl-meta">Anulado: {textoMotivo(anulacaoDe(c.id) as Anulacao)}</div>}<div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(resumir(c, d.hoje).pago)} de {brl(c.total_plano)} · a receber {brl(faltaReceber(c))}</div>
+            <div className="dl-c1"><div className="dl-nome">{c.nome}</div>{anulacaoDe(c.id) && <div className="dl-meta">Anulado: {textoMotivo(anulacaoDe(c.id) as Anulacao)}</div>}<div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(lm.r.pago)} de {brl(lm.r.total)} · falta {brl(lm.r.atraso + lm.r.aVencer)}</div>
               {!!c.greenn_aberto?.length && <div className="dl-meta" style={{ color: "var(--warning-text, var(--warning))" }}>Greenn: {textoAberto(c.greenn_aberto[0])}</div>}</div>
             <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
-            <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
+            <span className="dl-txt dl-sec fa-num">{lm.valorMes ? `${brl(lm.pagoMes)} de ${brl(lm.valorMes)}` : "nada no mês"}</span>
             <span className="dl-txt dl-sec">{dt(c.proximo)}</span>
-            <span className="dl-txt dl-sec dl-dir fa-num">{faltaReceber(c) ? brl(faltaReceber(c)) : "—"}</span>
-            <span className={`dl-txt dl-sec dl-dir${c.em_atraso ? " fa-atraso" : ""}`}>{c.em_atraso ? brl(c.em_atraso) : "—"}</span>
-          </div>))}
+            <span className="dl-txt dl-sec dl-dir fa-num">{lm.r.aVencer ? brl(lm.r.aVencer) : "—"}</span>
+            <span className={`dl-txt dl-sec dl-dir${lm.r.atraso ? " fa-atraso" : ""}`}>{lm.r.atraso ? brl(lm.r.atraso) : "—"}</span>
+          </div>); })}
       </div>
       </>}
       <p className="fa-nota">Os pagamentos chegam de dois jeitos. Os da Greenn entram sozinhos, todo dia às 6h, e quitam a parcela do mês quando o valor bate. Os feitos por Pix, transferência, dinheiro ou outra forma são lançados à mão em "Registrar pagamento", dentro do membro, e quitam a parcela escolhida. Nada daqui é enviado ao membro.</p>
@@ -842,7 +886,7 @@ function Vinculos({ pend, podeEditar, onMudou }: { pend: Pend | null; podeEditar
   );
 }
 
-function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes: string; onVoltar: () => void; onAbrir: (id: string) => void }) {
+function KpiLista({ d, kpi, mes, anulados, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes: string; anulados: Set<string>; onVoltar: () => void; onAbrir: (id: string) => void }) {
   const [st, setSt] = useState<StP | "">("");
   const fim = somaMes(mes, 1);
   const noMes = (iso: string) => iso >= mes && iso < fim;
@@ -852,7 +896,7 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
   const ajuda = { receber: "Todas as parcelas que vencem no mês, pagas ou não.", recebido: "Todos os pagamentos que entraram no mês, da Greenn e lançados à mão (Pix, transferência, dinheiro...), de qualquer parcela: também os de meses anteriores e os adiantados. Por isso não é a conta de A receber menos Falta receber.", falta: "Parcelas que vencem no mês e ainda não foram pagas por completo. Parcela marcada pela equipe (paga, isenta ou cancelada) não entra.", atraso: "Parcelas vencidas antes de hoje que não foram pagas por completo, de qualquer mês." }[kpi];
   type L = { cid: string; nome: string; data: string; valor: number; pago: number; status: StP | null; info: string };
   const linhas: L[] = kpi === "recebido"
-    ? ativos.flatMap((c) => c.pagamentos.filter((p) => noMes(p.data)).map((p) => ({ cid: c.id, nome: c.nome, data: p.data, valor: p.valor, pago: p.valor, status: null,
+    ? d.cobrancas.filter((c) => !anulados.has(c.id)).flatMap((c) => c.pagamentos.filter((p) => noMes(p.data)).map((p) => ({ cid: c.id, nome: c.nome, data: p.data, valor: p.valor, pago: p.valor, status: null,
         info: p.manual ? `Lançado à mão · ${nomeForma(p.forma)}` : `Greenn${p.forma.includes("·") ? ` · ${METODO[p.forma.split("·")[1].trim()] || p.forma.split("·")[1].trim()}` : ""}` })))
     : ativos.flatMap((c) => c.parcelas.filter((p) => (kpi === "receber" ? !["isenta", "cancelada"].includes(p.ajuste || "") : !p.ajuste) && (kpi === "atraso" ? p.vencimento < d.hoje && p.valor - p.alocado > 0.009
         : noMes(p.vencimento) && (kpi === "receber" || p.valor - p.alocado > 0.009))).map((p) => ({ cid: c.id, nome: c.nome, data: p.vencimento, valor: kpi === "receber" ? p.valor : p.valor - p.alocado, pago: p.alocado, status: p.status,

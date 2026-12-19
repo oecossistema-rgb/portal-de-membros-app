@@ -127,8 +127,16 @@ export default function FinAno() {
     let recebido = 0, liquido = 0, pags = 0;
     for (const c of comContrato) for (const p of c.pagamentos) {
       if (p.ref.startsWith("extra:") || !p.data.startsWith(y)) continue;
-      recebido += n(p.valor); liquido += p.liquido == null ? n(p.valor) : n(p.liquido); pags++;
+      recebido += n(p.valor); liquido += p.liquido != null ? n(p.liquido) : p.manual ? n(p.valor) : 0; pags++; // líquido: mesma regra do "Recebido no mês"
       meses[mes(p.data)].recebido += n(p.valor);
+    }
+    // Revisão geral (19/12/2026): o que entrou no ano fora dos contratos (patrocínios, vendas avulsas, membro sem contrato no portal).
+    // Faturamento dos contratos + fora dos contratos = soma do "Recebido no mês" de cada mês no financeiro.
+    let foraContrato = 0;
+    for (const c of d.cobs) {
+      if (cAnulado.has(c.id)) continue;
+      const temK = !!(c.contrato_id || c.contrato);
+      for (const p of c.pagamentos) if (p.data.startsWith(y) && (p.ref.startsWith("extra:") || !temK)) foraContrato += n(p.valor);
     }
     // 3) Previsto pelas parcelas que vencem no ano
     // 4) Isento (19/12/2026): parcelas que vencem no ano e foram marcadas como isentas (ex.: depois de um cancelamento). Não são cobradas.
@@ -147,7 +155,7 @@ export default function FinAno() {
       .filter((x) => x.a.tipo === "contrato" ? (x.k?.vigencia_inicio || x.a.criado_em).startsWith(y) : true);
     return { anulados, fechados, total: fechados.reduce((t, f) => t + f.valor, 0), renov: fechados.filter((f) => f.k.origem === "renovacao" || f.k.renovacao_de).length,
       pendentes, pendTotal: pendentes.reduce((t, k) => t + valorContrato(k, d.alterado[k.id]), 0),
-      semVigencia, substituidos, recebido, liquido, pags, previsto, aberto, nPar, meses, isento, nIsento };
+      semVigencia, substituidos, recebido, liquido, pags, foraContrato, previsto, aberto, nPar, meses, isento, nIsento };
   }, [d, ano]);
 
   if (erro) return <div style={ui.erro}>{erro}</div>;
@@ -184,7 +192,7 @@ export default function FinAno() {
           {r.substituidos.map((x) => <span key={x.k.id}>{d.nomes[x.k.membro_id]?.nome?.split(" ")[0]}: contrato de {dt(x.k.vigencia_inicio)} trocado pela renovação de {dt(x.por.vigencia_inicio)}, conta só a renovação</span>)}
           {r.semVigencia > 0 && <span>{r.semVigencia} assinado(s) sem vigência no contrato não entram</span>}</div>
         <div className="fy-kpi"><small>Faturamento {futuro ? "recebido até agora" : passou ? "recebido" : "recebido até hoje"} em {ano}</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(r.recebido)}</b>
-          <span>{r.pags} pagamento(s) · líquido {brl(r.liquido)} (descontada a taxa da Greenn)</span></div>
+          <span>{r.pags} pagamento(s) · líquido {brl(r.liquido)} (descontadas as taxas)</span>{r.foraContrato > 0.009 && <span>fora dos contratos (patrocínios, avulsos): mais {brl(r.foraContrato)}</span>}</div>
         <div className="fy-kpi"><small>Recebimento previsto em {ano}</small><b>{brl(r.previsto)}</b>
           <span>{r.nPar} parcela(s) que vencem no ano</span><span>ainda a receber: {brl(r.aberto)}</span>{r.nIsento > 0 && <span>isento: {brl(r.isento)} em {r.nIsento} parcela(s), fora do previsto</span>}</div>
       </div>

@@ -18,7 +18,7 @@ type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidad
   condicao_especial?: { existe?: boolean; nome?: string; clausula?: string; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; valor_avista?: number } | null } | null;
 type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
   encerrada_em: string | null; obs: string | null; situacao: Sit; dias_atraso: number; proximo: string | null; total_plano: number; pago: number; em_atraso: number;
-  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[]; contrato?: { status: string; vigencia_inicio: string | null; vigencia_fim?: string | null; assinado_em: string | null; plano: Plano } | null; condicao?: "padrao" | "especial" | null };
+  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[]; contrato?: { id?: string; status: string; vigencia_inicio: string | null; vigencia_fim?: string | null; assinado_em: string | null; plano: Plano; vigencia_manual?: boolean } | null; condicao?: "padrao" | "especial" | null };
 type Aberto = { tipo: "recusado" | "aguardando"; metodo: string | null; oferta: string | null; desde: string; ultima: string; tentativas: number };
 type Pend = { sem_membro: { id: number; oferta: string | null; valor: number; pago_em: string; metodo: string | null }[]; sem_dados: { id: string; nome: string; abertas: number }[];
   ligadas_manual: { id: number; oferta: string | null; valor: number; pago_em: string; membro: string | null; nao_membro: boolean }[] };
@@ -235,16 +235,21 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
   useEffect(() => { let vivo = true; carregarValorContrato(c).then((r) => vivo && setVc(r)).catch(() => {}); return () => { vivo = false; }; }, [c]);
   // 19/12/2026: o painel mostra o contrato que o acompanhamento segue (o mesmo de onde vem o valor), não o último do membro.
   const [kSeguido, setKSeguido] = useState<Cob["contrato"] | undefined>(undefined);
+  const [recarregarK, setRecarregarK] = useState(0);
   useEffect(() => {
     let vivo = true;
-    if (!c.contrato_id) { setKSeguido(undefined); return; }
-    supabase.from("contratos").select("status, vigencia_inicio, vigencia_fim, assinado_em, plano_pagamento").eq("id", c.contrato_id).maybeSingle().then(({ data }) => {
-      if (!vivo || !data) return;
-      const pp = data.plano_pagamento as Record<string, unknown> | null;
-      setKSeguido({ status: data.status, vigencia_inicio: data.vigencia_inicio, vigencia_fim: data.vigencia_fim, assinado_em: data.assinado_em, plano: pp && !("sem_leitura" in pp) ? (pp as Plano) : null });
+    // Sem contrato ligado ao acompanhamento: o mesmo que o banco usa para o valor (assinado primeiro, vigência mais recente).
+    const q = supabase.from("contratos").select("*").neq("status", "cancelado");
+    const sel = c.contrato_id ? q.eq("id", c.contrato_id) : q.eq("membro_id", c.membro_id);
+    sel.limit(30).then(({ data }) => {
+      if (!vivo || !data?.length) return;
+      const d = (data as Record<string, unknown>[]).sort((a, b) => Number(b.status === "assinado") - Number(a.status === "assinado") || String(b.vigencia_inicio || "").localeCompare(String(a.vigencia_inicio || "")))[0];
+      const pp = d.plano_pagamento as Record<string, unknown> | null;
+      setKSeguido({ id: d.id as string, status: d.status as string, vigencia_inicio: d.vigencia_inicio as string | null, vigencia_fim: d.vigencia_fim as string | null, assinado_em: d.assinado_em as string | null,
+        plano: pp && !("sem_leitura" in pp) ? (pp as Plano) : null, vigencia_manual: d.vigencia_manual === true });
     });
     return () => { vivo = false; };
-  }, [c.contrato_id]);
+  }, [c.contrato_id, c.membro_id, recarregarK]);
   const k = kSeguido ?? c.contrato ?? null;
   // Fim do contrato anterior do membro (o mais recente que começou antes deste): as parcelas antes dele são do contrato antigo.
   const [fimAnterior, setFimAnterior] = useState<string | null>(null);
@@ -408,7 +413,7 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
         {anulando && <JanelaAnular tipo="acompanhamento" id={c.id} titulo={`Anular o acompanhamento de ${c.nome}?`}
           texto="Use para duplicado, acompanhamento que não faz sentido ou membro que desistiu. Ele sai de todos os totais do financeiro, inclusive da Visão do ano. As parcelas e os pagamentos continuam guardados."
           onFechar={() => setAnulando(false)} onFeito={async () => { setAnulando(false); await onMudou(); }} />}
-        <BlocoContrato c={c} k={k} rs={rs} vc={vc} />
+        <BlocoContrato c={c} k={k} rs={rs} vc={vc} podeEditar={podeEditar && !c.encerrada_em} onVigencia={async () => { setRecarregarK((n) => n + 1); await onMudou(); }} />
         {vc && rs.doContrato.length > 0 && Math.abs(rs.somaContrato - vc.valor_atual) > 0.5 && !c.encerrada_em && (
           <div style={{ ...ui.aviso, textAlign: "left", margin: 0, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", borderColor: "var(--warning)" }}>
             <span style={{ flex: "1 1 320px", color: "var(--p-text)" }}>As parcelas deste contrato somam <b>{brl(rs.somaContrato)}</b> e o valor do contrato está em <b>{vc.valor_atual ? brl(vc.valor_atual) : "branco"}</b>{vc.valor_atual ? ` (diferença de ${brl(Math.abs(rs.somaContrato - vc.valor_atual))})` : ""}. Os dois precisam bater para os totais do financeiro e da Visão do ano ficarem iguais.</span>
@@ -848,7 +853,57 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
 }
 
 const dtc = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
-function BlocoContrato({ c, k, rs, vc }: { c: Cob; k: Cob["contrato"] | null; rs: Resumo; vc?: ValorContrato | null }) {
+type Contrato = NonNullable<Cob["contrato"]>;
+const mais12 = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(y + 1, m - 1, 1)); const ult = new Date(Date.UTC(y + 1, m, 0)).getUTCDate(); x.setUTCDate(Math.min(d, ult)); return x.toISOString().slice(0, 10); };
+// Editar a vigência do contrato à mão (19/12/2026). Fica no histórico e o banco deixa de recalcular pela cláusula.
+function EditarVigencia({ k, rs, onFechar, onSalvo }: { k: Contrato & { id: string }; rs: Resumo; onFechar: () => void; onSalvo: () => Promise<void> }) {
+  const prim = [...rs.doContrato].sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0]?.vencimento || null;
+  const [ini, setIni] = useState(k.vigencia_inicio || prim || "");
+  const [fim, setFim] = useState(k.vigencia_fim || (k.vigencia_inicio ? mais12(k.vigencia_inicio) : ""));
+  const [motivo, setMotivo] = useState("");
+  const [msg, setMsg] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function salvar() {
+    if (!ini || !fim || fim <= ini) return setMsg("Confira as datas: o fim precisa ser depois do início.");
+    if (motivo.trim().length < 3) return setMsg("Informe o motivo.");
+    if (!(await confirmar(`Mudar a vigência para ${dt(ini)} a ${dt(fim)}?\n\nA Visão do ano passa a contar o contrato em ${ini.slice(0, 4)}. A mudança fica no histórico.`, { ok: "Mudar vigência" }))) return;
+    setSalvando(true); setMsg("");
+    const { data, error } = await supabase.rpc("financeiro_alterar_vigencia", { p_contrato: k.id, p_inicio: ini, p_fim: fim, p_motivo: motivo.trim() });
+    setSalvando(false);
+    if (error) return setMsg("Esta parte ainda não foi publicada: falta a mudança no banco. Nada foi alterado.");
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) return setMsg(r?.erro || "Não foi possível salvar.");
+    await onSalvo();
+  }
+  const inp = { ...ui.input, minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 10px", width: "auto" };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 8, background: "var(--p-card2)" }}>
+      <b style={{ fontSize: 14 }}>Editar a vigência do contrato</b>
+      <div className="fa-linha" style={{ alignItems: "flex-end" }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4 }}><small className="fa-nota">Início</small><input type="date" style={inp} value={ini} onChange={(e) => { setIni(e.target.value); if (e.target.value) setFim(mais12(e.target.value)); }} /></label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4 }}><small className="fa-nota">Fim</small><input type="date" style={inp} value={fim} onChange={(e) => setFim(e.target.value)} /></label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}><small className="fa-nota">Motivo</small><input style={{ ...inp, width: "100%" }} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: renovação começou em maio, pelas parcelas" /></label>
+      </div>
+      {prim && prim !== ini && <div className="fa-linha"><button style={ui.botaoLinha} onClick={() => { setIni(prim); setFim(mais12(prim)); }}>Usar a 1ª parcela: {dt(prim)} a {dt(mais12(prim))}</button></div>}
+      {msg && <div style={{ ...ui.erro, margin: 0 }}>{msg}</div>}
+      <div className="fa-linha" style={{ justifyContent: "flex-end" }}>
+        <button style={ui.botaoGhost} onClick={onFechar} disabled={salvando}>Cancelar</button>
+        <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar vigência"}</button>
+      </div>
+      <p className="fa-nota">Ao mudar o início, o fim vai para 12 meses depois; dá para ajustar. O texto do contrato não muda.</p>
+    </div>
+  );
+}
+type HistVig = { id: string; inicio_anterior: string | null; fim_anterior: string | null; inicio_novo: string; fim_novo: string; motivo: string; criado_em: string; criado_por: string | null };
+function HistoricoVigencia({ contratoId, versao }: { contratoId: string; versao: string }) {
+  const [h, setH] = useState<HistVig[]>([]);
+  useEffect(() => { let vivo = true; supabase.rpc("financeiro_vigencia_historico", { p_contrato: contratoId }).then(({ data, error }) => { if (vivo && !error && Array.isArray(data)) setH(data as HistVig[]); }); return () => { vivo = false; }; }, [contratoId, versao]);
+  if (!h.length) return null;
+  return <p className="fa-nota">{h.map((x) => `Vigência alterada em ${dt(x.criado_em)}${x.criado_por ? ` por ${x.criado_por}` : ""}: de ${dt(x.inicio_anterior)}–${dt(x.fim_anterior)} para ${dt(x.inicio_novo)}–${dt(x.fim_novo)} (${x.motivo})`).join(" · ")}</p>;
+}
+
+function BlocoContrato({ c, k, rs, vc, podeEditar, onVigencia }: { c: Cob; k: Cob["contrato"] | null; rs: Resumo; vc?: ValorContrato | null; podeEditar: boolean; onVigencia: () => Promise<void> }) {
+  const [editVig, setEditVig] = useState(false);
   // 19/12/2026: uma só fonte. O valor do contrato é o do financeiro (alteração > condição negociada > total lido), o mesmo da Visão do ano.
   // Adesão e mensalidades saem das parcelas deste contrato (o que está sendo cobrado). O que a IA leu do contrato aparece só como referência, quando difere.
   const pc = k?.plano || null; const esp = pc?.condicao_especial?.existe ? pc.condicao_especial : null;
@@ -873,8 +928,11 @@ function BlocoContrato({ c, k, rs, vc }: { c: Cob; k: Cob["contrato"] | null; rs
       <div className="fa-kpi"><small>Valor do contrato</small><b>{valor ? brl(valor) : "—"}</b>{h && <span>alterado em {dtc(h.criado_em)} · era {brl(h.valor_anterior)}</span>}</div>
       <div className="fa-kpi"><small>Adesão{ades.length > 1 ? ` · ${ades.length}x` : ""}</small><b>{adesao ? brl(adesao) : "—"}</b></div>
       <div className="fa-kpi"><small>Mensalidade{nMens ? ` · ${nMens}x` : ""}</small><b>{vMens ? brl(vMens) : "—"}</b>{outras.length > 0 && <span>{outras.map((p) => `1 de ${brl(p.valor)}${p.obs ? ` (${p.obs.split(/[,.;]/)[0].trim().toLowerCase()})` : ""}`).join(" · ")}</span>}</div>
-      <div className="fa-kpi"><small>Vigência</small><b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}</span>}</div>
+      <div className="fa-kpi"><small style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>Vigência{podeEditar && k?.id && !editVig && <button style={{ ...ui.botaoLinha, fontSize: 12, padding: 0, minHeight: 0, height: "auto" }} onClick={() => setEditVig(true)}>Editar</button>}</small>
+        <b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}{k?.vigencia_manual ? " · ajustada à mão" : ""}</span>}</div>
     </div>
+    {editVig && k?.id && <EditarVigencia k={k as Contrato & { id: string }} rs={rs} onFechar={() => setEditVig(false)} onSalvo={async () => { setEditVig(false); await onVigencia(); }} />}
+    {k?.id && <HistoricoVigencia contratoId={k.id} versao={`${k.vigencia_inicio}|${k.vigencia_fim}`} />}
     {difereDoLido && <p className="fa-nota">Escrito no contrato{esp?.clausula ? ` (cláusula ${esp.clausula})` : ""}: {[lido.adesao ? `adesão ${brl(lido.adesao)}` : "", lido.mens ? `${lido.n}x ${brl(lido.mens)}` : ""].filter(Boolean).join(" + ")}{lido.adesao || lido.mens ? " = " : ""}{brl(lido.total)}. {c.parcelas.length ? "O painel segue as parcelas e o valor do financeiro." : ""}</p>}
   </>);
 }

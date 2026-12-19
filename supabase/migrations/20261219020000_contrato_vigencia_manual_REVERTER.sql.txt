@@ -1,0 +1,6 @@
+-- Reverter a vigência manual (as datas já gravadas nos contratos ficam como estão; o histórico some).
+drop function if exists public.financeiro_vigencia_historico(uuid);
+drop function if exists public.financeiro_alterar_vigencia(uuid, date, date, text);
+drop table if exists public.contrato_vigencia_alteracoes;
+-- Recriar private.contrato_vigencia sem a primeira linha ("if tg_op = 'UPDATE' and new.vigencia_manual then return new; end if;").
+alter table public.contratos drop column if exists vigencia_manual;

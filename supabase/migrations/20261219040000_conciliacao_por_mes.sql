@@ -1,15 +1,38 @@
+-- Recebimentos lançados à mão (19/12/2026): pagamento não vem só da Greenn. Pix, transferência, dinheiro e outras formas
+-- são lançados pela equipe, com forma, data, valor e, se quiser, a parcela que o pagamento quita.
+alter table public.cobranca_recebimentos add column if not exists vencimento date;
+alter table public.cobranca_recebimentos drop constraint if exists cobranca_recebimentos_forma_check;
+alter table public.cobranca_recebimentos add constraint cobranca_recebimentos_forma_check
+  check (forma in ('pix', 'boleto', 'transferencia', 'cartao', 'permuta', 'dinheiro', 'outro'));
+drop function if exists public.financeiro_receber(uuid, date, numeric, text, text, numeric);
+create function public.financeiro_receber(p_cobranca uuid, p_data date, p_valor numeric, p_forma text, p_obs text default null, p_taxa numeric default 0, p_vencimento date default null)
+returns jsonb language plpgsql security definer set search_path to '' as $function$
+begin
+  if not private.pode('financeiro', 'editar') then return jsonb_build_object('erro', 'Sem permissão.'); end if;
+  if p_valor is null or p_valor <= 0 or p_valor > 500000 then return jsonb_build_object('erro', 'Valor inválido.'); end if;
+  if coalesce(p_taxa, 0) < 0 or coalesce(p_taxa, 0) >= p_valor then return jsonb_build_object('erro', 'Taxa inválida.'); end if;
+  if p_data is null or p_data > (now() at time zone 'America/Bahia')::date + 1 then return jsonb_build_object('erro', 'Data inválida.'); end if;
+  if p_vencimento is not null and not exists (select 1 from public.cobranca_parcelas where cobranca_id = p_cobranca and vencimento = p_vencimento) then
+    return jsonb_build_object('erro', 'Parcela não encontrada.'); end if;
+  insert into public.cobranca_recebimentos (cobranca_id, data, valor, forma, obs, registrado_por, taxa, vencimento)
+  values (p_cobranca, p_data, round(p_valor, 2), p_forma, nullif(left(trim(coalesce(p_obs, '')), 200), ''), private.meu_membro_id(), round(coalesce(p_taxa, 0), 2), p_vencimento);
+  return jsonb_build_object('ok', true);
+end; $function$;
+revoke execute on function public.financeiro_receber(uuid, date, numeric, text, text, numeric, date) from public, anon;
+grant execute on function public.financeiro_receber(uuid, date, numeric, text, text, numeric, date) to authenticated;
+
 -- Financeiro · conciliação pela parcela do mês (19/12/2026, regra do usuário).
 -- 1) Pagamento da Greenn só baixa a parcela do mesmo mês, e só com valor compatível (bruto até 5% de diferença, mínimo R$ 1).
 --    Pago com atraso ou adiantado: vale a parcela em aberto mais próxima entre 35 dias antes e 10 dias depois do pagamento.
 -- 2) Parcela marcada pela equipe (paga, isenta ou cancelada) nunca recebe pagamento da Greenn.
 -- 3) Nada é empurrado para frente: pagamento da Greenn que não casa fica "sem parcela", para a equipe decidir.
--- 4) Recebimento registrado pela equipe (valor) continua baixando da parcela em aberto mais antiga.
+-- 4) Recebimento lançado à mão (Pix, transferência, dinheiro...) quita a parcela escolhida; sem parcela escolhida, a mais antiga em aberto.
 -- 5) Vale para pagamentos a partir de p_desde (de 19/12/2026 para frente; o André Cardoso desde sempre). Os anteriores seguem a regra antiga
 --    (da parcela mais antiga para a mais nova), para o passado dos outros membros não mudar.
 create or replace function private.conciliacao(p_cobranca uuid, p_desde date)
 returns table(tipo text, parcela_id uuid, ref text, valor numeric, data date)
 language plpgsql stable security definer set search_path = '' as $$
-declare ids uuid[]; vs date[]; vals numeric[]; aloc numeric[]; pagem date[]; refs text[]; n int; g record; i int; best int; u numeric; resto numeric;
+declare ids uuid[]; vs date[]; vals numeric[]; aloc numeric[]; pagem date[]; refs text[]; n int; g record; i int; best int; u numeric; resto numeric; tv date;
 begin
   select array_agg(p.id order by p.vencimento, p.numero), array_agg(p.vencimento order by p.vencimento, p.numero), array_agg(p.valor order by p.vencimento, p.numero)
     into ids, vs, vals
@@ -50,6 +73,15 @@ begin
   end loop;
   for g in select x.* from private.cobranca_pagamentos(p_cobranca) x where x.manual and x.data >= p_desde order by x.data, x.ref loop
     resto := g.valor;
+    tv := (select r.vencimento from public.cobranca_recebimentos r where 'rec:' || r.id::text = g.ref);
+    if tv is not null then
+      for i in 1..n loop
+        if vs[i] = tv and aloc[i] < vals[i] - 0.009 and resto > 0.009 then
+          u := least(vals[i] - aloc[i], resto); aloc[i] := aloc[i] + u; resto := resto - u; refs[i] := g.ref;
+          if aloc[i] >= vals[i] - 0.01 then pagem[i] := g.data; end if;
+        end if;
+      end loop;
+    end if;
     for i in 1..n loop
       exit when resto <= 0.009;
       if aloc[i] < vals[i] - 0.009 then
@@ -146,7 +178,7 @@ begin
           'plano', case when k.plano_pagamento ? 'sem_leitura' then null else k.plano_pagamento - 'lido_em' - 'observacao' end)
          from public.contratos k where k.membro_id = c.membro_id and k.status <> 'cancelado'
          order by (k.status = 'assinado') desc, k.vigencia_inicio desc nulls last limit 1),
-        'greenn_aberto', private.greenn_em_aberto(c.membro_id), 'pagamentos', (select coalesce(jsonb_agg(jsonb_build_object('data', g.data, 'valor', g.valor, 'forma', g.forma, 'ref', g.ref, 'manual', g.manual, 'liquido', g.liquido) order by g.data desc), '[]'::jsonb)
+        'greenn_aberto', private.greenn_em_aberto(c.membro_id), 'pagamentos', (select coalesce(jsonb_agg(jsonb_build_object('data', g.data, 'valor', g.valor, 'forma', g.forma, 'ref', g.ref, 'manual', g.manual, 'liquido', g.liquido, 'vencimento', (select r.vencimento from public.cobranca_recebimentos r where 'rec:' || r.id::text = g.ref)) order by g.data desc), '[]'::jsonb)
                        from pg g where g.cid = c.id)
       ) order by c.nome), '[]'::jsonb) from cob2 c)
   ) into r;

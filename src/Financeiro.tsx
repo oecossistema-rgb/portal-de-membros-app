@@ -26,7 +26,7 @@ export const SITUACAO: Record<Status, { nome: string; cor: string; ajuda: string
   inadimplente: { nome: "Inadimplente", cor: "var(--p-danger)", ajuda: "Atraso igual ou maior que o limite das regras." },
   aguardando_envio: { nome: "Aguardando link", cor: "var(--p-muted)", ajuda: "Contrato assinado; o link da assinatura ainda não foi enviado." },
   aguardando_pagamento: { nome: "1º pagamento pendente", cor: "var(--p-muted)", ajuda: "Link enviado; o primeiro pagamento ainda não chegou." },
-  conferir: { nome: "Conferir", cor: "var(--accent-text)", ajuda: "Contrato antigo: o plano foi lido do contrato e comparado com o que a Greenn recebeu, mas parte dos pagamentos vai por PIX ou boleto direto ao banco, fora da Greenn. Não é atraso confirmado." },
+  conferir: { nome: "Conferir", cor: "var(--accent-text)", ajuda: "Contrato antigo: o plano foi lido do contrato e comparado com o que a Greenn recebeu, mas parte dos pagamentos vai por Pix ou boleto direto ao banco, fora da Greenn. Não é atraso confirmado." },
   encerrada: { nome: "Encerrada", cor: "var(--p-faint)", ajuda: "Contrato fora da vigência." },
 };
 const ORDEM: Status[] = ["inadimplente", "vencido", "a_vencer", "conferir", "aguardando_envio", "aguardando_pagamento", "em_dia", "encerrada"];

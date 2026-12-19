@@ -10,7 +10,7 @@ export const CONCILIACAO_DESDE = "2026-12-19";
 export const DESDE_SEMPRE = new Set(["de50423d-985d-4f5b-9980-6f031fcdce91"]); // André Luiz Andrade Cardoso
 
 type P = { id: string; numero: number; vencimento: string; valor: number; alocado: number; status: string; pago_em: string | null; ajuste?: string | null; extra?: boolean; pago_ref?: string | null };
-type G = { data: string; valor: number; ref: string; manual: boolean };
+type G = { data: string; valor: number; ref: string; manual: boolean; vencimento?: string | null };
 export type SemParcela = { ref: string; valor: number; data: string };
 type C = { id: string; encerrada_em: string | null; parcelas: P[]; pagamentos: G[]; situacao: string; dias_atraso: number; proximo: string | null; em_atraso: number; sem_parcela?: SemParcela[] };
 
@@ -44,7 +44,14 @@ export function conciliar<T extends C>(c: T, hoje: string, limDias = 15, lembret
     if (!best) { sem.push({ ref: g.ref, valor: Number(g.valor), data: g.data }); continue; }
     aloc.set(best.id, Number(best.valor)); pagem.set(best.id, g.data); refs.set(best.id, g.ref);
   }
-  pags.filter((g) => g.manual && g.data >= desde).forEach(fifo);
+  // Lançado à mão (Pix, transferência, dinheiro...): quita a parcela escolhida; o que passar vai para a mais antiga em aberto.
+  for (const g of pags.filter((x) => x.manual && x.data >= desde)) {
+    const alvo = g.vencimento ? elegiveis.find((p) => p.vencimento === g.vencimento && (aloc.get(p.id) || 0) < Number(p.valor) - 0.009) : undefined;
+    if (!alvo) { fifo(g); continue; }
+    const a0 = aloc.get(alvo.id) || 0, u = Math.min(Number(alvo.valor) - a0, Number(g.valor));
+    aloc.set(alvo.id, a0 + u); refs.set(alvo.id, g.ref); if (a0 + u >= Number(alvo.valor) - 0.01) pagem.set(alvo.id, g.data);
+    if (Number(g.valor) - u > 0.009) fifo({ ...g, valor: Number(g.valor) - u });
+  }
 
   const parcelas = c.parcelas.map((p) => {
     if (p.extra || p.ajuste) return p;

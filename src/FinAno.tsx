@@ -123,7 +123,7 @@ export default function FinAno() {
     const semVigencia = contratos.filter((k) => k.status === "assinado" && !k.vigencia_inicio).length;
     // Acompanhamentos que vêm de contrato (o membro tem contrato no portal)
     const comContrato = d.cobs.filter((c) => (c.contrato_id || c.contrato) && !cAnulado.has(c.id));
-    // 2) Faturamento: o que entrou no ano (Greenn + marcado pela equipe), sem vendas avulsas (extras)
+    // 2) Faturamento: o que entrou no ano (Greenn + lançados à mão: Pix, transferência, dinheiro...), sem vendas avulsas (extras)
     let recebido = 0, liquido = 0, pags = 0;
     for (const c of comContrato) for (const p of c.pagamentos) {
       if (p.ref.startsWith("extra:") || !p.data.startsWith(y)) continue;

@@ -1,6 +1,6 @@
 // Financeiro · Acompanhamento (alinhado com Rodrigo em 15/12/2026). O portal não cria cobrança: a Greenn e o banco cobram.
-// Aqui fica o combinado de cada membro (parcelas), o que foi pago (Greenn automático + marcação manual) e a visão do mês.
-import { useEffect, useMemo, useState } from "react";
+// Aqui fica o combinado de cada membro (parcelas), o que foi pago (Greenn, que entra sozinha, e Pix, transferência, dinheiro e outras formas, lançados à mão) e a visão do mês.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { ui } from "./ui";
 import { Abas, AcaoTopo, Etiqueta, MaisAcoes } from "./Cabecalho";
@@ -13,7 +13,7 @@ import { conciliar, type SemParcela } from "./conciliacao";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
 type Parcela = { pago_ref?: string | null; id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
-type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null };
+type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null; vencimento?: string | null };
 type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
 type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string;
   condicao_especial?: { existe?: boolean; nome?: string; clausula?: string; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; valor_avista?: number } | null } | null;
@@ -30,13 +30,13 @@ const dt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse()
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const nomeMes = (iso: string) => { const [a, m] = iso.split("-").map(Number); const t = MESES[m - 1]; return `${t[0].toUpperCase()}${t.slice(1)} de ${a}`; };
 const somaMes = (iso: string, n: number) => { const [a, m] = iso.split("-").map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 10); };
-const METODO: Record<string, string> = { pix: "PIX", boleto: "boleto", credit_card: "cartão", cartao: "cartão" };
+const METODO: Record<string, string> = { pix: "Pix", boleto: "boleto", credit_card: "cartão", cartao: "cartão" };
 const num = (t: string) => Number((t || "").replace(/\./g, "").replace(",", ".")) || 0;
 const textoAberto = (a: Aberto) => a.tipo === "recusado"
   ? `cartão recusado${a.tentativas > 1 ? ` (${a.tentativas} tentativas, última ${dt(a.ultima)})` : ` em ${dt(a.ultima)}`}`
   : `${METODO[a.metodo || ""] || "cobrança"} gerado e não pago desde ${dt(a.desde)}`;
 type Kpi = "receber" | "recebido" | "falta" | "atraso";
-// Valor que ficou para a empresa: na Greenn, o seller_balance; marcado pela equipe, o próprio valor.
+// Valor que ficou para a empresa: na Greenn, o seller_balance; lançado à mão, o valor menos a taxa informada.
 const liq = (p: Pag): number | null => p.manual ? Number(p.liquido ?? p.valor) : p.liquido == null ? null : Number(p.liquido);
 const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.valor_adesao || 0) + Number(p.valor_mensalidade || 0) * Number(p.numero_mensalidades || 0));
 const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade", patrocinio: "Patrocínio", permuta: "Permuta", servico: "Serviço", evento: "Evento", outro: "Outro" };
@@ -90,7 +90,7 @@ export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
   a_vencer: { t: "Vence em breve", cor: "var(--warning)", ajuda: "A próxima parcela vence nos próximos dias." },
   vencido: { t: "Vencido", cor: "var(--danger)", ajuda: "Há parcela vencida sem pagamento." },
   inadimplente: { t: "Inadimplente", cor: "var(--danger)", ajuda: "Parcela vencida há mais dias que o limite das regras." },
-  conferir: { t: "A conferir", cor: "var(--accent-text)", ajuda: "Parece haver parcela em aberto, mas o combinado ainda não foi conferido pela equipe (pode ter sido pago por PIX ou boleto fora da Greenn)." },
+  conferir: { t: "A conferir", cor: "var(--accent-text)", ajuda: "Parece haver parcela em aberto, mas o combinado ainda não foi conferido pela equipe (pode ter sido pago fora da Greenn, por Pix, transferência ou dinheiro)." },
   quitado: { t: "Quitado", cor: "var(--success)", ajuda: "Todas as parcelas pagas." },
   sem_plano: { t: "Sem parcelas", cor: "var(--text-secondary)", ajuda: "Ainda não tem parcelas cadastradas." },
   encerrada: { t: "Encerrado", cor: "var(--text-secondary)", ajuda: "Acompanhamento encerrado." },
@@ -98,7 +98,8 @@ export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
 const ST_P: Record<StP, { t: string; cor: string }> = {
   paga: { t: "Paga", cor: "var(--success)" }, paga_equipe: { t: "Paga (confirmada pela equipe)", cor: "var(--success)" }, isenta: { t: "Isenta", cor: "var(--text-secondary)" }, cancelada: { t: "Cancelada", cor: "var(--text-secondary)" }, parcial: { t: "Parcial", cor: "var(--warning)" }, vencida: { t: "Vencida", cor: "var(--danger)" }, a_vencer: { t: "A vencer", cor: "var(--text-secondary)" },
 };
-const FORMAS: [string, string][] = [["pix", "PIX"], ["boleto", "Boleto (banco)"], ["transferencia", "Transferência"], ["cartao", "Cartão (fora da Greenn)"], ["permuta", "Permuta"], ["outro", "Outro"]];
+const FORMAS: [string, string][] = [["pix", "Pix"], ["transferencia", "Transferência"], ["dinheiro", "Dinheiro"], ["boleto", "Boleto (banco)"], ["cartao", "Cartão (fora da Greenn)"], ["permuta", "Permuta"], ["outro", "Outra forma"]];
+const nomeForma = (f: string) => FORMAS.find(([k]) => k === f)?.[1] || f;
 
 const CSS = `
 .fa-mes{display:flex;align-items:center;gap:8px;margin:0 0 16px}
@@ -200,7 +201,7 @@ export default function FinAcompanhamento() {
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
           <span>parcelas vencidas sem pagamento</span></div>
       </div>
-      <p className="fa-nota" style={{ margin: "0 0 8px" }}>Dados da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
+      <p className="fa-nota" style={{ margin: "0 0 8px" }}>Pagamentos da Greenn atualizados em {d.resumo.ultima_sincronizacao ? new Date(d.resumo.ultima_sincronizacao).toLocaleString("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"} · {d.resumo.membros ?? ativos.length} membro(s) acompanhados</p>
       {d.resumo.previsao.length > 0 && <div className="fa-prev">Próximos meses: {d.resumo.previsao.map((p) => <span key={p.mes}><span style={{ textTransform: "capitalize" }}>{MESES[Number(p.mes.slice(5, 7)) - 1]}</span> <b>{brl(p.valor)}</b></span>)}</div>}
       <Abas itens={[["agente", "Agente"], ["todos", "Ativos", ativos.length], ["atraso", "Em atraso", cont("atraso")], ["em_dia", "Em dia", cont("em_dia")], ["quitado", "Quitados", cont("quitado")], ["encerrados", "Encerrados", cont("encerrados")], ...(cont("anulados") ? [["anulados", "Anulados", cont("anulados")] as const] : []), ["vinculo", "Sem vínculo", pend ? pend.sem_membro.length + pend.sem_dados.length : 0], ["contrato", "Combinado x Greenn", undefined]] as const} ativa={aba} onTrocar={setAba} />
       {aba === "agente" ? <AgentePainel podeEditar={podeEditar} onAbrirMembro={(mid) => { const c = d.cobrancas.find((x) => x.membro_id === mid && !x.encerrada_em) || d.cobrancas.find((x) => x.membro_id === mid); if (c) setAbertoId(c.id); else window.location.hash = "#admin/contratos"; }} />
@@ -223,7 +224,7 @@ export default function FinAcompanhamento() {
           </div>))}
       </div>
       </>}
-      <p className="fa-nota">Tudo vem da Greenn, todo dia às 6h: as assinaturas e ofertas de cada membro viram as parcelas, e os pagamentos baixam da mais antiga para a mais nova. O que for pago fora da Greenn (PIX ou boleto direto no banco, permuta), marque dentro do membro. Nada daqui é enviado ao membro.</p>
+      <p className="fa-nota">Os pagamentos chegam de dois jeitos. Os da Greenn entram sozinhos, todo dia às 6h, e quitam a parcela do mês quando o valor bate. Os feitos por Pix, transferência, dinheiro ou outra forma são lançados à mão em "Registrar pagamento", dentro do membro, e quitam a parcela escolhida. Nada daqui é enviado ao membro.</p>
     </div>
   );
 }
@@ -282,7 +283,9 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
     if (error || !r?.ok) return setMsg(r?.erro || "Não foi possível atualizar o valor do contrato.");
     await onMudou();
   }
-  const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string; comTaxa: boolean; taxa: string } | null>(null);
+  const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string; comTaxa: boolean; taxa: string; venc: string } | null>(null);
+  const formRec = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (recebendo) formRec.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [recebendo === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
   async function receber() {
@@ -292,7 +295,15 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
     const tx = recebendo.comTaxa ? num(recebendo.taxa) : 0;
     if (recebendo.comTaxa && !(tx > 0 && tx < v)) return setMsg("Informe a taxa (menor que o valor).");
     setSalvando(true); setMsg("");
-    const { data } = await supabase.rpc("financeiro_receber", { p_cobranca: c.id, p_data: recebendo.data, p_valor: v, p_forma: recebendo.forma, p_obs: recebendo.obs || null, p_taxa: tx });
+    const base = { p_cobranca: c.id, p_data: recebendo.data, p_valor: v, p_forma: recebendo.forma, p_obs: recebendo.obs || null, p_taxa: tx };
+    let { data, error } = await supabase.rpc("financeiro_receber", { ...base, p_vencimento: recebendo.venc || null });
+    if (error) {
+      // Banco ainda sem a parcela escolhida e sem "Dinheiro" (entra na publicação): grava do jeito antigo, com a parcela e a forma na observação.
+      const parc = recebendo.venc ? `parcela de ${dt(recebendo.venc)}` : "";
+      const dinheiro = recebendo.forma === "dinheiro";
+      const obs = [dinheiro ? "Dinheiro" : "", parc, recebendo.obs].filter(Boolean).join(" · ") || null;
+      ({ data, error } = await supabase.rpc("financeiro_receber", { ...base, p_forma: dinheiro ? "outro" : recebendo.forma, p_obs: obs }));
+    }
     setSalvando(false);
     const r = data as { ok?: boolean; erro?: string } | null;
     if (!r?.ok) return setMsg(r?.erro || "Não foi possível registrar.");
@@ -374,7 +385,7 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
       if (!(await confirmar(`Excluir a cobrança manual de ${brl(p.valor)} (${TIPO[p.tipo] || p.tipo}, ${dt(p.vencimento)})?`, { ok: "Excluir", perigo: true }))) return;
       await supabase.rpc("financeiro_extra_excluir", { p_id: p.id }); await onMudou(); return;
     }
-    const nome = { paga_equipe: "Paga (confirmada pela equipe)", isenta: "Isenta", cancelada: "Cancelada", automatico: "automático (Greenn e recebimentos)" }[st] || st;
+    const nome = { paga_equipe: "Paga (confirmada pela equipe)", isenta: "Isenta", cancelada: "Cancelada", automatico: "automático (pagamentos recebidos)" }[st] || st;
     const txt = st === "automatico" ? `Voltar a parcela ${p.numero} (${dt(p.vencimento)}) para o cálculo automático?`
       : `Marcar a parcela ${p.numero} (${dt(p.vencimento)}, ${brl(p.valor)}) como ${nome}?${st === "paga_equipe" ? " Ela fica paga sem registrar valor recebido." : " Ela deixa de contar no total, no a receber e no atraso."}`;
     if (!(await confirmar(txt, { ok: "Confirmar", perigo: st === "cancelada" }))) return;
@@ -441,8 +452,8 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
             </span>}
           </div>)}
         {!c.encerrada_em && <SugestaoAditivo vc={vc} podeEditar={podeEditar} onUsar={(a) => setAlterando({ aditivo: a })} />}
-        {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
-        <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Pagamentos"}</div>
+        {c.origem === "existente" && <p className="fa-nota">Este membro não paga pela Greenn: as parcelas seguem o contrato. Pagamentos por Pix, transferência, dinheiro ou outra forma, lance em "Registrar pagamento".</p>}
+        <div className="fa-sec-tit">Pagamentos</div>
         <div className="fa-kpis fa-kpis-c">
           <div className="fa-kpi"><small>Pago</small><b>{brl(rs.pago)}</b>{rs.equipe > 0 ? <span>{brl(rs.equipe)} confirmado pela equipe</span> : (() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: rs.atraso ? "var(--danger)" : undefined }}>{brl(rs.atraso)}</b>{rs.desde && <span>{rs.nAtraso} {rs.nAtraso === 1 ? "parcela" : "parcelas"} · desde {dt(rs.desde)}</span>}</div>
@@ -471,7 +482,7 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
         <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Parcelas</h3>
         {!c.parcelas.length ? <p className="fa-nota">Nenhuma parcela ainda. Use "Editar informações" para montar.</p> : (
           <div style={{ overflowX: "auto" }}><table className="fa-tab">
-            <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th className="dir fa-sec" title="O que ficou para a empresa, descontada a taxa da Greenn">Recebido líquido</th><th>Situação</th><th /></tr></thead>
+            <thead><tr><th>#</th><th>Tipo</th><th>Vencimento</th><th className="dir">Valor</th><th className="dir fa-sec">Pago</th><th className="dir fa-sec" title="O que ficou para a empresa, descontada a taxa (da Greenn ou do banco)">Recebido líquido</th><th>Situação</th><th /></tr></thead>
             <tbody>{c.parcelas.map((p) => (
               <tr key={p.id}>
                 <td className="fa-num">{p.extra ? "+" : p.numero}</td>
@@ -479,17 +490,17 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
                 <td className={p.status === "vencida" || (p.status === "parcial" && p.vencimento < hoje) ? "fa-atraso" : ""}>{dt(p.vencimento)}</td>
                 <td className="dir">{brl(p.valor)}</td>
                 <td className="dir fa-sec">{p.alocado ? brl(p.alocado) : "—"}{p.pago_em && <div className="fa-nota">em {dt(p.pago_em)}</div>}</td>
-                <td className="dir fa-sec">{!p.alocado || p.extra ? "—" : liqParcela[p.id] == null ? <span className="fa-nota">aguardando Greenn</span> : brl(liqParcela[p.id])}{p.alocado > 0 && liqParcela[p.id] != null && p.alocado - (liqParcela[p.id] as number) > 0.009 && <div className="fa-nota">taxa {brl(p.alocado - (liqParcela[p.id] as number))}</div>}</td>
+                <td className="dir fa-sec">{!p.alocado || p.extra ? "—" : liqParcela[p.id] == null ? <span className="fa-nota">aguardando</span> : brl(liqParcela[p.id])}{p.alocado > 0 && liqParcela[p.id] != null && p.alocado - (liqParcela[p.id] as number) > 0.009 && <div className="fa-nota">taxa {brl(p.alocado - (liqParcela[p.id] as number))}</div>}</td>
                 <td><Etiqueta cor={(ST_P[p.status] || ST_P.a_vencer).cor}>{(ST_P[p.status] || ST_P.a_vencer).t}</Etiqueta>{p.ajuste && <div className="fa-nota" style={{ fontSize: 12 }}>definida pela equipe</div>}</td>
                 <td className="dir">{podeEditar && !c.encerrada_em && (
                   <select style={{ ...ui.input, width: "auto", minHeight: "var(--control-sm)", height: "var(--control-sm)", fontSize: 13, padding: "0 8px" }} value="" aria-label={`Alterar situação da parcela ${p.numero}`}
                     onChange={(e) => { const v = e.target.value; e.target.value = "";
                       if (v === "link") { abrirLink(p); return; }
-                      if (v === "receber") { setLink(null); setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: `Parcela ${p.numero}`, comTaxa: false, taxa: "" }); }
+                      if (v === "receber") { setLink(null); setMsg(""); setRecebendo({ valor: aberto(p).toFixed(2).replace(".", ","), data: hoje, forma: "pix", obs: "", comTaxa: false, taxa: "", venc: p.vencimento }); }
                       else if (v) mudarStatus(p, v); }}>
                     <option value="">Alterar situação…</option>
                     {!["paga", "paga_equipe", "isenta", "cancelada"].includes(p.status) && aberto(p) > 0 && <option value="link">Enviar link de pagamento</option>}
-                    {!p.extra && !p.ajuste && p.status !== "paga" && <option value="receber">Registrar recebimento (valor)</option>}
+                    {!p.extra && !p.ajuste && p.status !== "paga" && <option value="receber">Registrar pagamento (Pix, transferência, dinheiro...)</option>}
                     {p.ajuste !== "paga_equipe" && <option value="paga_equipe">Paga (confirmada pela equipe)</option>}
                     {p.ajuste !== "isenta" && <option value="isenta">Isenta</option>}
                     {p.ajuste !== "cancelada" && <option value="cancelada">Cancelada</option>}
@@ -551,23 +562,6 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
             </>}
           </div>
           </div>)}
-        {recebendo && (
-          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 8 }}>
-            <b style={{ fontSize: 14 }}>Registrar recebimento</b>
-            <div className="fa-linha fa-rec">
-              <label><small>Data</small><input type="date" style={{ ...ui.input, width: "auto" }} value={recebendo.data} onChange={(e) => setRecebendo({ ...recebendo, data: e.target.value })} /></label>
-              <label><small>Valor (R$)</small><input style={{ ...ui.input, width: 120 }} inputMode="decimal" value={recebendo.valor} onChange={(e) => setRecebendo({ ...recebendo, valor: e.target.value })} /></label>
-              <label><small>Taxa</small><select style={{ ...ui.input, width: "auto" }} value={recebendo.comTaxa ? "sim" : "nao"} onChange={(e) => setRecebendo({ ...recebendo, comTaxa: e.target.value === "sim", taxa: e.target.value === "sim" ? recebendo.taxa : "" })}><option value="nao">Sem taxa</option><option value="sim">Com taxa</option></select></label>
-              {recebendo.comTaxa && <label><small>Valor da taxa (R$)</small><input style={{ ...ui.input, width: 110 }} inputMode="decimal" value={recebendo.taxa} onChange={(e) => setRecebendo({ ...recebendo, taxa: e.target.value })} /></label>}
-              <label><small>Líquido</small><span className="fa-rec-liq">{brl(Math.max(0, num(recebendo.valor) - (recebendo.comTaxa ? num(recebendo.taxa) : 0)))}</span></label>
-              <label style={{ flex: "1 1 160px" }}><small>Parcela</small><input style={ui.input} value={recebendo.obs} onChange={(e) => setRecebendo({ ...recebendo, obs: e.target.value })} /></label>
-              <label><small>Forma</small><select style={{ ...ui.input, width: "auto" }} value={recebendo.forma} onChange={(e) => setRecebendo({ ...recebendo, forma: e.target.value })}>{FORMAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-              <button style={ui.botao} disabled={salvando} onClick={receber}>{salvando ? "Salvando…" : "Registrar"}</button>
-              <button style={ui.botaoGhost} onClick={() => setRecebendo(null)}>Cancelar</button>
-            </div>
-            {msg && <div style={ui.erro}>{msg}</div>}
-            <p className="fa-nota">O valor baixa as parcelas da mais antiga para a mais nova. Se for maior que a parcela, o resto vai para a seguinte.</p>
-          </div>)}
       </div>
 
       {!!c.greenn_aberto?.length && (
@@ -579,14 +573,35 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
         </div>)}
 
       <div className="fa-card">
-        <h3 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 600 }}>Pagamentos recebidos</h3>
-        {!c.pagamentos.length ? <p className="fa-nota">Nenhum pagamento encontrado na Greenn nem marcado pela equipe.</p> : (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "0 0 10px" }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Pagamentos recebidos</h3>
+          {podeEditar && !c.encerrada_em && !recebendo && <button style={ui.botaoSecundario} onClick={() => { const pp = c.parcelas.filter((x) => !x.extra && !x.ajuste && x.status !== "paga").sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0]; setMsg(""); setRecebendo({ valor: pp ? aberto(pp).toFixed(2).replace(".", ",") : "", data: hoje, forma: "pix", obs: "", comTaxa: false, taxa: "", venc: pp?.vencimento || "" }); }}>Registrar pagamento</button>}
+        </div>
+        {recebendo && (
+          <div ref={formRec} style={{ margin: "0 0 14px", padding: 14, border: "1px solid var(--border)", borderRadius: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+            <b style={{ fontSize: 14 }}>Registrar pagamento recebido</b>
+            <div className="fa-linha fa-rec">
+              <label><small>Data</small><input type="date" style={{ ...ui.input, width: "auto" }} value={recebendo.data} onChange={(e) => setRecebendo({ ...recebendo, data: e.target.value })} /></label>
+              <label><small>Valor (R$)</small><input style={{ ...ui.input, width: 120 }} inputMode="decimal" value={recebendo.valor} onChange={(e) => setRecebendo({ ...recebendo, valor: e.target.value })} /></label>
+              <label><small>Taxa</small><select style={{ ...ui.input, width: "auto" }} value={recebendo.comTaxa ? "sim" : "nao"} onChange={(e) => setRecebendo({ ...recebendo, comTaxa: e.target.value === "sim", taxa: e.target.value === "sim" ? recebendo.taxa : "" })}><option value="nao">Sem taxa</option><option value="sim">Com taxa</option></select></label>
+              {recebendo.comTaxa && <label><small>Valor da taxa (R$)</small><input style={{ ...ui.input, width: 110 }} inputMode="decimal" value={recebendo.taxa} onChange={(e) => setRecebendo({ ...recebendo, taxa: e.target.value })} /></label>}
+              <label><small>Líquido</small><span className="fa-rec-liq">{brl(Math.max(0, num(recebendo.valor) - (recebendo.comTaxa ? num(recebendo.taxa) : 0)))}</span></label>
+              <label style={{ flex: "1 1 200px" }}><small>Quita a parcela</small><select style={ui.input} value={recebendo.venc} onChange={(e) => { const pp = c.parcelas.find((x) => x.vencimento === e.target.value); setRecebendo({ ...recebendo, venc: e.target.value, valor: pp ? aberto(pp).toFixed(2).replace(".", ",") : recebendo.valor }); }}><option value="">A mais antiga em aberto</option>{c.parcelas.filter((x) => !x.extra && !x.ajuste && (x.status !== "paga" || x.vencimento === recebendo.venc)).map((x) => <option key={x.id} value={x.vencimento}>{TIPO[x.tipo] || x.tipo} {x.numero} · {dt(x.vencimento)} · {brl(aberto(x))} em aberto</option>)}</select></label>
+              <label style={{ flex: "1 1 160px" }}><small>Observação</small><input style={ui.input} value={recebendo.obs} placeholder="opcional" onChange={(e) => setRecebendo({ ...recebendo, obs: e.target.value })} /></label>
+              <label><small>Forma</small><select style={{ ...ui.input, width: "auto" }} value={recebendo.forma} onChange={(e) => setRecebendo({ ...recebendo, forma: e.target.value })}>{FORMAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+              <button style={ui.botao} disabled={salvando} onClick={receber}>{salvando ? "Salvando…" : "Registrar"}</button>
+              <button style={ui.botaoGhost} onClick={() => setRecebendo(null)}>Cancelar</button>
+            </div>
+            {msg && <div style={ui.erro}>{msg}</div>}
+            <p className="fa-nota">Para pagamentos fora da Greenn. O valor quita a parcela escolhida; se passar dela, o resto vai para a mais antiga em aberto. Pagamentos da Greenn entram sozinhos e nunca mexem em parcela marcada pela equipe.</p>
+          </div>)}
+        {!c.pagamentos.length ? <p className="fa-nota">Nenhum pagamento recebido ainda, nem pela Greenn nem lançado à mão.</p> : (
           <table className="fa-tab"><thead><tr><th>Data</th><th className="dir">Valor</th><th className="dir">Taxa</th><th className="dir">Líquido</th><th>Origem</th><th /></tr></thead>
             <tbody>{c.pagamentos.map((p) => (
               <tr key={p.ref}><td>{dt(p.data)}</td><td className="dir">{brl(p.valor)}</td>
                 <td className="dir">{p.manual && Number(p.valor) - (liq(p) as number) < 0.009 ? "—" : liq(p) == null ? <span className="fa-nota">—</span> : brl(p.valor - (liq(p) as number))}</td>
                 <td className="dir">{liq(p) == null ? <span className="fa-nota">aguardando</span> : brl(liq(p))}</td>
-                <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.split("·").slice(1).map((x) => ` · ${METODO[x.trim()] || TIPO[x.trim()] || x.trim()}`).join("")}`}
+                <td>{p.manual ? <>{`Lançado à mão · ${nomeForma(p.forma)}`}{p.vencimento && <div className="fa-nota">parcela de {dt(p.vencimento)}</div>}</> : `Greenn${p.forma.split("·").slice(1).map((x) => ` · ${METODO[x.trim()] || TIPO[x.trim()] || x.trim()}`).join("")}`}
                   {c.sem_parcela?.some((x) => x.ref === p.ref) && <> <Etiqueta cor="var(--warning)">sem parcela</Etiqueta></>}</td>
                 <td className="dir">{podeEditar && p.manual && <button style={ui.botaoGhost} onClick={() => desfazer(p)}>Desfazer</button>}</td></tr>))}</tbody></table>)}
       </div>
@@ -744,7 +759,7 @@ function EditorPlano({ c, valorContrato, corte, onVoltar, onSalvo }: { c: Cob; v
           <button style={ui.botaoSecundario} onClick={onVoltar} disabled={salvando}>Cancelar</button>
           <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : muda_valor && atualizarValor ? "Salvar parcelas e valor" : "Salvar parcelas"}</button>
         </div>
-        <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas. Depois de ajustado à mão, a sincronização da Greenn não remonta mais as parcelas deste membro.</p>
+        <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas, pela regra da conciliação. Depois de ajustado à mão, a sincronização da Greenn não remonta mais as parcelas deste membro.</p>
       </div>
     </div>
   );
@@ -766,7 +781,7 @@ function Adicionar({ ja, onVoltar, onCriado }: { ja: string[]; onVoltar: () => v
     <div className="fa-card" style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 640 }}>
       <style>{CSS}</style>
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Adicionar acompanhamento</h2>
-      <p className="fa-nota">Para membros que pagam por boleto ou PIX, ou que têm contrato anterior ao portal. Depois de adicionar, monte as parcelas.</p>
+      <p className="fa-nota">Para membros que pagam por Pix, transferência, dinheiro ou outra forma fora da Greenn, ou que têm contrato anterior ao portal. Depois de adicionar, monte as parcelas.</p>
       <select style={ui.input} value={sel} onChange={(e) => setSel(e.target.value)}><option value="">Escolha o membro…</option>{membros.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.empresa ? ` · ${m.empresa}` : ""}</option>)}</select>
       {msg && <div style={ui.erro}>{msg}</div>}
       <div className="fa-linha" style={{ justifyContent: "flex-end" }}><button style={ui.botaoSecundario} onClick={onVoltar}>Cancelar</button><button style={ui.botao} onClick={criar}>Adicionar</button></div>
@@ -808,7 +823,7 @@ function Vinculos({ pend, podeEditar, onMudou }: { pend: Pend | null; podeEditar
       </div>
       <div className="fa-card">
         <h3 style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 600 }}>Membros ativos sem nenhum dado</h3>
-        <p className="fa-nota" style={{ marginBottom: 10 }}>Nenhum pagamento na Greenn e nenhuma parcela no portal. Se pagam por PIX, boleto do banco ou permuta, use "Adicionar acompanhamento". Se o pagamento está no nome de outra pessoa, ligue-o acima.</p>
+        <p className="fa-nota" style={{ marginBottom: 10 }}>Nenhum pagamento na Greenn e nenhuma parcela no portal. Se pagam por Pix, transferência, dinheiro ou permuta, use "Adicionar acompanhamento". Se o pagamento está no nome de outra pessoa, ligue-o acima.</p>
         {!pend.sem_dados.length ? <p className="fa-nota">Nenhum.</p> : (
           <div className="fa-prev" style={{ gap: "6px 16px" }}>{pend.sem_dados.map((m) => <span key={m.id} style={{ color: "var(--text-primary)" }}>{m.nome}{m.abertas > 0 && <span className="fa-nota"> · cobrança da Greenn nunca paga</span>}</span>)}</div>)}
       </div>
@@ -831,11 +846,11 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
   const nomeM = MESES[Number(mes.slice(5, 7)) - 1];
   const ativos = d.cobrancas.filter((c) => !c.encerrada_em);
   const titulo = { receber: `A receber em ${nomeM}`, recebido: `Recebido em ${nomeM}`, falta: `Falta receber em ${nomeM}`, atraso: "Em atraso até hoje" }[kpi];
-  const ajuda = { receber: "Todas as parcelas que vencem no mês, pagas ou não.", recebido: "Todos os pagamentos que entraram no mês (Greenn e marcados pela equipe).", falta: "Parcelas do mês que ainda não foram pagas por completo.", atraso: "Parcelas vencidas antes de hoje que não foram pagas por completo, de qualquer mês." }[kpi];
+  const ajuda = { receber: "Todas as parcelas que vencem no mês, pagas ou não.", recebido: "Todos os pagamentos que entraram no mês: Greenn e os lançados à mão (Pix, transferência, dinheiro...).", falta: "Parcelas do mês que ainda não foram pagas por completo.", atraso: "Parcelas vencidas antes de hoje que não foram pagas por completo, de qualquer mês." }[kpi];
   type L = { cid: string; nome: string; data: string; valor: number; pago: number; status: StP | null; info: string };
   const linhas: L[] = kpi === "recebido"
     ? ativos.flatMap((c) => c.pagamentos.filter((p) => noMes(p.data)).map((p) => ({ cid: c.id, nome: c.nome, data: p.data, valor: p.valor, pago: p.valor, status: null,
-        info: p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.includes("·") ? ` · ${METODO[p.forma.split("·")[1].trim()] || p.forma.split("·")[1].trim()}` : ""}` })))
+        info: p.manual ? `Lançado à mão · ${nomeForma(p.forma)}` : `Greenn${p.forma.includes("·") ? ` · ${METODO[p.forma.split("·")[1].trim()] || p.forma.split("·")[1].trim()}` : ""}` })))
     : ativos.flatMap((c) => c.parcelas.filter((p) => (kpi === "receber" ? !["isenta", "cancelada"].includes(p.ajuste || "") : !p.ajuste) && (kpi === "atraso" ? p.vencimento < d.hoje && p.valor - p.alocado > 0.009
         : noMes(p.vencimento) && (kpi === "receber" || p.valor - p.alocado > 0.009))).map((p) => ({ cid: c.id, nome: c.nome, data: p.vencimento, valor: kpi === "receber" ? p.valor : p.valor - p.alocado, pago: p.alocado, status: p.status,
         info: p.extra ? `${TIPO[p.tipo] || p.tipo} · manual` : `${TIPO[p.tipo] || p.tipo} ${p.numero}` })));
@@ -888,7 +903,7 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
             <div className="dl-c1"><div className="dl-nome">{m.nome}</div>
               {m.divergencias.length ? m.divergencias.map((t) => <div key={t} className="dl-meta" style={{ color: "var(--danger)" }}>• {t}</div>) : <div className="dl-meta" style={{ color: "var(--success)" }}>Contrato e Greenn batem</div>}</div>
             <span className="dl-txt">{m.contrato_status ? <>{plano(m.contrato)}<div className="fa-nota">{m.contrato_status}{m.vigencia_inicio ? ` · início ${dt(m.vigencia_inicio)}` : ""}{m.contrato?.forma_pagamento ? ` · ${m.contrato.forma_pagamento}` : ""}</div></> : "Sem contrato"}</span>
-            <span className="dl-txt">{m.greenn_pago ? <>{m.greenn_mensalidade ? `${m.greenn_parcelas}x ${brl(m.greenn_mensalidade)}` : "pagamentos avulsos"}<div className="fa-nota">pago {brl(m.greenn_pago)} · {dt(m.greenn_primeiro)} a {dt(m.greenn_ultimo)}</div></> : m.manual ? `Marcado pela equipe: ${brl(m.manual)}` : "Nada na Greenn"}</span>
+            <span className="dl-txt">{m.greenn_pago ? <>{m.greenn_mensalidade ? `${m.greenn_parcelas}x ${brl(m.greenn_mensalidade)}` : "pagamentos avulsos"}<div className="fa-nota">pago {brl(m.greenn_pago)} · {dt(m.greenn_primeiro)} a {dt(m.greenn_ultimo)}</div></> : m.manual ? `Lançado à mão: ${brl(m.manual)}` : "Nada na Greenn"}</span>
           </div>))}
       </div>
     </div>

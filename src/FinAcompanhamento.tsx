@@ -847,7 +847,7 @@ function BlocoContrato({ c, k, rs, vc }: { c: Cob; k: Cob["contrato"] | null; rs
   const freq = new Map<number, number>(); mens.forEach((p) => freq.set(Number(p.valor), (freq.get(Number(p.valor)) || 0) + 1));
   const comum = [...freq.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
   const outras = mens.filter((p) => Number(p.valor) !== comum);
-  const nMens = ps.length ? mens.length : lido.n; const vMens = ps.length ? comum || 0 : lido.mens;
+  const nMens = ps.length ? (comum != null ? freq.get(comum) || 0 : 0) : lido.n; const vMens = ps.length ? comum || 0 : lido.mens;
   const difereDoLido = pc && lido.total > 0 && (Math.abs(lido.total - valor) > 0.5 || (ps.length > 0 && (Math.abs(lido.adesao - adesao) > 0.5 || lido.n !== nMens || Math.abs(lido.mens - vMens) > 0.5)));
   const meses = k?.vigencia_fim ? Math.max(0, Math.round((new Date(k.vigencia_fim).getTime() - Date.now()) / (30.44 * 864e5))) : null;
   return (<>

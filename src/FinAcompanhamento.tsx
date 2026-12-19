@@ -9,16 +9,17 @@ import { AgentePainel, AgenteResumo } from "./FinAgente";
 import { GRUPO_LINK, linksDoMembro, type GrupoLink, type LinkGreenn } from "./greennLinks";
 import { AlterarValor, HistoricoValor, SugestaoAditivo, carregarValorContrato, type AditivoV, type ValorContrato } from "./AlterarValor";
 import { JanelaAnular, carregarAnulacoes, desfazerAnulacao, textoMotivo, type Anulacao } from "./Anular";
+import { conciliar, type SemParcela } from "./conciliacao";
 
 type StP = "paga" | "parcial" | "vencida" | "a_vencer" | "paga_equipe" | "isenta" | "cancelada";
-type Parcela = { id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
+type Parcela = { pago_ref?: string | null; id: string; numero: number; tipo: "adesao" | "mensalidade" | "patrocinio" | "permuta" | "servico" | "evento" | "outro"; extra?: boolean; vencimento: string; valor: number; alocado: number; status: StP; pago_em: string | null; obs: string | null; ajuste?: string | null; ajuste_obs?: string | null };
 type Pag = { data: string; valor: number; forma: string; ref: string; manual: boolean; liquido?: number | null };
 type Sit = "em_dia" | "a_vencer" | "vencido" | "inadimplente" | "conferir" | "quitado" | "sem_plano" | "encerrada";
 type Plano = { valor_adesao?: number; adesao_parcelas?: number; valor_mensalidade?: number; numero_mensalidades?: number; dia_vencimento?: number; valor_total?: number; observacao?: string; forma_pagamento?: string;
   condicao_especial?: { existe?: boolean; nome?: string; clausula?: string; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; valor_avista?: number } | null } | null;
 type Cob = { id: string; membro_id: string; nome: string; empresa: string | null; origem: string; contrato_id: string | null; plano: Plano; plano_conferido_em: string | null;
   encerrada_em: string | null; obs: string | null; situacao: Sit; dias_atraso: number; proximo: string | null; total_plano: number; pago: number; em_atraso: number;
-  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; greenn_aberto?: Aberto[]; contrato?: { id?: string; status: string; vigencia_inicio: string | null; vigencia_fim?: string | null; assinado_em: string | null; plano: Plano; vigencia_manual?: boolean } | null; condicao?: "padrao" | "especial" | null };
+  mes_valor: number; mes_pago: number; parcelas: Parcela[]; pagamentos: Pag[]; sem_parcela?: SemParcela[]; greenn_aberto?: Aberto[]; contrato?: { id?: string; status: string; vigencia_inicio: string | null; vigencia_fim?: string | null; assinado_em: string | null; plano: Plano; vigencia_manual?: boolean } | null; condicao?: "padrao" | "especial" | null };
 type Aberto = { tipo: "recusado" | "aguardando"; metodo: string | null; oferta: string | null; desde: string; ultima: string; tentativas: number };
 type Pend = { sem_membro: { id: number; oferta: string | null; valor: number; pago_em: string; metodo: string | null }[]; sem_dados: { id: string; nome: string; abertas: number }[];
   ligadas_manual: { id: number; oferta: string | null; valor: number; pago_em: string; membro: string | null; nao_membro: boolean }[] };
@@ -155,7 +156,11 @@ export default function FinAcompanhamento() {
   async function carregar(m = mes) {
     const { data, error } = await supabase.rpc("financeiro_acompanhamento", { p_mes: m });
     if (error) return setErro("Não foi possível carregar o acompanhamento.");
-    setErro(""); setD(data as Dados);
+    // 19/12/2026: conciliação pela parcela do mês (ver conciliacao.ts). O total em atraso do topo segue a mesma conta.
+    const dd = data as Dados;
+    const cobrancas = dd.cobrancas.map((c) => conciliar(c, dd.hoje, dd.dias_inadimplente));
+    const em_atraso = cobrancas.filter((c) => !c.encerrada_em).reduce((t, c) => t + c.em_atraso, 0);
+    setErro(""); setD({ ...dd, cobrancas, resumo: { ...dd.resumo, em_atraso } });
     carregarAnulacoes().then((r) => setAnul(r.lista.filter((a) => a.tipo === "acompanhamento")));
     supabase.rpc("financeiro_pendencias").then(({ data: p }) => setPend(p && !(p as { erro?: string }).erro ? (p as Pend) : null));
   }
@@ -379,6 +384,16 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
     await onMudou();
   }
   const liqParcela = useMemo(() => {
+    // Com a conciliação pelo mês, cada parcela sabe de qual pagamento veio: a taxa é a desse pagamento.
+    if (c.parcelas.some((p) => p.pago_ref)) {
+      const out: Record<string, number | null> = {};
+      for (const p of c.parcelas) {
+        const g = p.pago_ref ? c.pagamentos.find((x) => x.ref === p.pago_ref) : null;
+        const l = g ? liq(g) : null;
+        out[p.id] = !p.alocado ? 0 : g && l != null ? Math.round(Number(p.alocado) * (l / Number(g.valor)) * 100) / 100 : null;
+      }
+      return out;
+    }
     const pags = [...c.pagamentos].filter((p) => !p.ref.startsWith("extra:")).sort((a, b) => a.data.localeCompare(b.data) || a.ref.localeCompare(b.ref)).map((p) => { const l = liq(p); return { resto: Number(p.valor), taxa: l == null ? null : l / Number(p.valor) }; });
     const out: Record<string, number | null> = {}; let i = 0;
     for (const p of [...c.parcelas].filter((x) => !x.extra).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero)) {
@@ -441,8 +456,11 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
           const partes = [`pago ${brl(rs.pago)}`, `em atraso ${brl(rs.atraso)}`, `a vencer ${brl(rs.aVencer)}`, ...(rs.isento > 0.009 ? [`isento ${brl(rs.isento)}`] : []), ...(rs.cancelado > 0.009 ? [`cancelado ${brl(rs.cancelado)}`] : [])];
           return <p className="fa-nota">{bateContrato ? "Valor do contrato" : "Parcelas"} {brl(tudo)} = {partes.join(" + ")}.
             {[rs.anteriores > 0.009 ? `Inclui ${brl(rs.anteriores)} de contrato anterior` : "", rs.avulsas > 0.009 ? `${rs.anteriores > 0.009 ? "e" : "Inclui"} ${brl(rs.avulsas)} de cobranças manuais` : ""].filter(Boolean).join(" ")}{rs.anteriores > 0.009 || rs.avulsas > 0.009 ? "." : ""}
-            {rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>;
+            {!c.sem_parcela?.length && rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>;
         })()}
+        {!!c.sem_parcela?.length && <div style={{ ...ui.aviso, textAlign: "left", margin: 0, borderColor: "var(--warning)" }}>
+          <b style={{ color: "var(--p-text)" }}>{c.sem_parcela.length === 1 ? "1 pagamento sem parcela" : `${c.sem_parcela.length} pagamentos sem parcela`}:</b> {c.sem_parcela.map((x) => `${dt(x.data)} ${brl(x.valor)}`).join(" · ")}.
+          {" "}Não casou com nenhuma parcela em aberto do mês com valor compatível (pode ser a parcela do mês marcada como paga pela equipe). Fica fora da conta até você decidir.</div>}
       </div>
 
       <HistoricoValor vc={vc} />
@@ -568,7 +586,8 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
               <tr key={p.ref}><td>{dt(p.data)}</td><td className="dir">{brl(p.valor)}</td>
                 <td className="dir">{p.manual && Number(p.valor) - (liq(p) as number) < 0.009 ? "—" : liq(p) == null ? <span className="fa-nota">—</span> : brl(p.valor - (liq(p) as number))}</td>
                 <td className="dir">{liq(p) == null ? <span className="fa-nota">aguardando</span> : brl(liq(p))}</td>
-                <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.split("·").slice(1).map((x) => ` · ${METODO[x.trim()] || TIPO[x.trim()] || x.trim()}`).join("")}`}</td>
+                <td>{p.manual ? `Marcado pela equipe · ${FORMAS.find(([k]) => k === p.forma)?.[1] || p.forma}` : `Greenn${p.forma.split("·").slice(1).map((x) => ` · ${METODO[x.trim()] || TIPO[x.trim()] || x.trim()}`).join("")}`}
+                  {c.sem_parcela?.some((x) => x.ref === p.ref) && <> <Etiqueta cor="var(--warning)">sem parcela</Etiqueta></>}</td>
                 <td className="dir">{podeEditar && p.manual && <button style={ui.botaoGhost} onClick={() => desfazer(p)}>Desfazer</button>}</td></tr>))}</tbody></table>)}
       </div>
     </div>

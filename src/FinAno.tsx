@@ -8,6 +8,7 @@ import { ui } from "./ui";
 import { Etiqueta, MaisAcoes } from "./Cabecalho";
 import { confirmar } from "./confirmar";
 import { JanelaAnular, carregarAnulacoes, desfazerAnulacao, textoMotivo, type Anulacao } from "./Anular";
+import { conciliar } from "./conciliacao";
 
 type PlanoK = { valor_total?: number; valor_adesao?: number; valor_mensalidade?: number; numero_mensalidades?: number; sem_leitura?: boolean;
   condicao_especial?: { existe?: boolean; valor_adesao?: number; valor_avista?: number; valor_mensalidade?: number; numero_mensalidades?: number } | null } | null;
@@ -80,7 +81,9 @@ export default function FinAno() {
       const alterado: Record<string, number> = {};
       for (const x of (v.data as { contrato_id: string | null; valor_novo: number }[]) || []) if (x.contrato_id) alterado[x.contrato_id] = n(x.valor_novo);
       // Valor atual no financeiro de cada acompanhamento, ligado ao contrato que ele segue (mesma escolha do banco).
-      const cobs = ((a.data as { cobrancas: Cob[] }).cobrancas) || [];
+      const ad = a.data as { cobrancas: Cob[]; hoje: string; dias_inadimplente: number };
+      // 19/12/2026: mesma conciliação pela parcela do mês do painel do membro (conciliacao.ts).
+      const cobs = ((ad.cobrancas) || []).map((c) => conciliar(c as unknown as Parameters<typeof conciliar>[0], ad.hoje, ad.dias_inadimplente) as unknown as Cob);
       const ordem = (x: Contrato, c: Cob) => [x.id === c.contrato_id ? 0 : 1, x.status === "assinado" ? 0 : 1, -(Date.parse(x.vigencia_inicio || "1900-01-01"))];
       await Promise.all(cobs.map(async (c) => {
         const cands = contratos.filter((x) => x.membro_id === c.membro_id && !x.plano_pagamento?.sem_leitura)

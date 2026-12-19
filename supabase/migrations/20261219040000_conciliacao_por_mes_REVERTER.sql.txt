@@ -1,0 +1,4 @@
+-- Voltar a regra antiga: recriar public.financeiro_acompanhamento como na versão anterior (alocação da parcela mais antiga para a mais nova),
+-- depois:
+drop function if exists private.conciliacao(uuid, date);
+alter table public.cobrancas drop column if exists conciliacao_desde;

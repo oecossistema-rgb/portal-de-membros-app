@@ -63,6 +63,9 @@ export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, 
   for (const p of c.parcelas) {
     const v = Number(p.valor);
     if (!p.ajuste || (p.extra && p.ajuste === "paga")) dinheiro += Number(p.alocado || 0);
+    // 19/12/2026 (caso Matheus Santos): parcela isenta ou cancelada continua no valor do contrato (é desconto na cobrança,
+    // não muda o combinado); só sai de pago, em atraso e a vencer.
+    if (!p.extra && !(lim && p.vencimento < lim)) { r.doContrato.push(p); r.somaContrato += v; }
     if (fora(p)) { r.foraSoma += v; continue; }
     r.total += v;
     const q = quitado(p); r.pago += q;
@@ -74,7 +77,6 @@ export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, 
     }
     if (p.extra) r.avulsas += v;
     else if (lim && p.vencimento < lim) r.anteriores += v;
-    else { r.doContrato.push(p); r.somaContrato += v; }
   }
   r.sobra = Math.max(0, Math.round((Number(c.pago || 0) - dinheiro) * 100) / 100);
   return r;
@@ -433,7 +435,7 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
         </div>
         <p className="fa-nota">Parcelas {brl(rs.total)} = pago {brl(rs.pago)} + em atraso {brl(rs.atraso)} + a vencer {brl(rs.aVencer)}.
           {[rs.anteriores > 0.009 ? `Inclui ${brl(rs.anteriores)} de contrato anterior` : "", rs.avulsas > 0.009 ? `${rs.anteriores > 0.009 ? "e" : "Inclui"} ${brl(rs.avulsas)} de cobranças manuais` : ""].filter(Boolean).join(" ")}{rs.anteriores > 0.009 || rs.avulsas > 0.009 ? "." : ""}
-          {rs.foraSoma > 0.009 ? ` Fora da conta: ${brl(rs.foraSoma)} isento ou cancelado.` : ""}{rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>
+          {rs.foraSoma > 0.009 ? ` Isento ou cancelado: ${brl(rs.foraSoma)} (conta no valor do contrato, mas não é cobrado).` : ""}{rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>
       </div>
 
       <HistoricoValor vc={vc} />
@@ -598,11 +600,10 @@ function EditorPlano({ c, valorContrato, corte, onVoltar, onSalvo }: { c: Cob; v
   const [salvando, setSalvando] = useState(false);
   const total = useMemo(() => linhas.reduce((t, l) => t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0), [linhas]);
   // 19/12/2026: editar as parcelas também atualiza o valor do contrato, para os dois nunca ficarem diferentes.
-  // Conta só as parcelas deste contrato (as de contrato anterior ficam fora), sem as isentas e canceladas, como no painel.
+  // Conta só as parcelas deste contrato (as de contrato anterior ficam fora); isentas e canceladas contam, como no painel.
   const lim = corte || null;
   const deFora = linhas.filter((l) => lim && l.vencimento < lim);
-  const foraDaConta = new Set(c.parcelas.filter((x) => !x.extra && (x.status === "isenta" || x.status === "cancelada")).map((x) => x.vencimento));
-  const somaContrato = useMemo(() => Math.round(linhas.reduce((t, l) => (lim && l.vencimento < lim) || foraDaConta.has(l.vencimento) ? t : t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0) * 100) / 100, [linhas, lim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const somaContrato = useMemo(() => Math.round(linhas.reduce((t, l) => (lim && l.vencimento < lim) ? t : t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0) * 100) / 100, [linhas, lim]);
   const muda_valor = valorContrato != null && linhas.length > 0 && Math.abs(somaContrato - valorContrato) > 0.5;
   const [atualizarValor, setAtualizarValor] = useState(true);
   async function salvar() {

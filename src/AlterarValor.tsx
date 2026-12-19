@@ -24,7 +24,6 @@ const dt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse()
 const num = (t: string) => Number((t || "").replace(/\./g, "").replace(",", ".")) || 0;
 const fmt = (v: number) => v.toFixed(2).replace(".", ",");
 const FIXA: StP[] = ["paga", "paga_equipe", "isenta", "cancelada"];
-const FORA: StP[] = ["isenta", "cancelada"];
 const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade" };
 const ST_ADITIVO: Record<AditivoV["status"], string> = { revisao: "em revisão, ainda não enviado", enviado: "aguardando assinaturas", assinado: "assinado", cancelado: "cancelado" };
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -99,7 +98,8 @@ export function AlterarValor({ c, vc, hoje, aditivo, inicio, onVoltar, onSalvo }
 
   const fixas = parcelas.filter((p) => FIXA.includes(p.status) || p.vencimento < aPartir);
   const abertas = parcelas.filter((p) => !fixas.includes(p));
-  const somaFixas = fixas.filter((p) => !FORA.includes(p.status)).reduce((t, p) => t + Number(p.valor), 0);
+  // 19/12/2026: isentas e canceladas contam no valor do contrato (desconto na cobrança), como no painel.
+  const somaFixas = fixas.reduce((t, p) => t + Number(p.valor), 0);
   const novo = num(valor);
   const restante = Math.round((novo - somaFixas) * 100) / 100;
 
@@ -116,7 +116,7 @@ export function AlterarValor({ c, vc, hoje, aditivo, inicio, onVoltar, onSalvo }
   }
   useEffect(() => { setLinhas(novo > 0 || valor.trim() === "0" ? calcular() : null); }, [valor, aPartir, modo, vencUnica]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const totalNovo = (linhas || []).reduce((t, l) => t + num(l.valor), 0) - fixas.filter((p) => FORA.includes(p.status)).reduce((t, p) => t + Number(p.valor), 0);
+  const totalNovo = (linhas || []).reduce((t, l) => t + num(l.valor), 0);
   const tiradas = linhas ? abertas.filter((p) => !linhas.some((l) => l.antes?.id === p.id)) : [];
   const muda = (i: number, x: Partial<Nova>) => linhas && setLinhas(linhas.map((l, j) => (j === i ? { ...l, ...x } : l)));
 

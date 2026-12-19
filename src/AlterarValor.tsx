@@ -82,9 +82,11 @@ export function aditivoComValor(vc: ValorContrato | null) {
 
 type Nova = { tipo: string; vencimento: string; valor: string; obs: string; antes?: ParcelaV; fixa: boolean };
 
-export function AlterarValor({ c, vc, hoje, aditivo, onVoltar, onSalvo }: { c: CobV; vc: ValorContrato; hoje: string; aditivo: AditivoV | null; onVoltar: () => void; onSalvo: () => Promise<void> }) {
+export function AlterarValor({ c, vc, hoje, aditivo, inicio, onVoltar, onSalvo }: { c: CobV; vc: ValorContrato; hoje: string; aditivo: AditivoV | null; inicio?: string | null; onVoltar: () => void; onSalvo: () => Promise<void> }) {
   const lido = aditivo ? lerAditivo(aditivo.alteracoes) : null;
-  const parcelas = useMemo(() => c.parcelas.filter((p) => !p.extra).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero), [c.parcelas]);
+  // 19/12/2026: parcelas de contrato anterior (antes de "inicio", 45 dias antes da vigência) ficam como estão e não entram no valor, como no painel.
+  const antigas = useMemo(() => c.parcelas.filter((p) => !p.extra && !!inicio && p.vencimento < inicio), [c.parcelas, inicio]);
+  const parcelas = useMemo(() => c.parcelas.filter((p) => !p.extra && !(inicio && p.vencimento < inicio)).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero), [c.parcelas, inicio]);
   const primeiraAberta = parcelas.find((p) => !FIXA.includes(p.status))?.vencimento || hoje;
   const [valor, setValor] = useState(lido ? fmt(lido.valor) : "");
   const [motivo, setMotivo] = useState(aditivo ? `Aditivo nº ${aditivo.numero}` : "");
@@ -129,7 +131,7 @@ export function AlterarValor({ c, vc, hoje, aditivo, onVoltar, onSalvo }: { c: C
     if (!(await confirmar(`Alterar o valor do contrato de ${c.nome} de ${brl(vc.valor_atual)} para ${brl(novo)}? As parcelas pagas não mudam.`, { ok: "Alterar valor" }))) return;
     setSalvando(true); setMsg("");
     const { data, error } = await supabase.rpc("financeiro_alterar_valor", { p_cobranca: c.id, p_valor_novo: novo, p_motivo: motivo.trim(), p_vale_a_partir: aPartir,
-      p_aditivo: aditivo?.id || null, p_parcelas: linhas.map((l) => ({ tipo: l.tipo === "mensalidade" ? "mensalidade" : "adesao", vencimento: l.vencimento, valor: num(l.valor), obs: l.obs })) });
+      p_aditivo: aditivo?.id || null, p_parcelas: [...antigas.map((p) => ({ tipo: p.tipo === "mensalidade" ? "mensalidade" : "adesao", vencimento: p.vencimento, valor: Number(p.valor), obs: p.obs || "" })), ...linhas.map((l) => ({ tipo: l.tipo === "mensalidade" ? "mensalidade" : "adesao", vencimento: l.vencimento, valor: num(l.valor), obs: l.obs }))] });
     setSalvando(false);
     if (error) return setMsg(vc.semBanco ? "Esta parte ainda não foi publicada: falta a mudança no banco. Nada foi alterado." : "Não foi possível salvar.");
     const r = data as { ok?: boolean; erro?: string } | null;
@@ -162,6 +164,7 @@ export function AlterarValor({ c, vc, hoje, aditivo, onVoltar, onSalvo }: { c: C
         {modo === "unica" && <><span className="fa-nota">vencimento</span><input type="date" style={{ ...inp, width: "auto" }} value={vencUnica} onChange={(e) => setVencUnica(e.target.value)} /></>}
       </div>
       <p className="fa-nota" style={{ margin: 0 }}>
+        {antigas.length > 0 && <>As {antigas.length} parcela(s) de contrato anterior ({brl(antigas.reduce((t, p) => t + Number(p.valor), 0))}) não entram no valor e não mudam. </>}
         Ficam como estão: parcelas pagas, isentas, canceladas e as que vencem antes de {dt(aPartir)} ({brl(somaFixas)}).
         {" "}{modo === "dividir" ? `O restante (${brl(Math.max(0, restante))}) é dividido por igual nas ${abertas.length || "novas"} parcela(s) em aberto, mantendo as datas.` : `O restante (${brl(Math.max(0, restante))}) vira uma parcela única em ${dt(vencUnica)}.`} Você pode ajustar cada valor abaixo.
       </p>

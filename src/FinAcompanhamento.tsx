@@ -41,6 +41,38 @@ const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.
 const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade", patrocinio: "Patrocínio", permuta: "Permuta", servico: "Serviço", evento: "Evento", outro: "Outro" };
 // Quanto ainda falta receber de um acompanhamento: parcelas em aberto (sem as pagas, isentas e canceladas).
 const faltaReceber = (c: { parcelas: Parcela[] }) => c.parcelas.reduce((t, p) => ["paga", "paga_equipe", "isenta", "cancelada"].includes(p.status) ? t : t + Math.max(0, Number(p.valor) - Number(p.alocado)), 0);
+// Uma só conta para todos os números do painel do membro (19/12/2026): pago + em atraso + a vencer = parcelas.
+// "Paga (confirmada pela equipe)" conta como paga pelo valor da parcela, mesmo sem valor recebido registrado.
+// Parcelas "deste contrato" = as que vencem a partir de 45 dias antes da vigência (mesma regra dos pagamentos da Greenn);
+// as anteriores são de contrato antigo e as manuais (patrocínio, permuta…) são cobranças avulsas: nenhuma das duas entra no valor do contrato.
+export type Resumo = { total: number; pago: number; equipe: number; atraso: number; nAtraso: number; desde: string | null; aVencer: number; proximo: string | null;
+  doContrato: Parcela[]; somaContrato: number; anteriores: number; avulsas: number; foraSoma: number; sobra: number };
+const quitado = (p: Parcela) => p.status === "paga_equipe" ? Number(p.valor) : Math.min(Number(p.valor), Number(p.alocado || 0));
+export const inicioJanela = (vig?: string | null) => { if (!vig) return null; const d = new Date(`${vig.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 45); return d.toISOString().slice(0, 10); };
+export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, vigIni?: string | null): Resumo {
+  const fora = (p: Parcela) => p.status === "isenta" || p.status === "cancelada";
+  const lim = inicioJanela(vigIni);
+  const r: Resumo = { total: 0, pago: 0, equipe: 0, atraso: 0, nAtraso: 0, desde: null, aVencer: 0, proximo: null, doContrato: [], somaContrato: 0, anteriores: 0, avulsas: 0, foraSoma: 0, sobra: 0 };
+  let dinheiro = 0;
+  for (const p of c.parcelas) {
+    const v = Number(p.valor);
+    if (!p.ajuste || (p.extra && p.ajuste === "paga")) dinheiro += Number(p.alocado || 0);
+    if (fora(p)) { r.foraSoma += v; continue; }
+    r.total += v;
+    const q = quitado(p); r.pago += q;
+    if (p.status === "paga_equipe") r.equipe += v;
+    const falta = v - q;
+    if (falta > 0.009 && p.status !== "paga" && p.status !== "paga_equipe") {
+      if (p.vencimento < hoje) { r.atraso += falta; r.nAtraso++; if (!r.desde || p.vencimento < r.desde) r.desde = p.vencimento; }
+      else { r.aVencer += falta; if (!r.proximo || p.vencimento < r.proximo) r.proximo = p.vencimento; }
+    }
+    if (p.extra) r.avulsas += v;
+    else if (lim && p.vencimento < lim) r.anteriores += v;
+    else { r.doContrato.push(p); r.somaContrato += v; }
+  }
+  r.sobra = Math.max(0, Math.round((Number(c.pago || 0) - dinheiro) * 100) / 100);
+  return r;
+}
 const hojeBA = () => new Date(new Date().toLocaleString("en-US", { timeZone: "America/Bahia" })).toISOString().slice(0, 10);
 
 export const SIT: Record<Sit, { t: string; cor: string; ajuda: string }> = {
@@ -167,7 +199,7 @@ export default function FinAcompanhamento() {
         <div className="dl-cab"><span>Membro</span><span>Situação</span><span>Este mês</span><span>Próximo</span><span style={{ textAlign: "right" }}>A receber</span><span style={{ textAlign: "right" }}>Em atraso</span></div>
         {!vis.length ? <div className="dl-vazio">Nenhum membro aqui.</div> : vis.map((c) => (
           <div key={c.id} className="dl-l clicavel" role="button" tabIndex={0} onClick={() => setAbertoId(c.id)} onKeyDown={(e) => { if (e.key === "Enter") setAbertoId(c.id); }}>
-            <div className="dl-c1"><div className="dl-nome">{c.nome}</div>{anulacaoDe(c.id) && <div className="dl-meta">Anulado: {textoMotivo(anulacaoDe(c.id) as Anulacao)}</div>}<div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(c.pago)} de {brl(c.total_plano)} · a receber {brl(faltaReceber(c))}</div>
+            <div className="dl-c1"><div className="dl-nome">{c.nome}</div>{anulacaoDe(c.id) && <div className="dl-meta">Anulado: {textoMotivo(anulacaoDe(c.id) as Anulacao)}</div>}<div className="dl-meta">{c.origem === "existente" ? "plano do contrato · " : ""}{c.empresa || "—"} · pago {brl(resumir(c, d.hoje).pago)} de {brl(c.total_plano)} · a receber {brl(faltaReceber(c))}</div>
               {!!c.greenn_aberto?.length && <div className="dl-meta" style={{ color: "var(--warning-text, var(--warning))" }}>Greenn: {textoAberto(c.greenn_aberto[0])}</div>}</div>
             <span className="dl-st"><Etiqueta cor={SIT[c.situacao].cor}>{SIT[c.situacao].t}{c.dias_atraso > 0 && (c.situacao === "vencido" || c.situacao === "inadimplente") ? ` · ${c.dias_atraso}d` : ""}</Etiqueta></span>
             <span className="dl-txt dl-sec fa-num">{c.mes_valor ? `${brl(c.mes_pago)} de ${brl(c.mes_valor)}` : "nada no mês"}</span>
@@ -195,6 +227,32 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
   const [vc, setVc] = useState<ValorContrato | null>(null);
   const [alterando, setAlterando] = useState<{ aditivo: AditivoV | null } | null>(null);
   useEffect(() => { let vivo = true; carregarValorContrato(c).then((r) => vivo && setVc(r)).catch(() => {}); return () => { vivo = false; }; }, [c]);
+  // 19/12/2026: o painel mostra o contrato que o acompanhamento segue (o mesmo de onde vem o valor), não o último do membro.
+  const [kSeguido, setKSeguido] = useState<Cob["contrato"] | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    if (!c.contrato_id) { setKSeguido(undefined); return; }
+    supabase.from("contratos").select("status, vigencia_inicio, vigencia_fim, assinado_em, plano_pagamento").eq("id", c.contrato_id).maybeSingle().then(({ data }) => {
+      if (!vivo || !data) return;
+      const pp = data.plano_pagamento as Record<string, unknown> | null;
+      setKSeguido({ status: data.status, vigencia_inicio: data.vigencia_inicio, vigencia_fim: data.vigencia_fim, assinado_em: data.assinado_em, plano: pp && !("sem_leitura" in pp) ? (pp as Plano) : null });
+    });
+    return () => { vivo = false; };
+  }, [c.contrato_id]);
+  const k = kSeguido ?? c.contrato ?? null;
+  const rs = useMemo(() => resumir(c, hoje, k?.vigencia_inicio), [c, hoje, k?.vigencia_inicio]);
+  const [igualando, setIgualando] = useState(false);
+  async function igualarAoTotalDasParcelas() {
+    if (!vc) return;
+    if (!(await confirmar(`Usar ${brl(rs.somaContrato)} como valor do contrato de ${c.nome}?\n\nHoje o valor do contrato está em ${brl(vc.valor_atual)}. As parcelas não mudam; a alteração fica no histórico e vale também na Visão do ano.`, { ok: "Usar " + brl(rs.somaContrato) }))) return;
+    setIgualando(true); setMsg("");
+    const { data, error } = await supabase.rpc("financeiro_alterar_valor", { p_cobranca: c.id, p_valor_novo: Math.round(rs.somaContrato * 100) / 100, p_motivo: "Valor do contrato igualado à soma das parcelas", p_vale_a_partir: null, p_aditivo: null,
+      p_parcelas: c.parcelas.filter((p) => !p.extra).map((p) => ({ tipo: p.tipo === "mensalidade" ? "mensalidade" : "adesao", vencimento: p.vencimento, valor: Number(p.valor), obs: p.obs || "" })) });
+    setIgualando(false);
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (error || !r?.ok) return setMsg(r?.erro || "Não foi possível atualizar o valor do contrato.");
+    await onMudou();
+  }
   const [recebendo, setRecebendo] = useState<{ valor: string; data: string; forma: string; obs: string; comTaxa: boolean; taxa: string } | null>(null);
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -310,8 +368,8 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
     }
     return out;
   }, [c.pagamentos, c.parcelas]);
-  if (alterando && vc) return <div><style>{CSS}</style><AlterarValor c={c} vc={vc} hoje={hoje} aditivo={alterando.aditivo} onVoltar={() => setAlterando(null)} onSalvo={async () => { setAlterando(null); await onMudou(); }} /></div>;
-  if (editando) return <EditorPlano c={c} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
+  if (alterando && vc) return <div><style>{CSS}</style><AlterarValor c={c} vc={vc} hoje={hoje} aditivo={alterando.aditivo} inicio={inicioJanela(k?.vigencia_inicio)} onVoltar={() => setAlterando(null)} onSalvo={async () => { setAlterando(null); await onMudou(); }} /></div>;
+  if (editando) return <EditorPlano c={c} valorContrato={vc?.valor_atual ?? null} vigIni={k?.vigencia_inicio} onVoltar={() => setEditando(false)} onSalvo={async () => { setEditando(false); await onMudou(); }} />;
   return (
     <div>
       <style>{CSS}</style>
@@ -334,16 +392,27 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
         {anulando && <JanelaAnular tipo="acompanhamento" id={c.id} titulo={`Anular o acompanhamento de ${c.nome}?`}
           texto="Use para duplicado, acompanhamento que não faz sentido ou membro que desistiu. Ele sai de todos os totais do financeiro, inclusive da Visão do ano. As parcelas e os pagamentos continuam guardados."
           onFechar={() => setAnulando(false)} onFeito={async () => { setAnulando(false); await onMudou(); }} />}
-        <BlocoContrato c={c} podeEditar={podeEditar} onMudou={onMudou} vc={vc} />
+        <BlocoContrato c={c} k={k} rs={rs} vc={vc} />
+        {vc && rs.doContrato.length > 0 && Math.abs(rs.somaContrato - vc.valor_atual) > 0.5 && !c.encerrada_em && (
+          <div style={{ ...ui.aviso, textAlign: "left", margin: 0, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", borderColor: "var(--warning)" }}>
+            <span style={{ flex: "1 1 320px", color: "var(--p-text)" }}>As parcelas deste contrato somam <b>{brl(rs.somaContrato)}</b> e o valor do contrato está em <b>{vc.valor_atual ? brl(vc.valor_atual) : "branco"}</b>{vc.valor_atual ? ` (diferença de ${brl(Math.abs(rs.somaContrato - vc.valor_atual))})` : ""}. Os dois precisam bater para os totais do financeiro e da Visão do ano ficarem iguais.</span>
+            {podeEditar && <span className="fa-linha">
+              <button style={ui.botaoSecundario} disabled={igualando} onClick={igualarAoTotalDasParcelas}>{igualando ? "Salvando…" : `Usar ${brl(rs.somaContrato)} no contrato`}</button>
+              <button style={ui.botaoGhost} onClick={() => setAlterando({ aditivo: null })}>Ajustar as parcelas</button>
+            </span>}
+          </div>)}
         {!c.encerrada_em && <SugestaoAditivo vc={vc} podeEditar={podeEditar} onUsar={(a) => setAlterando({ aditivo: a })} />}
         {c.origem === "existente" && <p className="fa-nota">Nenhuma assinatura deste membro foi encontrada na Greenn: as parcelas abaixo seguem o contrato. Pagamento por PIX ou boleto direto no banco, marque na parcela.</p>}
         <div className="fa-sec-tit">{c.origem === "greenn" ? "Greenn" : "Pagamentos"}</div>
         <div className="fa-kpis fa-kpis-c">
-          <div className="fa-kpi"><small>Total</small><b>{brl(c.total_plano)}</b><span>a receber {brl(faltaReceber(c))}</span></div>
-          <div className="fa-kpi"><small>Pago</small><b>{brl(c.pago)}</b>{(() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
-          <div className="fa-kpi"><small>Em atraso</small><b style={{ color: c.em_atraso ? "var(--danger)" : undefined }}>{brl(c.em_atraso)}</b></div>
-          <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(c.proximo)}</b></div>
+          <div className="fa-kpi"><small>Pago</small><b>{brl(rs.pago)}</b>{rs.equipe > 0 ? <span>{brl(rs.equipe)} confirmado pela equipe</span> : (() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
+          <div className="fa-kpi"><small>Em atraso</small><b style={{ color: rs.atraso ? "var(--danger)" : undefined }}>{brl(rs.atraso)}</b>{rs.desde && <span>{rs.nAtraso} {rs.nAtraso === 1 ? "parcela" : "parcelas"} · desde {dt(rs.desde)}</span>}</div>
+          <div className="fa-kpi"><small>A vencer</small><b>{brl(rs.aVencer)}</b></div>
+          <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(rs.proximo)}</b></div>
         </div>
+        <p className="fa-nota">Parcelas {brl(rs.total)} = pago {brl(rs.pago)} + em atraso {brl(rs.atraso)} + a vencer {brl(rs.aVencer)}.
+          {[rs.anteriores > 0.009 ? `Inclui ${brl(rs.anteriores)} de contrato anterior` : "", rs.avulsas > 0.009 ? `${rs.anteriores > 0.009 ? "e" : "Inclui"} ${brl(rs.avulsas)} de cobranças manuais` : ""].filter(Boolean).join(" ")}{rs.anteriores > 0.009 || rs.avulsas > 0.009 ? "." : ""}
+          {rs.foraSoma > 0.009 ? ` Fora da conta: ${brl(rs.foraSoma)} isento ou cancelado.` : ""}{rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>
       </div>
 
       <HistoricoValor vc={vc} />
@@ -487,7 +556,7 @@ function gerar(g: { adesao: string; adesaoN: string; adesaoIni: string; mens: st
   return out;
 }
 
-function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; onSalvo: () => Promise<void> }) {
+function EditorPlano({ c, valorContrato, vigIni, onVoltar, onSalvo }: { c: Cob; valorContrato: number | null; vigIni?: string | null; onVoltar: () => void; onSalvo: () => Promise<void> }) {
   const p = c.plano || {};
   const ades = c.parcelas.filter((x) => !x.extra && x.tipo === "adesao"), mens = c.parcelas.filter((x) => !x.extra && x.tipo === "mensalidade");
   const fmt = (n?: number) => (n ? String(n).replace(".", ",") : "");
@@ -507,12 +576,27 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
   const total = useMemo(() => linhas.reduce((t, l) => t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0), [linhas]);
+  // 19/12/2026: editar as parcelas também atualiza o valor do contrato, para os dois nunca ficarem diferentes.
+  // Conta só as parcelas deste contrato (a partir de 45 dias antes da vigência), sem as isentas e canceladas, como no painel.
+  const lim = inicioJanela(vigIni);
+  const foraDaConta = new Set(c.parcelas.filter((x) => !x.extra && (x.status === "isenta" || x.status === "cancelada")).map((x) => x.vencimento));
+  const somaContrato = useMemo(() => Math.round(linhas.reduce((t, l) => (lim && l.vencimento < lim) || foraDaConta.has(l.vencimento) ? t : t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0) * 100) / 100, [linhas, lim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const muda_valor = valorContrato != null && linhas.length > 0 && Math.abs(somaContrato - valorContrato) > 0.5;
+  const [atualizarValor, setAtualizarValor] = useState(true);
   async function salvar() {
     if (!linhas.length) return setMsg("Monte pelo menos uma parcela.");
     if (linhas.some((l) => !l.vencimento || !(Number(l.valor.replace(/\./g, "").replace(",", ".")) >= 0))) return setMsg("Confira data e valor de todas as parcelas.");
     setSalvando(true); setMsg("");
-    const { data } = await supabase.rpc("financeiro_salvar_plano", { p_cobranca: c.id, p_conferido: true, p_obs: obs || null,
-      p_parcelas: linhas.map((l) => ({ tipo: l.tipo, vencimento: l.vencimento, valor: Number(l.valor.replace(/\./g, "").replace(",", ".")), obs: l.obs })) });
+    const parcelas = linhas.map((l) => ({ tipo: l.tipo, vencimento: l.vencimento, valor: Number(l.valor.replace(/\./g, "").replace(",", ".")), obs: l.obs }));
+    if (muda_valor && atualizarValor) {
+      const { data, error } = await supabase.rpc("financeiro_alterar_valor", { p_cobranca: c.id, p_valor_novo: somaContrato, p_motivo: "Parcelas editadas em Editar informações", p_vale_a_partir: null, p_aditivo: null, p_parcelas: parcelas });
+      const r = data as { ok?: boolean; erro?: string } | null;
+      if (error || !r?.ok) { setSalvando(false); return setMsg(r?.erro || "Não foi possível salvar."); }
+      if (obs.trim() !== (c.obs || "").trim()) await supabase.rpc("financeiro_obs", { p_cobranca: c.id, p_obs: obs });
+      setSalvando(false);
+      return onSalvo();
+    }
+    const { data } = await supabase.rpc("financeiro_salvar_plano", { p_cobranca: c.id, p_conferido: true, p_obs: obs || null, p_parcelas: parcelas });
     setSalvando(false);
     const r = data as { ok?: boolean; erro?: string } | null;
     if (!r?.ok) return setMsg(r?.erro || "Não foi possível salvar.");
@@ -585,10 +669,15 @@ function EditorPlano({ c, onVoltar, onSalvo }: { c: Cob; onVoltar: () => void; o
           </div>
         </div>
         <label style={ui.label}>Observação (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60, padding: "10px 12px" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: R$ 10.000 em permuta de brindes; mensalidade começa em janeiro." /></label>
+        {muda_valor && <label style={{ ...ui.aviso, textAlign: "left", margin: 0, display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer", borderColor: "var(--warning)" }}>
+          <input type="checkbox" checked={atualizarValor} onChange={(e) => setAtualizarValor(e.target.checked)} style={{ marginTop: 3 }} />
+          <span style={{ color: "var(--p-text)" }}>Atualizar também o valor do contrato de {brl(valorContrato)} para <b>{brl(somaContrato)}</b>, a soma das parcelas deste contrato. Fica no histórico de alterações e vale na Visão do ano.
+            {!atualizarValor && <span className="fa-nota" style={{ display: "block", marginTop: 4 }}>Sem isso, o painel vai mostrar que parcelas e valor do contrato não batem.</span>}</span>
+        </label>}
         {msg && <div style={ui.erro}>{msg}</div>}
         <div className="fa-linha" style={{ justifyContent: "flex-end" }}>
           <button style={ui.botaoSecundario} onClick={onVoltar} disabled={salvando}>Cancelar</button>
-          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : "Salvar parcelas"}</button>
+          <button style={ui.botao} onClick={salvar} disabled={salvando}>{salvando ? "Salvando…" : muda_valor && atualizarValor ? "Salvar parcelas e valor" : "Salvar parcelas"}</button>
         </div>
         <p className="fa-nota">Os pagamentos já recebidos não mudam: eles se redistribuem sozinhos pelas parcelas novas. Depois de ajustado à mão, a sincronização da Greenn não remonta mais as parcelas deste membro.</p>
       </div>
@@ -742,22 +831,34 @@ function ContratoGreenn({ onAbrir }: { onAbrir: (membroId: string) => void }) {
 }
 
 const dtc = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
-function BlocoContrato({ c, vc }: { c: Cob; podeEditar: boolean; onMudou: () => Promise<void>; vc?: ValorContrato | null }) {
-  // 15/12/2026: o bloco de cima mostra só o COMBINADO (condição negociada do contrato). Sem condição negociada, o que o contrato escreve.
-  const k = c.contrato; const pc = k?.plano || null; const esp = pc?.condicao_especial?.existe ? pc.condicao_especial : null;
-  const v = esp ? { adesao: Number(esp.valor_adesao || 0), mens: Number(esp.valor_mensalidade || 0), n: Number(esp.numero_mensalidades || 0), total: 0 }
+function BlocoContrato({ c, k, rs, vc }: { c: Cob; k: Cob["contrato"] | null; rs: Resumo; vc?: ValorContrato | null }) {
+  // 19/12/2026: uma só fonte. O valor do contrato é o do financeiro (alteração > condição negociada > total lido), o mesmo da Visão do ano.
+  // Adesão e mensalidades saem das parcelas deste contrato (o que está sendo cobrado). O que a IA leu do contrato aparece só como referência, quando difere.
+  const pc = k?.plano || null; const esp = pc?.condicao_especial?.existe ? pc.condicao_especial : null;
+  const lido = esp ? { adesao: Number(esp.valor_adesao || 0), mens: Number(esp.valor_mensalidade || 0), n: Number(esp.numero_mensalidades || 0), total: 0 }
     : { adesao: Number(pc?.valor_adesao || 0), mens: Number(pc?.valor_mensalidade || 0), n: Number(pc?.numero_mensalidades || 0), total: totalContrato(pc) };
-  if (esp) v.total = v.adesao + v.mens * v.n;
+  if (esp) lido.total = lido.adesao + lido.mens * lido.n;
+  const valor = vc ? vc.valor_atual : lido.total;
+  const h = vc?.historico[0];
+  const ps = rs.doContrato;
+  const ades = ps.filter((p) => p.tipo === "adesao"), mens = ps.filter((p) => p.tipo !== "adesao");
+  const adesao = ps.length ? ades.reduce((t, p) => t + Number(p.valor), 0) : lido.adesao;
+  // Mensalidade: o valor que mais se repete; as diferentes aparecem embaixo (ex.: 1 de R$ 10.000 em permuta).
+  const freq = new Map<number, number>(); mens.forEach((p) => freq.set(Number(p.valor), (freq.get(Number(p.valor)) || 0) + 1));
+  const comum = [...freq.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const outras = mens.filter((p) => Number(p.valor) !== comum);
+  const nMens = ps.length ? mens.length : lido.n; const vMens = ps.length ? comum || 0 : lido.mens;
+  const difereDoLido = pc && lido.total > 0 && (Math.abs(lido.total - valor) > 0.5 || (ps.length > 0 && (Math.abs(lido.adesao - adesao) > 0.5 || lido.n !== nMens || Math.abs(lido.mens - vMens) > 0.5)));
   const meses = k?.vigencia_fim ? Math.max(0, Math.round((new Date(k.vigencia_fim).getTime() - Date.now()) / (30.44 * 864e5))) : null;
   return (<>
-    <div className="fa-sec-tit">Combinado <span>{k ? [k.status === "assinado" ? `contrato assinado ${dtc(k.assinado_em)}` : `contrato ${k.status}`, esp?.clausula ? `cláusula ${esp.clausula}` : ""].filter(Boolean).join(" · ") : "sem contrato"}</span></div>
+    <div className="fa-sec-tit">Contrato <span>{k ? [k.status === "assinado" ? `assinado ${dtc(k.assinado_em)}` : k.status === "revisao" ? "em revisão, sem assinatura" : k.status, esp?.clausula ? `cláusula ${esp.clausula}` : ""].filter(Boolean).join(" · ") : "sem contrato"}</span></div>
     <div className="fa-kpis fa-kpis-c">
-      {(() => { const h = vc?.historico[0]; return h ? <div className="fa-kpi"><small>Total · alterado</small><b>{brl(h.valor_novo)}</b><span>era {brl(v.total)} · {h.origem === "aditivo" ? `aditivo nº ${h.aditivo_numero ?? "?"}` : "manual"} em {dtc(h.criado_em)}</span></div>
-        : <div className="fa-kpi"><small>Total</small><b>{v.total ? brl(v.total) : "—"}</b></div>; })()}
-      <div className="fa-kpi"><small>Adesão</small><b>{v.adesao ? brl(v.adesao) : "—"}</b></div>
-      <div className="fa-kpi"><small>Mensalidade{v.n ? ` · ${v.n}x` : ""}</small><b>{v.mens ? brl(v.mens) : "—"}</b></div>
+      <div className="fa-kpi"><small>Valor do contrato</small><b>{valor ? brl(valor) : "—"}</b>{h && <span>alterado em {dtc(h.criado_em)} · era {brl(h.valor_anterior)}</span>}</div>
+      <div className="fa-kpi"><small>Adesão{ades.length > 1 ? ` · ${ades.length}x` : ""}</small><b>{adesao ? brl(adesao) : "—"}</b></div>
+      <div className="fa-kpi"><small>Mensalidade{nMens ? ` · ${nMens}x` : ""}</small><b>{vMens ? brl(vMens) : "—"}</b>{outras.length > 0 && <span>{outras.map((p) => `1 de ${brl(p.valor)}${p.obs ? ` (${p.obs.split(/[,.;]/)[0].trim().toLowerCase()})` : ""}`).join(" · ")}</span>}</div>
       <div className="fa-kpi"><small>Vigência</small><b style={{ whiteSpace: "nowrap" }}>{k?.vigencia_inicio ? `${dtc(k.vigencia_inicio)} → ${dtc(k.vigencia_fim)}` : "—"}</b>{meses != null && <span>faltam {meses} {meses === 1 ? "mês" : "meses"}</span>}</div>
     </div>
+    {difereDoLido && <p className="fa-nota">Escrito no contrato{esp?.clausula ? ` (cláusula ${esp.clausula})` : ""}: {[lido.adesao ? `adesão ${brl(lido.adesao)}` : "", lido.mens ? `${lido.n}x ${brl(lido.mens)}` : ""].filter(Boolean).join(" + ")}{lido.adesao || lido.mens ? " = " : ""}{brl(lido.total)}. {c.parcelas.length ? "O painel segue as parcelas e o valor do financeiro." : ""}</p>}
   </>);
 }
 

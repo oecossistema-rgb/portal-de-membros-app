@@ -612,6 +612,14 @@ function EditorPlano({ c, valorContrato, corte, onVoltar, onSalvo }: { c: Cob; v
   const deFora = linhas.filter((l) => lim && l.vencimento < lim);
   const somaContrato = useMemo(() => Math.round(linhas.reduce((t, l) => (lim && l.vencimento < lim) ? t : t + (Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0), 0) * 100) / 100, [linhas, lim]);
   const muda_valor = valorContrato != null && linhas.length > 0 && Math.abs(somaContrato - valorContrato) > 0.5;
+  // 19/12/2026 (caso Janaina): valor do contrato = adesão + mensalidades. Sem nenhuma linha de adesão, procura pagamento da Greenn
+  // que não tem o valor de nenhuma parcela (ex.: a adesão de R$ 8.000 paga em 19/08) e oferece incluir como adesão.
+  const valorLinha = (l: Linha) => Number(l.valor.replace(/\./g, "").replace(",", ".")) || 0;
+  const somaAdesao = linhas.filter((l) => l.tipo === "adesao" && !(lim && l.vencimento < lim)).reduce((t, l) => t + valorLinha(l), 0);
+  const mensLinhas = linhas.filter((l) => l.tipo !== "adesao" && !(lim && l.vencimento < lim));
+  const somaMens = mensLinhas.reduce((t, l) => t + valorLinha(l), 0);
+  const candidatasAdesao = somaAdesao > 0 ? [] : c.pagamentos.filter((g) => !g.manual && !g.ref.startsWith("extra:") && !(lim && g.data < lim)
+    && !linhas.some((l) => Math.abs(valorLinha(l) - Number(g.valor)) <= Math.max(1, valorLinha(l) * 0.05)));
   const [atualizarValor, setAtualizarValor] = useState(true);
   async function salvar() {
     if (!linhas.length) return setMsg("Monte pelo menos uma parcela.");
@@ -695,13 +703,21 @@ function EditorPlano({ c, valorContrato, corte, onVoltar, onSalvo }: { c: Cob; v
           </table></div>
           <div className="fa-linha" style={{ marginTop: 8, justifyContent: "space-between" }}>
             <button style={ui.botaoLinha} onClick={() => setLinhas([...linhas, { tipo: "mensalidade", vencimento: linhas[linhas.length - 1]?.vencimento || "", valor: "", obs: "" }])}>+ Parcela</button>
-            <span className="fa-nota">{linhas.length} parcela(s) · total <b style={{ color: "var(--text-primary)" }}>{brl(total)}</b></span>
+            <span className="fa-nota">adesão {brl(somaAdesao)} + {mensLinhas.length} mensalidade(s) {brl(somaMens)} = <b style={{ color: "var(--text-primary)" }}>{brl(total)}</b></span>
           </div>
+          {candidatasAdesao.length > 0 && <div style={{ ...ui.aviso, textAlign: "left", margin: "10px 0 0", borderColor: "var(--warning)", display: "flex", flexDirection: "column", gap: 8 }}>
+            <span style={{ color: "var(--p-text)" }}>Não há parcela de adesão. Na Greenn {candidatasAdesao.length === 1 ? "há um pagamento" : "há pagamentos"} sem o valor de nenhuma parcela, que pode ser a adesão:</span>
+            {candidatasAdesao.map((g) => (
+              <div key={g.ref} className="fa-linha" style={{ justifyContent: "space-between" }}>
+                <span className="fa-num">{dt(g.data)} · <b>{brl(g.valor)}</b></span>
+                <button style={ui.botaoSecundario} onClick={() => setLinhas([...linhas, { tipo: "adesao" as const, vencimento: g.data, valor: Number(g.valor).toFixed(2).replace(".", ","), obs: "Adesão paga na Greenn" }].sort((a, b) => a.vencimento.localeCompare(b.vencimento)))}>Incluir como adesão</button>
+              </div>))}
+          </div>}
         </div>
         <label style={ui.label}>Observação (opcional)<textarea style={{ ...ui.input, marginTop: 6, minHeight: 60, padding: "10px 12px" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: R$ 10.000 em permuta de brindes; mensalidade começa em janeiro." /></label>
         {muda_valor && <label style={{ ...ui.aviso, textAlign: "left", margin: 0, display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer", borderColor: "var(--warning)" }}>
           <input type="checkbox" checked={atualizarValor} onChange={(e) => setAtualizarValor(e.target.checked)} style={{ marginTop: 3 }} />
-          <span style={{ color: "var(--p-text)" }}>Atualizar também o valor do contrato de {brl(valorContrato)} para <b>{brl(somaContrato)}</b>, a soma das parcelas deste contrato.{deFora.length > 0 && ` Ficam fora ${deFora.length} parcela(s) antes de ${dt(lim)}, do contrato anterior.`} Fica no histórico de alterações e vale na Visão do ano.
+          <span style={{ color: "var(--p-text)" }}>Atualizar também o valor do contrato de {brl(valorContrato)} para <b>{brl(somaContrato)}</b>, a soma da adesão ({brl(somaAdesao)}) e das mensalidades ({brl(somaMens)}).{deFora.length > 0 && ` Ficam fora ${deFora.length} parcela(s) antes de ${dt(lim)}, do contrato anterior.`} Fica no histórico de alterações e vale na Visão do ano.
             {!atualizarValor && <span className="fa-nota" style={{ display: "block", marginTop: 4 }}>Sem isso, o painel vai mostrar que parcelas e valor do contrato não batem.</span>}</span>
         </label>}
         {msg && <div style={ui.erro}>{msg}</div>}

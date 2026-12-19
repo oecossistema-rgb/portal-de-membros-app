@@ -102,7 +102,7 @@ export default function FinAno() {
     if (!d) return null;
     const y = String(ano);
     const mes = (iso: string) => Number(iso.slice(5, 7)) - 1;
-    const meses = MESES.map(() => ({ fechado: 0, recebido: 0, previsto: 0 }));
+    const meses = MESES.map(() => ({ fechado: 0, recebido: 0, previsto: 0, isento: 0 }));
     // Anulados no financeiro (duplicado, não faz sentido, membro desistiu): saem de tudo.
     const kAnulado = new Set(d.anul.filter((a) => a.tipo === "contrato").map((a) => a.contrato_id));
     const cAnulado = new Set(d.anul.filter((a) => a.tipo === "acompanhamento").map((a) => a.cobranca_id));
@@ -128,10 +128,12 @@ export default function FinAno() {
       meses[mes(p.data)].recebido += n(p.valor);
     }
     // 3) Previsto pelas parcelas que vencem no ano
-    let previsto = 0, aberto = 0, nPar = 0;
+    // 4) Isento (19/12/2026): parcelas que vencem no ano e foram marcadas como isentas (ex.: depois de um cancelamento). Não são cobradas.
+    let previsto = 0, aberto = 0, nPar = 0, isento = 0, nIsento = 0;
     for (const c of comContrato) {
       if (c.encerrada_em) continue;
       for (const p of c.parcelas) {
+        if (!p.extra && p.vencimento.startsWith(y) && p.status === "isenta") { isento += n(p.valor); nIsento++; meses[mes(p.vencimento)].isento += n(p.valor); }
         if (p.extra || !p.vencimento.startsWith(y) || FORA.includes(p.status)) continue;
         previsto += n(p.valor); nPar++;
         if (!QUITADA.includes(p.status)) aberto += Math.max(0, n(p.valor) - n(p.alocado));
@@ -142,7 +144,7 @@ export default function FinAno() {
       .filter((x) => x.a.tipo === "contrato" ? (x.k?.vigencia_inicio || x.a.criado_em).startsWith(y) : true);
     return { anulados, fechados, total: fechados.reduce((t, f) => t + f.valor, 0), renov: fechados.filter((f) => f.k.origem === "renovacao" || f.k.renovacao_de).length,
       pendentes, pendTotal: pendentes.reduce((t, k) => t + valorContrato(k, d.alterado[k.id]), 0),
-      semVigencia, substituidos, recebido, liquido, pags, previsto, aberto, nPar, meses };
+      semVigencia, substituidos, recebido, liquido, pags, previsto, aberto, nPar, meses, isento, nIsento };
   }, [d, ano]);
 
   if (erro) return <div style={ui.erro}>{erro}</div>;
@@ -181,15 +183,15 @@ export default function FinAno() {
         <div className="fy-kpi"><small>Faturamento {futuro ? "recebido até agora" : passou ? "recebido" : "recebido até hoje"} em {ano}</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(r.recebido)}</b>
           <span>{r.pags} pagamento(s) · líquido {brl(r.liquido)} (descontada a taxa da Greenn)</span></div>
         <div className="fy-kpi"><small>Recebimento previsto em {ano}</small><b>{brl(r.previsto)}</b>
-          <span>{r.nPar} parcela(s) que vencem no ano</span><span>ainda a receber: {brl(r.aberto)}</span></div>
+          <span>{r.nPar} parcela(s) que vencem no ano</span><span>ainda a receber: {brl(r.aberto)}</span>{r.nIsento > 0 && <span>isento: {brl(r.isento)} em {r.nIsento} parcela(s), fora do previsto</span>}</div>
       </div>
       <section className="fy-lista">
         <h3>Mês a mês em {ano}</h3>
         <table className="fy-tab">
-          <thead><tr><th>Mês</th><th className="dir">Contratos fechados</th><th className="dir">Faturamento</th><th className="dir">Previsto nas parcelas</th></tr></thead>
+          <thead><tr><th>Mês</th><th className="dir">Contratos fechados</th><th className="dir">Faturamento</th><th className="dir">Previsto nas parcelas</th>{r.nIsento > 0 && <th className="dir">Isento</th>}</tr></thead>
           <tbody>{r.meses.map((m, i) => (
-            <tr key={i}><td>{MESES[i]}</td><td className="dir">{m.fechado ? brl(m.fechado) : "—"}</td><td className="dir">{m.recebido ? brl(m.recebido) : "—"}</td><td className="dir">{m.previsto ? brl(m.previsto) : "—"}</td></tr>))}</tbody>
-          <tfoot><tr><td>Total</td><td className="dir">{brl(r.total)}</td><td className="dir">{brl(r.recebido)}</td><td className="dir">{brl(r.previsto)}</td></tr></tfoot>
+            <tr key={i}><td>{MESES[i]}</td><td className="dir">{m.fechado ? brl(m.fechado) : "—"}</td><td className="dir">{m.recebido ? brl(m.recebido) : "—"}</td><td className="dir">{m.previsto ? brl(m.previsto) : "—"}</td>{r.nIsento > 0 && <td className="dir">{m.isento ? brl(m.isento) : "—"}</td>}</tr>))}</tbody>
+          <tfoot><tr><td>Total</td><td className="dir">{brl(r.total)}</td><td className="dir">{brl(r.recebido)}</td><td className="dir">{brl(r.previsto)}</td>{r.nIsento > 0 && <td className="dir">{brl(r.isento)}</td>}</tr></tfoot>
         </table>
       </section>
       <section className="fy-lista">

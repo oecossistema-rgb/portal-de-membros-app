@@ -47,7 +47,8 @@ const faltaReceber = (c: { parcelas: Parcela[] }) => c.parcelas.reduce((t, p) =>
 // numa renovação antecipada, o corte é 45 dias antes da vigência nova (mesma regra dos pagamentos da Greenn).
 // As anteriores ao corte são de contrato antigo e as manuais (patrocínio, permuta…) são cobranças avulsas: nenhuma das duas entra no valor do contrato.
 export type Resumo = { total: number; pago: number; equipe: number; atraso: number; nAtraso: number; desde: string | null; aVencer: number; proximo: string | null;
-  doContrato: Parcela[]; somaContrato: number; anteriores: number; avulsas: number; foraSoma: number; sobra: number };
+  doContrato: Parcela[]; somaContrato: number; anteriores: number; avulsas: number; foraSoma: number; sobra: number;
+  isento: number; nIsento: number; cancelado: number; nCancelado: number };
 const quitado = (p: Parcela) => p.status === "paga_equipe" ? Number(p.valor) : Math.min(Number(p.valor), Number(p.alocado || 0));
 // 19/12/2026 (caso Matheus Santos): sem contrato anterior, nenhuma parcela fica de fora, mesmo vencendo meses antes da vigência.
 export function corteContrato(vig?: string | null, fimAnterior?: string | null) {
@@ -58,7 +59,7 @@ export function corteContrato(vig?: string | null, fimAnterior?: string | null) 
 }
 export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, lim?: string | null): Resumo {
   const fora = (p: Parcela) => p.status === "isenta" || p.status === "cancelada";
-  const r: Resumo = { total: 0, pago: 0, equipe: 0, atraso: 0, nAtraso: 0, desde: null, aVencer: 0, proximo: null, doContrato: [], somaContrato: 0, anteriores: 0, avulsas: 0, foraSoma: 0, sobra: 0 };
+  const r: Resumo = { total: 0, pago: 0, equipe: 0, atraso: 0, nAtraso: 0, desde: null, aVencer: 0, proximo: null, doContrato: [], somaContrato: 0, anteriores: 0, avulsas: 0, foraSoma: 0, sobra: 0, isento: 0, nIsento: 0, cancelado: 0, nCancelado: 0 };
   let dinheiro = 0;
   for (const p of c.parcelas) {
     const v = Number(p.valor);
@@ -66,7 +67,7 @@ export function resumir(c: { parcelas: Parcela[]; pago: number }, hoje: string, 
     // 19/12/2026 (caso Matheus Santos): parcela isenta ou cancelada continua no valor do contrato (é desconto na cobrança,
     // não muda o combinado); só sai de pago, em atraso e a vencer.
     if (!p.extra && !(lim && p.vencimento < lim)) { r.doContrato.push(p); r.somaContrato += v; }
-    if (fora(p)) { r.foraSoma += v; continue; }
+    if (fora(p)) { r.foraSoma += v; if (p.status === "isenta") { r.isento += v; r.nIsento++; } else { r.cancelado += v; r.nCancelado++; } continue; }
     r.total += v;
     const q = quitado(p); r.pago += q;
     if (p.status === "paga_equipe") r.equipe += v;
@@ -430,12 +431,18 @@ function Detalhe({ c, anulacao, podeEditar, hoje, onVoltar, onMudou }: { c: Cob;
         <div className="fa-kpis fa-kpis-c">
           <div className="fa-kpi"><small>Pago</small><b>{brl(rs.pago)}</b>{rs.equipe > 0 ? <span>{brl(rs.equipe)} confirmado pela equipe</span> : (() => { const l = c.pagamentos.map(liq); return l.every((x) => x != null) && l.length ? <span>líquido {brl(l.reduce((t: number, x) => t + (x as number), 0))}</span> : null; })()}</div>
           <div className="fa-kpi"><small>Em atraso</small><b style={{ color: rs.atraso ? "var(--danger)" : undefined }}>{brl(rs.atraso)}</b>{rs.desde && <span>{rs.nAtraso} {rs.nAtraso === 1 ? "parcela" : "parcelas"} · desde {dt(rs.desde)}</span>}</div>
-          <div className="fa-kpi"><small>A vencer</small><b>{brl(rs.aVencer)}</b></div>
-          <div className="fa-kpi"><small>Próximo vencimento</small><b style={{ fontSize: 20 }}>{dt(rs.proximo)}</b></div>
+          <div className="fa-kpi"><small>A vencer</small><b>{brl(rs.aVencer)}</b><span>{rs.proximo ? `próximo vencimento ${dt(rs.proximo)}` : "nada a vencer"}</span></div>
+          <div className="fa-kpi"><small>Isento</small><b style={{ color: rs.foraSoma ? "var(--text-secondary)" : undefined }}>{brl(rs.isento)}</b><span>{rs.nIsento ? `${rs.nIsento} ${rs.nIsento === 1 ? "parcela" : "parcelas"} que não ${rs.nIsento === 1 ? "será cobrada" : "serão cobradas"}` : "nenhuma parcela isenta"}</span>{rs.nCancelado > 0 && <span>cancelado {brl(rs.cancelado)} ({rs.nCancelado} {rs.nCancelado === 1 ? "parcela" : "parcelas"})</span>}</div>
         </div>
-        <p className="fa-nota">Parcelas {brl(rs.total)} = pago {brl(rs.pago)} + em atraso {brl(rs.atraso)} + a vencer {brl(rs.aVencer)}.
-          {[rs.anteriores > 0.009 ? `Inclui ${brl(rs.anteriores)} de contrato anterior` : "", rs.avulsas > 0.009 ? `${rs.anteriores > 0.009 ? "e" : "Inclui"} ${brl(rs.avulsas)} de cobranças manuais` : ""].filter(Boolean).join(" ")}{rs.anteriores > 0.009 || rs.avulsas > 0.009 ? "." : ""}
-          {rs.foraSoma > 0.009 ? ` Isento ou cancelado: ${brl(rs.foraSoma)} (conta no valor do contrato, mas não é cobrado).` : ""}{rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>
+        {(() => {
+          // A conta inteira: para onde foi cada real das parcelas (19/12/2026).
+          const tudo = rs.total + rs.foraSoma;
+          const bateContrato = vc && rs.anteriores < 0.01 && rs.avulsas < 0.01 && Math.abs(tudo - vc.valor_atual) < 0.5;
+          const partes = [`pago ${brl(rs.pago)}`, `em atraso ${brl(rs.atraso)}`, `a vencer ${brl(rs.aVencer)}`, ...(rs.isento > 0.009 ? [`isento ${brl(rs.isento)}`] : []), ...(rs.cancelado > 0.009 ? [`cancelado ${brl(rs.cancelado)}`] : [])];
+          return <p className="fa-nota">{bateContrato ? "Valor do contrato" : "Parcelas"} {brl(tudo)} = {partes.join(" + ")}.
+            {[rs.anteriores > 0.009 ? `Inclui ${brl(rs.anteriores)} de contrato anterior` : "", rs.avulsas > 0.009 ? `${rs.anteriores > 0.009 ? "e" : "Inclui"} ${brl(rs.avulsas)} de cobranças manuais` : ""].filter(Boolean).join(" ")}{rs.anteriores > 0.009 || rs.avulsas > 0.009 ? "." : ""}
+            {rs.sobra > 0.009 ? ` Recebido a mais, sem parcela: ${brl(rs.sobra)}.` : ""}</p>;
+        })()}
       </div>
 
       <HistoricoValor vc={vc} />

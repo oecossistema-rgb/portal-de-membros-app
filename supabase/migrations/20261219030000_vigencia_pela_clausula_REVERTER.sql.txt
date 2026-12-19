@@ -1,0 +1,2 @@
+drop function if exists public.contrato_sincronizar_vigencia(uuid, date, date, text);
+-- financeiro_vigencia_historico: recriar com "if not private.pode('financeiro')" (ver 20261219020000_contrato_vigencia_manual.sql).

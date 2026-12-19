@@ -20,7 +20,8 @@ export type Contrato = {
   arquivo_path: string | null; assinado_path: string | null; enviado_em: string | null; assinado_em: string | null;
   formulario_enviado_em: string | null; formulario_respondido_em: string | null; whatsapp_erro: string | null;
   vigencia_inicio: string | null; vigencia_fim: string | null; renovacao_de: string | null; origem?: string | null; anotacoes?: string | null;
-  documento_lido?: { corrigido_em?: string; data_documento?: string } | null;
+  documento_lido?: { corrigido_em?: string; data_documento?: string; vigencia_inicio?: string | null; vigencia_fim?: string | null; prazo_meses?: number | string | null; observacao?: string | null; lido_em?: string } | null;
+  vigencia_manual?: boolean;
   dados?: { participantes: P[]; pagamento: string; dia_boleto?: string } | null;
   assinaturas: Assinatura[] | null; autentique_id: string | null; autentique_teste: boolean; verificado_em: string | null; criado_em: string; atualizado_em: string;
 };
@@ -100,7 +101,87 @@ export function vigencia(c: Pick<Contrato, "status" | "vigencia_inicio" | "vigen
   const cor = diasTotal < 0 ? "var(--p-danger)" : diasTotal <= 60 ? "var(--p-warn)" : VERDE;
   return { inicio: fmt(inicio), fim: fmt(fim), falta, cor, previsto, dias: diasTotal };
 }
-function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
+// Vigência escrita na cláusula do contrato (19/12/2026). Texto gerado pelo portal: lê a frase da cláusula.
+// PDF assinado (sem texto no portal): usa a leitura do PDF guardada (documento_lido), que dá para refazer.
+type Clausula = { inicio: string | null; fim: string | null; fonte: string; trecho: string | null; aviso: string | null };
+const BR = "(\\d{1,2})/(\\d{1,2})/(\\d{4})";
+const isoBR = (d: string, m: string, a: string) => `${a}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+const doze = (iso: string, n = 12) => { const [a, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(a, m - 1 + n, 1)); x.setUTCDate(Math.min(d, new Date(Date.UTC(a, m + n, 0)).getUTCDate())); return x.toISOString().slice(0, 10); };
+export function lerClausula(c: Contrato): Clausula {
+  if (c.texto) {
+    const t = c.texto.replace(/\s+/g, " ");
+    const m = new RegExp(`vig[êe]ncia[^.]{0,160}?de ${BR} a ${BR}`, "i").exec(t) || new RegExp(`in[íi]cio em ${BR}[^.]{0,60}?t[ée]rmino em ${BR}`, "i").exec(t);
+    if (m) {
+      const ini = isoBR(m[1], m[2], m[3]), fim = isoBR(m[4], m[5], m[6]);
+      return { inicio: ini, fim, fonte: "texto do contrato no portal", trecho: m[0], aviso: fim <= ini ? "A cláusula está inconsistente: o fim é igual ou anterior ao início." : null };
+    }
+    const f = /[^.]*vig[êe]ncia de [^.]*\.?/i.exec(t) || /[^.]*vig[êe]ncia[^.]*\./i.exec(t);
+    return { inicio: null, fim: null, fonte: "texto do contrato no portal", trecho: f ? f[0].trim() : null, aviso: "A cláusula não traz datas escritas (ex.: doze meses contados da assinatura)." };
+  }
+  const L = c.documento_lido;
+  const fonte = `PDF do contrato, lido em ${L?.lido_em ? dataBR(L.lido_em) : "—"}`;
+  if (L?.vigencia_inicio) {
+    const fim = L.vigencia_fim || doze(L.vigencia_inicio, Number(L.prazo_meses) || 12);
+    return { inicio: L.vigencia_inicio, fim, fonte, trecho: L.observacao || null, aviso: fim <= L.vigencia_inicio ? "A cláusula está inconsistente: o fim é igual ou anterior ao início." : null };
+  }
+  return { inicio: null, fim: null, fonte: L ? fonte : "sem leitura do PDF", trecho: L?.observacao || null, aviso: L ? "A cláusula não traz datas escritas (ex.: doze meses contados da assinatura)." : "O PDF deste contrato ainda não foi lido." };
+}
+type HistVig = { id: string; inicio_anterior: string | null; fim_anterior: string | null; inicio_novo: string; fim_novo: string; motivo: string; criado_em: string; criado_por: string | null };
+function ConferirClausula({ c, onSalvo, onFechar }: { c: Contrato; onSalvo: () => Promise<void>; onFechar: () => void }) {
+  const cl = lerClausula(c);
+  const [hist, setHist] = useState<HistVig[]>([]);
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState<"" | "sinc" | "ler">("");
+  useEffect(() => { supabase.rpc("financeiro_vigencia_historico", { p_contrato: c.id }).then(({ data, error }) => { if (!error && Array.isArray(data)) setHist(data as HistVig[]); }); }, [c.id, c.vigencia_inicio, c.vigencia_fim]);
+  const igual = cl.inicio === c.vigencia_inicio && cl.fim === c.vigencia_fim;
+  const pode = !!cl.inicio && !!cl.fim && !cl.aviso?.startsWith("A cláusula está inconsistente") && !igual;
+  const manual = hist.find((h) => !h.motivo.startsWith("Sincronizada pela cláusula"));
+  async function sincronizar() {
+    if (!cl.inicio || !cl.fim) return;
+    const extra = c.vigencia_manual ? `\n\nAtenção: esta vigência foi ajustada à mão${manual ? ` em ${dataBR(manual.criado_em)} (${manual.motivo})` : ""}. Sincronizar troca o ajuste pela data da cláusula.` : "";
+    if (!(await confirmar(`Trocar a vigência de ${dataBR(c.vigencia_inicio)} a ${dataBR(c.vigencia_fim)} para ${dataBR(cl.inicio)} a ${dataBR(cl.fim)}, como na cláusula?${extra}\n\nA mudança fica no histórico. A Visão do ano e o financeiro passam a usar a data nova.`, { ok: "Sincronizar" }))) return;
+    setOcupado("sinc"); setMsg("");
+    const { data, error } = await supabase.rpc("contrato_sincronizar_vigencia", { p_contrato: c.id, p_inicio: cl.inicio, p_fim: cl.fim, p_fonte: cl.fonte });
+    setOcupado("");
+    if (error) return setMsg("Esta parte ainda não foi publicada: falta a mudança no banco. Nada foi alterado.");
+    const r = data as { ok?: boolean; erro?: string } | null;
+    if (!r?.ok) return setMsg(r?.erro || "Não foi possível sincronizar.");
+    await onSalvo();
+  }
+  async function lerDeNovo() {
+    setOcupado("ler"); setMsg("");
+    const r = await chamar({ acao: "ler_documento", id: c.id, forcar: true });
+    setOcupado("");
+    if (!r.ok) return setMsg(r.erro || "Não foi possível ler o PDF.");
+    await onSalvo();
+  }
+  const cel = { padding: "6px 8px", borderTop: "1px solid var(--p-line)", fontSize: 13.5 } as const;
+  return (
+    <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--p-line)", display: "flex", flexDirection: "column", gap: 8, color: "var(--p-text)" }}>
+      <div style={{ fontWeight: 600, fontSize: 14 }}>Conferir pela cláusula do contrato</div>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead><tr><th style={{ ...cel, borderTop: 0, textAlign: "left", fontWeight: 500, color: "var(--p-muted)" }} /><th style={{ ...cel, borderTop: 0, textAlign: "left", fontWeight: 500, color: "var(--p-muted)" }}>Início</th><th style={{ ...cel, borderTop: 0, textAlign: "left", fontWeight: 500, color: "var(--p-muted)" }}>Fim</th></tr></thead>
+        <tbody>
+          <tr><td style={cel}>No portal{c.vigencia_manual ? <div style={{ fontSize: 12, color: "var(--p-warn)" }}>ajustada à mão{manual ? ` em ${dataBR(manual.criado_em)}` : ""}</div> : null}</td><td style={cel}><b>{dataBR(c.vigencia_inicio)}</b></td><td style={cel}><b>{dataBR(c.vigencia_fim)}</b></td></tr>
+          <tr><td style={cel}>Na cláusula<div style={{ fontSize: 12, color: "var(--p-muted)" }}>{cl.fonte}</div></td><td style={cel}><b style={{ color: cl.inicio && cl.inicio !== c.vigencia_inicio ? "var(--p-danger)" : undefined }}>{cl.inicio ? dataBR(cl.inicio) : "—"}</b></td><td style={cel}><b style={{ color: cl.fim && cl.fim !== c.vigencia_fim ? "var(--p-danger)" : undefined }}>{cl.fim ? dataBR(cl.fim) : "—"}</b></td></tr>
+        </tbody>
+      </table>
+      {cl.trecho && <div style={{ fontSize: 12.5, color: "var(--p-muted)", fontStyle: "italic" }}>“{cl.trecho.slice(0, 400)}{cl.trecho.length > 400 ? "…" : ""}”</div>}
+      <div style={{ fontSize: 13, fontWeight: 600, color: igual ? "var(--p-accent-text)" : cl.inicio ? "var(--p-warn)" : "var(--p-muted)" }}>
+        {igual ? "A vigência do portal já é a da cláusula." : cl.aviso || "A vigência do portal está diferente da cláusula."}</div>
+      {msg && <div style={{ ...ui.erro, margin: 0 }}>{msg}</div>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        {!c.texto && (c.assinado_path || c.arquivo_path || c.autentique_id) && <button style={ui.botaoGhost} disabled={!!ocupado} onClick={lerDeNovo}>{ocupado === "ler" ? "Lendo o PDF…" : "Ler o PDF de novo"}</button>}
+        <button style={ui.botaoSecundario} disabled={!!ocupado} onClick={onFechar}>Fechar</button>
+        {pode && <button style={ui.botao} disabled={!!ocupado} onClick={sincronizar}>{ocupado === "sinc" ? "Sincronizando…" : "Sincronizar com a cláusula"}</button>}
+      </div>
+      {hist.length > 0 && <div style={{ fontSize: 12, color: "var(--p-muted)" }}>{hist.map((h) => `${dataBR(h.criado_em)}${h.criado_por ? ` · ${h.criado_por}` : ""}: ${dataBR(h.inicio_anterior)}–${dataBR(h.fim_anterior)} → ${dataBR(h.inicio_novo)}–${dataBR(h.fim_novo)} (${h.motivo})`).join(" · ")}</div>}
+      <div style={{ fontSize: 12, color: "var(--p-muted)" }}>Nada muda sem você confirmar. "Ler o PDF de novo" só atualiza a leitura da cláusula, não a vigência.</div>
+    </div>
+  );
+}
+function Vigencia({ c, grande, onSalvo }: { c: Contrato; grande?: boolean; onSalvo?: () => Promise<void> }) {
+  const [conferir, setConferir] = useState(false);
   const v = vigencia(c);
   if (!v) return null;
   const linha = { display: "flex", justifyContent: "space-between", gap: 12 } as const;
@@ -127,6 +208,9 @@ function Vigencia({ c, grande }: { c: Contrato; grande?: boolean }) {
         <div style={linha}><span style={{ color: "var(--p-muted)" }}>{v.previsto ? "Duração" : "Tempo restante"}</span><b style={{ color: v.cor }}>{v.previsto ? "12 meses" : v.falta}</b></div>
       </div>
       {v.previsto && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 8 }}>Vale a vigência escrita no contrato (cláusula 3.2). Na renovação, ela emenda no contrato que venceu: começa no dia em que o anterior terminou.</div>}
+      {c.vigencia_manual && <div style={{ fontSize: 12.5, color: "var(--p-muted)", marginTop: 8 }}>Vigência ajustada à mão no financeiro.</div>}
+      {onSalvo && !conferir && <div style={{ marginTop: 10 }}><button style={ui.botaoSecundario} onClick={() => setConferir(true)}>Conferir pela cláusula do contrato</button></div>}
+      {onSalvo && conferir && <ConferirClausula c={c} onSalvo={onSalvo} onFechar={() => setConferir(false)} />}
     </div>
   );
 }
@@ -596,7 +680,7 @@ export function TelaContrato({ c, nome, foto, empresa, msg, ocupado, onFechar, o
               })}
             </div>
           )}
-          {c.status !== "aguardando_formulario" && <Vigencia c={c} grande />}
+          {c.status !== "aguardando_formulario" && <Vigencia c={c} grande onSalvo={onSalvo} />}
           {ass.length > 0 && (
             <div style={{ ...ui.cartao, padding: "14px 16px" }}>
               <div style={{ fontWeight: 600, marginBottom: 8 }}>Assinaturas</div>

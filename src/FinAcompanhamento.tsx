@@ -40,6 +40,9 @@ const liq = (p: Pag): number | null => p.manual ? Number(p.liquido ?? p.valor) :
 const totalContrato = (p: Plano) => !p ? 0 : Number(p.valor_total) || (Number(p.valor_adesao || 0) + Number(p.valor_mensalidade || 0) * Number(p.numero_mensalidades || 0));
 const TIPO: Record<string, string> = { adesao: "Adesão", mensalidade: "Mensalidade", patrocinio: "Patrocínio", permuta: "Permuta", servico: "Serviço", evento: "Evento", outro: "Outro" };
 // Quanto ainda falta receber de um acompanhamento: parcelas em aberto (sem as pagas, isentas e canceladas).
+// Falta receber no mês: uma só regra para o cartão e para a lista. Parcelas que vencem no mês, sem as marcadas pela equipe
+// (paga, isenta, cancelada), menos o que já foi pago de cada uma. Pagamento de outro mês não abate a parcela deste mês.
+const faltaNoMes = (p: Parcela, mes: string) => p.vencimento >= mes && p.vencimento < somaMes(mes, 1) && !p.ajuste ? Math.max(0, Number(p.valor) - Number(p.alocado)) : 0;
 const faltaReceber = (c: { parcelas: Parcela[] }) => c.parcelas.reduce((t, p) => ["paga", "paga_equipe", "isenta", "cancelada"].includes(p.status) ? t : t + Math.max(0, Number(p.valor) - Number(p.alocado)), 0);
 // Uma só conta para todos os números do painel do membro (19/12/2026): pago + em atraso + a vencer = parcelas.
 // "Paga (confirmada pela equipe)" conta como paga pelo valor da parcela, mesmo sem valor recebido registrado.
@@ -175,7 +178,7 @@ export default function FinAcompanhamento() {
   const cont = (g: string) => d.cobrancas.filter((c) => grupo(c) === g).length;
   const vis = d.cobrancas.filter((c) => (aba === "todos" ? !c.encerrada_em : grupo(c) === aba) && (!sitF || c.situacao === sitF) && (!busca.trim() || `${c.nome} ${c.empresa || ""}`.toLowerCase().includes(busca.trim().toLowerCase())))
     .sort((a, b) => b.em_atraso - a.em_atraso || (a.proximo || "9").localeCompare(b.proximo || "9"));
-  const falta = Math.max(0, d.resumo.a_receber - d.resumo.recebido);
+  const falta = ativos.reduce((t, c) => t + c.parcelas.reduce((u, p) => u + faltaNoMes(p, mes), 0), 0);
 
   return (
     <div>
@@ -191,7 +194,7 @@ export default function FinAcompanhamento() {
       <div className="fa-kpis">
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("receber")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("receber"); }}><small>A receber no mês</small><b>{brl(d.resumo.a_receber)}</b><span>parcelas que vencem em {MESES[Number(mes.slice(5, 7)) - 1]}</span><span>total a receber (todos os meses): {brl(ativos.reduce((t, c) => t + faltaReceber(c), 0))}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("recebido")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("recebido"); }}><small>Recebido no mês</small><b style={{ color: "var(--chart-success, var(--success))" }}>{brl(d.resumo.recebido)}</b><span>{d.resumo.recebido_liquido != null ? `líquido ${brl(d.resumo.recebido_liquido)}${d.resumo.recebido_sem_liquido ? "*" : ""} (descontada a taxa da Greenn)` : `pagamentos que entraram em ${MESES[Number(mes.slice(5, 7)) - 1]}`}</span></div>
-        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round((d.resumo.recebido / d.resumo.a_receber) * 100)}% recebido` : "—"}</span></div>
+        <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("falta")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("falta"); }}><small>Falta receber no mês</small><b>{brl(falta)}</b><span>{d.resumo.a_receber ? `${Math.round(((d.resumo.a_receber - falta) / d.resumo.a_receber) * 100)}% das parcelas do mês pagas` : "—"}</span></div>
         <div className="fa-kpi fa-clic" role="button" tabIndex={0} title="Ver o que compõe este número" onClick={() => setKpi("atraso")} onKeyDown={(e) => { if (e.key === "Enter") setKpi("atraso"); }}><small>Em atraso (até hoje)</small><b style={{ color: d.resumo.em_atraso ? "var(--danger)" : undefined }}>{brl(d.resumo.em_atraso)}</b>
           <span>parcelas vencidas sem pagamento</span></div>
       </div>
@@ -796,7 +799,7 @@ function KpiLista({ d, kpi, mes, onVoltar, onAbrir }: { d: Dados; kpi: Kpi; mes:
   const nomeM = MESES[Number(mes.slice(5, 7)) - 1];
   const ativos = d.cobrancas.filter((c) => !c.encerrada_em);
   const titulo = { receber: `A receber em ${nomeM}`, recebido: `Recebido em ${nomeM}`, falta: `Falta receber em ${nomeM}`, atraso: "Em atraso até hoje" }[kpi];
-  const ajuda = { receber: "Todas as parcelas que vencem no mês, pagas ou não.", recebido: "Todos os pagamentos que entraram no mês (Greenn e marcados pela equipe).", falta: "Parcelas do mês que ainda não foram pagas por completo.", atraso: "Parcelas vencidas antes de hoje que não foram pagas por completo, de qualquer mês." }[kpi];
+  const ajuda = { receber: "Todas as parcelas que vencem no mês, pagas ou não.", recebido: "Todos os pagamentos que entraram no mês, de qualquer parcela: também os de meses anteriores e os adiantados. Por isso não é a conta de A receber menos Falta receber.", falta: "Parcelas que vencem no mês e ainda não foram pagas por completo. Parcela marcada pela equipe (paga, isenta ou cancelada) não entra.", atraso: "Parcelas vencidas antes de hoje que não foram pagas por completo, de qualquer mês." }[kpi];
   type L = { cid: string; nome: string; data: string; valor: number; pago: number; status: StP | null; info: string };
   const linhas: L[] = kpi === "recebido"
     ? ativos.flatMap((c) => c.pagamentos.filter((p) => noMes(p.data)).map((p) => ({ cid: c.id, nome: c.nome, data: p.data, valor: p.valor, pago: p.valor, status: null,
